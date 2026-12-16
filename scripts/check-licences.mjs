@@ -26,6 +26,19 @@ for (const f of tracked) {
 // 2. sources.json
 for (const f of tracked.filter((x) => x.endsWith('sources.json'))) {
   const j = JSON.parse(readFileSync(f, 'utf8'));
+  // the mirror release (ADR 0015): a named release, and every mirrored file pinned by a sha256 and covered by a licence entry
+  if (j.mirror) {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(j.mirror.repo ?? '')) fail(`${f}: mirror.repo is not owner/name`);
+    if (!/^data-sources-\d{4}-\d{2}$/.test(j.mirror.tag ?? '')) fail(`${f}: mirror.tag must look like data-sources-YYYY-MM`);
+    const names = new Set();
+    for (const s of j.sources ?? []) for (const d of s.downloads ?? []) {
+      if (!s.license || !s.spdx) fail(`${f}: ${d.file} is mirrored but source ${s.id} has no licence entry`);
+      if (!/^[0-9a-f]{64}$/.test(d.sha256 ?? '')) fail(`${f}: ${d.file} is mirrored and needs its pinned sha256`);
+      if (names.has(d.file) || /[\/]/.test(d.file)) fail(`${f}: mirrored file name ${d.file} is duplicated or has a path`);
+      names.add(d.file);
+      if (s.license_file && NON_COMMERCIAL.test(s.spdx) && !existsSync(f.replace(/[^/]*$/, '') + s.license_file)) fail(`${f}: licence file ${s.license_file} of source ${s.id} is missing`);
+    }
+  }
   for (const s of j.sources ?? []) {
     const id = s.id ?? '(no id)';
     if (!s.license || !s.spdx || !s.license_url) fail(`${f}: source ${id} needs license, spdx and license_url`);

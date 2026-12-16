@@ -7,6 +7,12 @@
     "notice_synthetic": "The star field of this pack is SYNTHETIC (generated, not observed): it is for tests and goldens only, not a real sky. Constellation figures, named stars and deep-sky objects are real data with their own licences, listed per file.",
     "notice_images": "The sky pictures are DSS2, CC BY-NC-SA 4.0."
   },
+  "mirror": {
+    "repo": "skyctl-space/skyview",
+    "tag": "data-sources-2026-12",
+    "readme": "README-data-sources.md",
+    "note": "The source files exactly as fetched, pinned by the sha256 here; the packer asks this release first and the upstream URL only when the release has no such file (docs/data-sources.md, ADR 0015)."
+  },
   "sources": [
     {
       "id": "synthetic-stars",

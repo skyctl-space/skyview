@@ -33,7 +33,7 @@ jobs:
   pack:
     name: pack (fetch, build twice, same sha256)
     runs-on: ubuntu-24.04
-    timeout-minutes: 150   # the first run after the DSS cutout list changes fetches about 250 cutouts, politely, one at a time
+    timeout-minutes: 150   # fetches from the mirror release first (ADR 0015: about a minute); without it (no release yet, a new file) the upstream sources are asked, the DSS cutouts politely one at a time (about 45 minutes)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: toolchain from rust-toolchain.toml

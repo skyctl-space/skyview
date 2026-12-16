@@ -16,3 +16,4 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0010](0010-layer-ids-are-additive-only.md) | Layer ids are a contract: additive only | Accepted |
 | [0012](0012-landscape-layer-procedural-default-equirectangular-panoramas-user-photos-stay-on-the-device.md) | Landscape layer: procedural default, equirectangular panoramas, user photos stay on the device | Accepted |
 | [0013](0013-horizon-view-the-ground-stays-level.md) | Horizon view: the zenith is up, the ground stays level; a drag turns the azimuth and changes the altitude (held between -10 and 89.99 degrees); the chart stays the default. |
+| [0015](0015-source-files-are-mirrored-in-a-release-with-pinned-hashes.md) | Source files are mirrored in a public release with pinned hashes; the packer asks it first | Accepted |

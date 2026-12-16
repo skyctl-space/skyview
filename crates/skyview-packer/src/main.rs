@@ -23,6 +23,59 @@ fn downloads(doc: &Value) -> Vec<(String, String, String)> {
     v
 }
 
+/// Where the mirrored source files are (ADR 0015): `--mirror URL` or `SKYVIEW_MIRROR` (a folder with `file://` works too, for tests), else
+/// the release named in sources.json (`mirror.repo`, `mirror.tag`). None with `--upstream-only` (refreshing: the point is to ask the
+/// original source) and with `--record` (a new source has no mirror yet).
+fn mirror_base(doc: &Value, a: &[String]) -> Option<String> {
+    if a.iter().any(|x| x == "--upstream-only" || x == "--record") {
+        return None;
+    }
+    if let Some(u) = arg(a, "--mirror").or_else(|| {
+        std::env::var("SKYVIEW_MIRROR")
+            .ok()
+            .filter(|v| !v.is_empty())
+    }) {
+        return Some(u.trim_end_matches('/').to_string());
+    }
+    let m = doc.get("mirror")?;
+    Some(format!(
+        "https://github.com/{}/releases/download/{}",
+        m["repo"].as_str()?,
+        m["tag"].as_str()?
+    ))
+}
+
+/// Ask the mirror for `file`; true when it was written to `dest`. Any answer other than the file (no release yet, no such asset, a
+/// network error after retries) is "not there": the caller says so and uses the upstream URL. A file that IS there is checked by
+/// the caller against the pinned hash, and a mismatch is an error, never a fallback.
+fn from_mirror(base: &str, file: &str, dest: &Path) -> bool {
+    let part = dest.with_extension("mirror-part");
+    let ok = Command::new("curl")
+        .args([
+            "-fsSL",
+            "--retry",
+            "3",
+            "--retry-delay",
+            "3",
+            "--connect-timeout",
+            "30",
+            "-A",
+            "skyview-packer",
+            "-o",
+        ])
+        .arg(&part)
+        .arg(format!("{base}/{file}"))
+        .stderr(std::process::Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if ok && std::fs::rename(&part, dest).is_ok() {
+        return true;
+    }
+    let _ = std::fs::remove_file(&part);
+    false
+}
+
 fn run() -> Res<()> {
     let a: Vec<String> = std::env::args().skip(1).collect();
     let sources_path =
@@ -38,8 +91,18 @@ fn run() -> Res<()> {
         Some("fetch") => {
             std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
             let record = a.iter().any(|x| x == "--record");
+            let mirror = mirror_base(&doc, &a);
             for (file, url, sha) in downloads(&doc) {
                 let p = cache.join(&file);
+                let mut from_release = false;
+                if !p.exists() {
+                    if let Some(m) = &mirror {
+                        from_release = from_mirror(m, &file, &p);
+                        if !from_release {
+                            println!("the mirror has no {file}: using the upstream URL");
+                        }
+                    }
+                }
                 if !p.exists() {
                     // the mirror answers 504 now and then under load: retry (also on HTTP errors) and write a partial file first
                     let part = cache.join(format!("{file}.part"));
@@ -65,9 +128,14 @@ fn run() -> Res<()> {
                     }
                     println!("recorded {file} {got}");
                 } else if sha != got {
+                    if from_release {
+                        // a bad file is never kept or used: the next run asks again
+                        let _ = std::fs::remove_file(&p);
+                        return Err(format!("{file}: the mirror's copy has sha256 {got}, sources.json pins {sha}; refusing it"));
+                    }
                     return Err(format!("{file}: sha256 {got} differs from sources.json ({sha}); use --record only for a new source"));
                 } else {
-                    println!("ok {file} {got}");
+                    println!("ok {file} {got}{}", if from_release { " (mirror)" } else { "" });
                 }
             }
             if record {
@@ -98,6 +166,7 @@ fn run() -> Res<()> {
             std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
             println!("{} targets", targets.len());
             let mut fetched = 0;
+            let mirror = mirror_base(&doc, &a);
             for t in &targets {
                 let known = list["cutouts"].as_array().and_then(|l| l.iter().find(|e| e["file"] == t.file.as_str())).cloned();
                 if known.as_ref().is_some_and(|e| e.get("missing").is_some()) {
@@ -106,6 +175,15 @@ fn run() -> Res<()> {
                 }
                 std::fs::create_dir_all(&cutouts).map_err(|e| e.to_string())?;
                 let p = cutouts.join(&t.file);
+                let mut from_release = false;
+                if !p.exists() && known.is_some() {
+                    if let Some(m) = &mirror {
+                        from_release = from_mirror(m, &t.file, &p);
+                        if !from_release {
+                            println!("the mirror has no {}: using the service", t.file);
+                        }
+                    }
+                }
                 if !p.exists() {
                     if fetched > 0 {
                         std::thread::sleep(pause);
@@ -134,11 +212,24 @@ fn run() -> Res<()> {
                         Err(e) => return Err(format!("{}: {e} (use --skip-missing with --record to note it)", t.file)),
                     }
                 }
-                let fits = images::gunzip(&std::fs::read(&p).map_err(|e| e.to_string())?)?;
+                let fits = match images::gunzip(&std::fs::read(&p).map_err(|e| e.to_string())?) {
+                    Ok(f) => f,
+                    Err(e) => {
+                        if from_release {
+                            let _ = std::fs::remove_file(&p);
+                        }
+                        return Err(format!("{}: {e}", t.file));
+                    }
+                };
                 let got = sha256_hex(&fits);
                 match known {
-                    Some(e) if e["sha256"] == got.as_str() => println!("ok {} {got}", t.file),
-                    Some(e) => return Err(format!("{}: sha256 {got} differs from the list ({})", t.file, e["sha256"])),
+                    Some(e) if e["sha256"] == got.as_str() => println!("ok {} {got}{}", t.file, if from_release { " (mirror)" } else { "" }),
+                    Some(e) => {
+                        if from_release {
+                            let _ = std::fs::remove_file(&p);
+                        }
+                        return Err(format!("{}: sha256 {got} differs from the list ({}){}", t.file, e["sha256"], if from_release { "; the mirror's copy is refused" } else { "" }));
+                    }
                     None if record => {
                         list["cutouts"].as_array_mut().unwrap().push(serde_json::json!({"file": t.file, "name": t.names[0], "url": t.url, "sha256": got}));
                         println!("recorded {} {got}", t.file);
@@ -196,7 +287,7 @@ fn run() -> Res<()> {
             }
             Ok(())
         }
-        _ => Err("usage: skyview-packer fetch [--record] | fetch-images [--record] [--skip-missing] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
+        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
     }
 }
 

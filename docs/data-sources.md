@@ -72,6 +72,15 @@ skyview-packer build --cache <cache> --out <pack> --star-catalogue stars.csv --s
 
 with `stars.csv` as `id,ra_deg,dec_deg,mag,bv` (J2000, `bv` may be empty). Layers deeper than magnitude 9 become optional files.
 
+## Where the source files come from
+
+Every file above is mirrored, exactly as fetched, in the public release `data-sources-2026-12` of this repository ([ADR 0015](adr/0015-source-files-are-mirrored-in-a-release-with-pinned-hashes.md)): the downloads (Hipparcos, Tycho-2, the IAU star names, the d3-celestial files, OpenNGC), the 247 DSS2 red cutouts (one asset each), the licence texts, `SHA256SUMS` and `README-data-sources.md` (each file, its source URL, the licence quoted, the reading date, the non-commercial notice). The release is not trusted, only checked: `tools/pack/sources.json` and `dss2-red-cutouts.json` pin every sha256.
+
+- `skyview-packer fetch` and `fetch-images` ask the release first. A file the release does not have is fetched from the original source and the packer says so. A release file with the wrong hash is an error (the file is deleted, never used).
+- `--upstream-only` asks only the original sources (for refreshing); `--mirror URL` or `SKYVIEW_MIRROR` uses another place (a local folder served over http, for tests).
+- To refresh or add a file: change the pin in a pull request (`fetch --record`), run `scripts/update-data-sources.sh`, which fetches from the sources, verifies, stages the files and **prints** the `gh release create` or `gh release upload` command; the owner runs it. The script never changes a release.
+- The data keeps its licence: ESA CC BY-NC 3.0 IGO and DSS CC BY-NC-SA 4.0 are non-commercial. Not legal advice.
+
 ## Reproducing the pack
 
 ```sh
