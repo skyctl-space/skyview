@@ -59,7 +59,7 @@ impl<'a> Source<'a> {
 pub fn from_source(src: &mut Source, order: u32, p: u64, w: usize, sk: u32) -> Res<Vec<u8>> {
     let nside = 1usize << order;
     let src_nside = (1usize << sk) * SRC_W;
-    if nside * w > src_nside || src_nside % (nside * w) != 0 {
+    if nside * w > src_nside || !src_nside.is_multiple_of(nside * w) {
         return Err(format!(
             "order {order} at width {w} is finer than the source order {sk}"
         ));
@@ -134,12 +134,27 @@ pub fn build(jpeg: Jpegs, order_max: u32, w: usize, quality: f32) -> Res<Vec<(u8
         return Err(format!("order {order_max} at width {w} needs more than the source's {SRC_NSIDE} pixels across a face"));
     }
     let mut src = Source::new(jpeg);
+    build_with(
+        &mut |p| from_source(&mut src, order_max, p, w, SRC_ORDER),
+        order_max,
+        w,
+        quality,
+    )
+}
+
+/// The whole-sky base: orders `0..=order_max` of width `w`; the finest order is made by `finest(npix)`, the coarser ones from it,
+/// four children to a parent. Returns the encoded tiles by (order, npix).
+pub fn build_with(
+    finest: &mut dyn FnMut(u64) -> Res<Vec<u8>>,
+    order_max: u32,
+    w: usize,
+    quality: f32,
+) -> Res<Vec<(u8, u32, Vec<u8>)>> {
     let mut out: Vec<(u8, u32, Vec<u8>)> = Vec::new();
-    // the finest order straight from the source, kept only while the next coarser one is made, tile by tile in nested order
     let n_max = healpix::npix(order_max);
     let mut cur: Vec<(u64, Vec<u8>)> = Vec::with_capacity(n_max as usize);
     for p in 0..n_max {
-        cur.push((p, from_source(&mut src, order_max, p, w, SRC_ORDER)?));
+        cur.push((p, finest(p)?));
     }
     for o in (0..=order_max).rev() {
         for (p, px) in &cur {
@@ -199,19 +214,17 @@ pub struct RegionTile {
     pub bytes: Vec<u8>,
 }
 
-/// The tiles the regions ask for (`regions::plan`), each made straight from the CDS tiles of its source order, coarse orders first.
-pub fn build_regions(
-    jpeg: Jpegs,
+/// The tiles the regions ask for (`regions::plan`), each made by `make(order, npix)`, coarse orders first.
+pub fn build_regions_with(
     plan: &std::collections::BTreeMap<u32, std::collections::BTreeMap<u32, Vec<String>>>,
     w: usize,
     quality: f32,
+    make: &mut dyn FnMut(u32, u32) -> Res<Vec<u8>>,
 ) -> Res<Vec<RegionTile>> {
-    let mut src = Source::new(jpeg);
     let mut out = Vec::new();
     for (&o, tiles_) in plan {
         for (&p, who) in tiles_ {
-            let sk = crate::regions::source_order(o);
-            let px = from_source(&mut src, o, p as u64, w, sk)?;
+            let px = make(o, p)?;
             out.push(RegionTile {
                 order: o as u8,
                 npix: p,
@@ -221,4 +234,17 @@ pub fn build_regions(
         }
     }
     Ok(out)
+}
+
+/// The same from the CDS tiles (local evaluation).
+pub fn build_regions(
+    jpeg: Jpegs,
+    plan: &std::collections::BTreeMap<u32, std::collections::BTreeMap<u32, Vec<String>>>,
+    w: usize,
+    quality: f32,
+) -> Res<Vec<RegionTile>> {
+    let mut src = Source::new(jpeg);
+    build_regions_with(plan, w, quality, &mut |o, p| {
+        from_source(&mut src, o, p as u64, w, crate::regions::source_order(o))
+    })
 }

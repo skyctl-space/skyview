@@ -56,12 +56,16 @@ const VS_TILE: &str = "#version 300 es
 in vec2 p; in vec2 t; in float a; uniform vec2 u_size; out vec2 v_t; out float v_a;
 void main(){ gl_Position = vec4(p.x/u_size.x*2.0-1.0, 1.0-p.y/u_size.y*2.0, 0.0, 1.0); v_t = t; v_a = a; }";
 const FS_TILE: &str = "#version 300 es
-precision mediump float; in vec2 v_t; in float v_a; uniform sampler2D u_tex; uniform vec3 u_tint; uniform float u_alpha; uniform float u_mode; out vec4 o;
+precision mediump float; in vec2 v_t; in float v_a; uniform sampler2D u_tex; uniform vec3 u_tint; uniform float u_alpha; uniform float u_mode; uniform float u_over; uniform vec3 u_paper; out vec4 o;
 void main(){
   vec3 c = texture(u_tex, v_t).rgb;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   float al = u_alpha * v_a;
-  if (u_mode > 1.5) { o = vec4(vec3(l*0.85*al), 0.0); }
+  if (u_over > 0.5) {
+    // light added to what is under (premultiplied for ONE, ONE_MINUS_SRC_COLOR) or, on the light theme, ink multiplied over it
+    o = u_mode > 1.5 ? vec4(vec3(1.0 - l*0.85*al), 1.0) : vec4(u_tint*l*al, 0.0);
+  }
+  else if (u_mode > 1.5) { o = vec4(u_paper*(1.0 - l*0.85), al); }
   else if (u_mode > 0.5) { o = vec4(u_tint*l, al); }
   else { o = vec4(c, al); }
 }";
@@ -297,15 +301,18 @@ impl GlRenderer {
             0.0
         };
         gl.uniform1f(gl.get_uniform_location(&self.tp, "u_mode").as_ref(), mode);
-        if t.image_ink {
-            gl.blend_func(GL::ZERO, GL::ONE_MINUS_SRC_COLOR);
-        } else {
-            // the canvas keeps its alpha (it is opaque): only the colour is blended
-            gl.blend_func_separate(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA, GL::ZERO, GL::ONE);
-        }
-        let (lp, lt) = (
+        gl.uniform3f(
+            gl.get_uniform_location(&self.tp, "u_paper").as_ref(),
+            t.background[0] as f32 / 255.0,
+            t.background[1] as f32 / 255.0,
+            t.background[2] as f32 / 255.0,
+        );
+        // the canvas keeps its alpha (it is opaque): only the colour is blended, replacing what is under by the tile's alpha
+        gl.blend_func_separate(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA, GL::ZERO, GL::ONE);
+        let (lp, lt, la) = (
             gl.get_attrib_location(&self.tp, "p") as u32,
             gl.get_attrib_location(&self.tp, "t") as u32,
+            gl.get_attrib_location(&self.tp, "a") as u32,
         );
         for d in &dl.tiles {
             let Some(entry) = self.tiles.get_mut(&d.key) else {
@@ -323,6 +330,8 @@ impl GlRenderer {
                             p[1] as f32,
                             b as f32 / n as f32,
                             a as f32 / n as f32,
+                            skyview_core::hips::vertex_alpha(&d.feather, d.n, a as u32, b as u32)
+                                as f32,
                         ]
                     };
                     let (q0, q1, q2, q3) = (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
@@ -333,6 +342,20 @@ impl GlRenderer {
             }
             gl.active_texture(GL::TEXTURE0);
             gl.bind_texture(GL::TEXTURE_2D, Some(&entry.0));
+            gl.uniform1f(
+                gl.get_uniform_location(&self.tp, "u_over").as_ref(),
+                if d.overlay { 1.0 } else { 0.0 },
+            );
+            if d.overlay {
+                // screen (light) or multiply (ink); the canvas keeps its alpha
+                if t.image_ink {
+                    gl.blend_func_separate(GL::ZERO, GL::SRC_COLOR, GL::ZERO, GL::ONE);
+                } else {
+                    gl.blend_func_separate(GL::ONE, GL::ONE_MINUS_SRC_COLOR, GL::ZERO, GL::ONE);
+                }
+            } else {
+                gl.blend_func_separate(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA, GL::ZERO, GL::ONE);
+            }
             gl.uniform1f(
                 gl.get_uniform_location(&self.tp, "u_alpha").as_ref(),
                 d.alpha as f32,
@@ -472,9 +495,6 @@ impl GlRenderer {
                 c[2] as f32 / 255.0,
             ]
         };
-        let bg = f(t.background);
-        gl.clear_color(bg[0], bg[1], bg[2], 1.0);
-        gl.clear(GL::COLOR_BUFFER_BIT);
         self.draw_images(dl);
         gl.use_program(Some(&self.lp));
         gl.uniform2f(

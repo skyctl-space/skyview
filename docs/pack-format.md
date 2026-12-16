@@ -143,6 +143,19 @@ then the usual inverse gnomonic projection gives RA and Dec. A positive rotation
 
 **The DSS2 red set** (`skyview-packer`): the Messier and Caldwell objects (OpenNGC identifiers `M n` and `C n`, 248 objects with the planetary nebulae) and the 30 brightest planetary nebulae that are neither (by V magnitude, ties by name). Each is a cutout of the STScI DSS2 red survey, **centred on the object, the side twice its major axis, at least 6 and at most 60 arc-minutes** (the service's limit; 6 when OpenNGC has no size). The cutout is cropped square around the reference pixel, reduced to **256 x 256** by exact area averaging, stretched (black at the 1st percentile, white at the 99.8th, then the soft curve `y = (1 + k) x / (1 + k x)`, `k = 12`), saved as grey, lossy **WebP at quality 75** (libwebp, fixed by `Cargo.lock`), and its WCS is the cutout's own TAN header (centre, scale from the `CD` matrix times the reduction, rotation, usually about 1 degree for POSS-II plates). The stretch uses only `+ - * /`, so two runs give the same bytes on any machine. The quality trade-off is in [data sources](data-sources.md).
 
+## 8a. Tiles (`SVTL`)
+
+The offline all-sky picture (ADR 0016): pixels of the HEALPix NESTED grid, each with a small picture (a *tile*), in files of their own (`tiles-sky-0.svt`, `-1`, `-2`; role `tiles`, `optional: true`, loaded after the first frame, the coarse file first). Several files make one survey (the files of kind overlay make a second one, survey 2: luminance tiles, black where nothing is, that the viewer ADDS as light to the base when it draws, the DSS detail with no Gaia pixel in it): the reader looks a tile up in each, and a tile that no file has is simply absent (a sparse pyramid; the component draws the nearest coarser tile and fades the finer one in over it).
+
+```
+header, 20 bytes   "SVTL" u16 version u16 flags | u8 order_min u8 order_max u16 tile_w | u32 count | u32 kind (bit 0: overlay)
+records            count x 16 bytes:
+                   u8 order | u8 format (1 = WebP) | u16 reserved (0) | u32 npix | u32 data_off | u32 data_len
+data               the encoded tiles, one after another
+```
+
+A tile is `tile_w x tile_w` pixels (a power of two, 4 to 1024), RGB, lossy WebP. The picture's **rows run along the HEALPix `x` axis and its columns along `y`**: the pixel at row `r`, column `c` is the point `(u, v) = ((r + 0.5) / w, (c + 0.5) / w)` of the tile, where `u` runs along `ix` and `v` along `iy` of the NESTED index (so the texture coordinate of `(u, v)` is `(s, t) = (v, u)`). This is the orientation of the CDS HiPS tiles, checked against the Orion tile (`healpix.rs` test). Every record is checked: order inside the header's range, `npix` below `12 * 4^order`, the data range inside the file, no duplicate; a bad file is refused as a whole.
+
 ## 9. Licences: how a pack stays honest
 
 Each source has its own terms; the manifest records them per source and per file, and the packer's `sources.json` records them at the source with the date they were read (see [data sources](data-sources.md)).

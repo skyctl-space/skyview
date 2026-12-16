@@ -98,6 +98,7 @@ fn each_layer_draws_and_disappears() {
         order_min: 0,
         order_max: 2,
         tile_w: 64,
+        overlay: false,
     }];
     for o in 0..=2u32 {
         for p in 0..healpix::npix(o) {

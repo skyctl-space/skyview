@@ -408,7 +408,7 @@ impl CpuRenderer {
                                 )
                             })
                             .collect();
-                        Self::tile_triangle(pm, &mut done, g, d.alpha, &v, t);
+                        Self::tile_triangle(pm, &mut done, g, d.alpha, d.overlay, &v, t);
                     }
                 }
             }
@@ -419,6 +419,7 @@ impl CpuRenderer {
         done: &mut [bool],
         g: &RgbImage,
         alpha: f64,
+        overlay: bool,
         v: &[([f64; 2], (f64, f64), f64)],
         t: &Theme,
     ) {
@@ -432,7 +433,7 @@ impl CpuRenderer {
         let x1 = (a[0].max(b[0]).max(c[0]).ceil() as i64).min(pw - 1);
         let y0 = a[1].min(b[1]).min(c[1]).floor().max(0.0) as i64;
         let y1 = (a[1].max(b[1]).max(c[1]).ceil() as i64).min(ph - 1);
-        let eps = -1e-9;
+        let eps = -1e-4;
         for y in y0..=y1 {
             for x in x0..=x1 {
                 let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
@@ -452,8 +453,18 @@ impl CpuRenderer {
                 let data = pm.data_mut();
                 for k in 0..3 {
                     let dst = data[i + k] as f64;
-                    let out = if t.image_ink {
-                        dst * (1.0 - lum * 0.85 * alpha)
+                    let out = if overlay {
+                        // light added (screen) or, on paper, ink multiplied over what is there
+                        if t.image_ink {
+                            dst * (1.0 - lum * 0.85 * alpha)
+                        } else {
+                            let add = t.image_tint[k] as f64 / 255.0 * lum * alpha;
+                            255.0 - (255.0 - dst) * (1.0 - add)
+                        }
+                    } else if t.image_ink {
+                        // ink on the paper, replacing what is under (a finer tile over its parent must not darken twice)
+                        let ink = t.background[k] as f64 * (1.0 - lum * 0.85);
+                        dst * (1.0 - alpha) + ink * alpha
                     } else {
                         let src = if t.image_mono {
                             t.image_tint[k] as f64 * lum

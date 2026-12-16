@@ -2,7 +2,7 @@
 //! (a "tile"), at the orders from `order_min` to `order_max`. Kept in files of their own because the pictures have their own
 //! licence (DSS2 colour through the CDS is ODbL-1.0 with the STScI acknowledgement). Several files can make one survey (a coarse
 //! one that is loaded first and a finer one after the first frame); a reader looks a tile up in each. Documented in
-//! `docs/pack-format.md`, section 9.
+//! `docs/pack-format.md`, section 8a.
 //!
 //! ```text
 //! header (20 bytes)  "SVTL" u16 version u16 flags | u8 order_min u8 order_max u16 tile_w | u32 count | u32 reserved (0)
@@ -30,6 +30,8 @@ pub struct TileFile {
     pub order_min: u8,
     pub order_max: u8,
     pub tile_w: u16,
+    /// the pictures are light to add over the base (luminance, black where nothing is), not pictures that replace it
+    pub overlay: bool,
     /// (order, npix) -> (offset, length) in `data`
     index: HashMap<(u8, u32), (u32, u32)>,
     data: Vec<u8>,
@@ -55,7 +57,7 @@ pub fn parse(b: &[u8]) -> Result<TileFile> {
     let (omin, omax) = (c.u8()?, c.u8()?);
     let w = c.u16()?;
     let count = c.u32()? as usize;
-    let _reserved = c.u32()?;
+    let kind = c.u32()?;
     if omin > omax
         || omax as u32 > crate::healpix::MAX_ORDER
         || w == 0
@@ -100,6 +102,7 @@ pub fn parse(b: &[u8]) -> Result<TileFile> {
         order_min: omin,
         order_max: omax,
         tile_w: w,
+        overlay: kind & 1 == 1,
         index,
         data: data.to_vec(),
     })
@@ -107,13 +110,23 @@ pub fn parse(b: &[u8]) -> Result<TileFile> {
 
 /// Build a tile file (the packer and tests): `tiles` are (order, npix, encoded WebP).
 pub fn write(order_min: u8, order_max: u8, tile_w: u16, tiles: &[(u8, u32, Vec<u8>)]) -> Vec<u8> {
+    write_kind(order_min, order_max, tile_w, tiles, false)
+}
+/// As `write`; `overlay` marks a file of light to add (bit 0 of the header's last word).
+pub fn write_kind(
+    order_min: u8,
+    order_max: u8,
+    tile_w: u16,
+    tiles: &[(u8, u32, Vec<u8>)],
+    overlay: bool,
+) -> Vec<u8> {
     let mut o = Vec::new();
     put_head(&mut o, MAGIC);
     o.push(order_min);
     o.push(order_max);
     o.extend_from_slice(&tile_w.to_le_bytes());
     o.extend_from_slice(&(tiles.len() as u32).to_le_bytes());
-    o.extend_from_slice(&0u32.to_le_bytes());
+    o.extend_from_slice(&u32::from(overlay).to_le_bytes());
     let mut off = 0u32;
     for (order, npix, d) in tiles {
         o.push(*order);

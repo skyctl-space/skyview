@@ -5,7 +5,7 @@
     "generated": "2026-12-16",
     "notice": "The skyview code is MIT. The sky data packs carry their own licences, listed per file, and you must follow them; the star data is ESA CC BY-NC 3.0 IGO.",
     "notice_synthetic": "The star field of this pack is SYNTHETIC (generated, not observed): it is for tests and goldens only, not a real sky. Constellation figures, named stars and deep-sky objects are real data with their own licences, listed per file.",
-    "notice_images": "The sky pictures are DSS2, CC BY-NC-SA 4.0."
+    "notice_images": "The sky pictures are DSS2 (CC BY-NC-SA 4.0) and the all-sky colour image is ESA/Gaia/DPAC (CC BY-SA 3.0 IGO)."
   },
   "mirror": {
     "repo": "skyctl-space/skyview",
@@ -275,6 +275,28 @@
         "usage": "the service page and its help state a 60 arcminute maximum and no rate limit; the packer is polite anyway: one request at a time, a pause between requests, a user agent with no personal details, results kept in the cache"
       },
       "cutouts": "tools/pack/dss2-red-cutouts.json",
+      "downloads": []
+    },
+    {
+      "id": "gaia-sky-dr4",
+      "name": "ESA Gaia all-sky colour image, Data Release 4 (Cartesian, 16000 x 8000)",
+      "kind": "images",
+      "url": "https://www.esa.int/media/about-us/directorates/science/gaia/the-milky-way-in-full-colour-from-gaia-s-data-release-4",
+      "spdx": "CC-BY-SA-3.0-IGO",
+      "license": "Creative Commons Attribution-ShareAlike 3.0 IGO",
+      "license_url": "https://creativecommons.org/licenses/by-sa/3.0/igo/",
+      "license_file": "licenses/LICENSE-DATA-sky-gaia.txt",
+      "separate_file": true,
+      "attribution": "Image: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO. Reprojected into HEALPix tiles and re-encoded by skyview.",
+      "retrieved": "2026-12-16",
+      "terms_read": "The ESA page (published 2 Dec 2026, read 2026-12-16) gives the licence as \"CC BY-SA 3.0 IGO or ESA Standard Licence\" and the credit \"ESA/Gaia/DPAC\"; ESA's terms for images and videos (https://www.esa.int/terms-and-conditions/terms-and-conditions-for-images-and-videos, read 2026-12-16, section iv) say such images \"shall be used in accordance with the terms and conditions of such licence\" (https://creativecommons.org/licenses/by-sa/3.0/igo/).",
+      "service": {
+        "file": "gaia-dr4-rgb-cartesian-16000x8000.png",
+        "url": "https://media.esa.int/global/public/common/image/2026/11/gaia-dr4-rgb-cartesian-16000x8000.png?dl",
+        "sha256": "4fda12e280f5a547aeaef352da0512539ee6c32cf89e1b687effb18077d85a4c",
+        "bytes": 202718634,
+        "note": "one file, fetched by `skyview-packer fetch-gaia` (the mirror release first), pinned here and in the packer"
+      },
       "downloads": []
     }
   ],

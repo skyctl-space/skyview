@@ -127,11 +127,10 @@
         <input type="range" id="ls-opacity" min="0" max="1" step="0.05" value="1" data-testid="landscape-opacity"></label>
     </div>
     <p class="muted" id="ls-note" data-testid="landscape-note" role="status"></p>
-  <div class="imagery" data-testid="imagery-controls">
-    <h3>Pictures</h3>
-    <label>Opacity <input type="range" id="i-opacity" min="0" max="1" step="0.05" value="0.9" aria-label="Picture opacity" data-testid="imagery-opacity"></label>
-    <label class="sw"><input type="checkbox" id="i-framing" data-testid="imagery-framing"> Show only framing targets</label>
-    <p class="muted" id="i-note" data-testid="imagery-note"></p>
+  <div class="advanced" data-testid="advanced-controls">
+    <h3>Online pictures</h3>
+    <label class="sw"><input type="checkbox" id="a-cds" data-testid="advanced-cds"> Fetch finer pictures from the CDS when online</label>
+    <p class="muted" id="a-note" data-testid="advanced-note">On by default. This page asks the CDS in Strasbourg (alasky.cds.unistra.fr) for sky tiles as you zoom in, and the CDS sees those requests (the tiles are kept in this browser, up to about 60 MB). The offline picture in the page always works without it. The choice is kept on this device only.</p>
   </div>
   <p class="muted" id="l-note">Layers marked later need data that the pack does not have yet.</p>
 </section>
@@ -141,6 +140,7 @@
   <p id="cr-notice" data-testid="credits-notice"></p>
   <ul id="cr-sources" data-testid="credits-sources"></ul>
   <p class="muted" id="cr-files"></p>
+  <p id="cr-cds" data-testid="credits-cds">Image: DSS2 colour, STScI/CDS (CDS HiPS), ODbL-1.0, when the online pictures are on: Digitized Sky Survey - STScI/NASA, Colored &amp; Healpixed by CDS. The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S. Government grant NAG W-2166. See the <a href="https://alasky.cds.unistra.fr/DSS/DSSColor/properties" target="_blank" rel="noopener noreferrer">survey's properties</a> for the full acknowledgement.</p>
   <h3>Landscapes (the demo only)</h3>
   <ul id="cr-landscapes" data-testid="credits-landscapes"></ul>
   <p class="muted">The skyview code is MIT-licensed (see <a href="LICENSE">LICENSE</a> and <a href="THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>). This is not legal advice.</p>

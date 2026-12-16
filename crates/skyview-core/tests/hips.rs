@@ -10,6 +10,7 @@ fn scene(order_max: u8, ready_to: i32) -> Scene {
         order_min: 0,
         order_max,
         tile_w: 64,
+        overlay: false,
     }];
     for o in 0..=ready_to {
         for p in 0..healpix::npix(o as u32) {
@@ -47,6 +48,7 @@ fn the_order_follows_the_pixel_scale_and_the_survey_limits() {
         order_min: 1,
         order_max: 3,
         tile_w: 64,
+        overlay: false,
     };
     assert_eq!(hips::chosen_order(&view(0.2), &s), 3);
     assert_eq!(hips::chosen_order(&view(180.0), &s), 1);
@@ -67,6 +69,7 @@ fn every_point_of_the_screen_is_in_a_visible_tile_at_any_field_and_in_both_frame
                     order_min: 0,
                     order_max: 6,
                     tile_w: 64,
+                    overlay: false,
                 },
             );
             let tiles = hips::visible(&v, order, 100_000);
@@ -150,6 +153,7 @@ fn the_cutouts_stay_until_the_tiles_are_as_sharp_as_the_screen_asks() {
         order_min: 0,
         order_max: ideal,
         tile_w: 64,
+        overlay: false,
     }];
     for o in 0..=ideal as u32 {
         for p in 0..healpix::npix(o).min(50_000) {
@@ -164,4 +168,59 @@ fn the_cutouts_stay_until_the_tiles_are_as_sharp_as_the_screen_asks() {
     let mut off = v.clone();
     off.layers.allsky = false;
     assert!(draw(&s2, &off).tiles.is_empty() && !draw(&s2, &off).images.is_empty());
+}
+
+#[test]
+fn an_overlay_is_light_on_top_of_the_base_one_finest_tile_a_place_and_never_over_a_sharp_finer_survey(
+) {
+    let v = view(0.3);
+    let mut s = scene(5, 5);
+    s.surveys.push(Survey {
+        id: 2,
+        order_min: 6,
+        order_max: 7,
+        tile_w: 64,
+        overlay: true,
+    });
+    let ideal = ideal_order(&v, 64);
+    assert!(
+        ideal >= 6,
+        "the fixture view must call for the overlay's orders ({ideal})"
+    );
+    // the overlay's tiles of the middle, orders 6 and 7 both ready
+    let (ra, dec) = v.unproject(v.w / 2.0, v.h / 2.0);
+    for o in 6..=7u32 {
+        s.tiles_ready
+            .insert((2, o as u8, healpix::ang2pix(o, ra, dec) as u32), 1.0);
+    }
+    let dl = draw(&s, &v);
+    let over: Vec<_> = dl.tiles.iter().filter(|t| t.overlay).collect();
+    assert_eq!(
+        over.len(),
+        1,
+        "only the finest ready tile of a place is added"
+    );
+    assert_eq!(over[0].key.1, 7);
+    assert!(over[0].feather == [false; 4]);
+    // the overlay is drawn after everything that replaces
+    let first = dl.tiles.iter().position(|t| t.overlay).unwrap();
+    assert!(dl.tiles[first..].iter().all(|t| t.overlay));
+    // a replacing survey that is sharp here (the CDS at the ideal order) takes the place of the overlay
+    s.surveys.push(Survey {
+        id: 1,
+        order_min: 5,
+        order_max: 9,
+        tile_w: 512,
+        overlay: false,
+    });
+    let o1 = hips::chosen_order(&v, &s.surveys[2]);
+    for o in 5..=o1 {
+        s.tiles_ready
+            .insert((1, o as u8, healpix::ang2pix(o, ra, dec) as u32), 1.0);
+    }
+    let dl = draw(&s, &v);
+    assert!(
+        dl.tiles.iter().all(|t| !t.overlay),
+        "no light is added over a sharp finer picture"
+    );
 }

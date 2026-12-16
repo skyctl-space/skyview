@@ -19,3 +19,4 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0013](0013-horizon-view-the-ground-stays-level.md) | Horizon view: the zenith is up, the ground stays level; a drag turns the azimuth and changes the altitude (held between -10 and 89.99 degrees); the chart stays the default. |
 | [0014](0014-user-objects-the-observation-list-and-pick-a-point.md) | User objects, the observation list and pick-a-point: host ids, two layers, `sky-pick` with precession | Accepted |
 | [0015](0015-source-files-are-mirrored-in-a-release-with-pinned-hashes.md) | Source files are mirrored in a public release with pinned hashes; the packer asks it first | Accepted |
+| [0016](0016-continuous-imagery-hips-style-tiles-an-offline-base-map-online-detail-through-a-host-interface.md) | Continuous imagery: HiPS-style tiles, an offline base map (Gaia) with detail regions (DSS2 cutouts), online CDS detail as an advanced option | Accepted |

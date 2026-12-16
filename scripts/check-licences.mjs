@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 
 // SPDX ids allowed for DATA (not code: code is checked by cargo-deny and license-checker). CC-BY-SA is allowed only as its own file.
 const NON_COMMERCIAL = /-NC-/;
-export const DATA_ALLOW = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0', 'CC-BY-SA-3.0', 'ODbL-1.0', 'CC-BY-NC-3.0-IGO', 'CC-BY-NC-SA-4.0', 'BSD-3-Clause', 'BSD-2-Clause', 'MIT', 'Apache-2.0', 'LicenseRef-ESA-public-use', 'LicenseRef-Public-Domain'];
+export const DATA_ALLOW = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0', 'CC-BY-SA-3.0', 'CC-BY-SA-3.0-IGO', 'ODbL-1.0', 'CC-BY-NC-3.0-IGO', 'CC-BY-NC-SA-4.0', 'BSD-3-Clause', 'BSD-2-Clause', 'MIT', 'Apache-2.0', 'LicenseRef-ESA-public-use', 'LicenseRef-Public-Domain'];
 const SHARE_ALIKE = /-SA-|^ODbL/;
 const REQUIRED_TEXTS = ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'DejaVu-LICENSE.txt'];
 let bad = 0;

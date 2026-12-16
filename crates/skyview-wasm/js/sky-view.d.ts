@@ -25,8 +25,8 @@ export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | '
 export interface SkyPick { id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
 export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: number; mode?: 'horizon' | 'sky'; az_deg?: number; alt_deg?: number; roll_deg?: number }
 export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-image': CustomEvent<{ index: number }>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
-export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number }
-export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number }
+export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
+export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
 export class SkyViewElement extends HTMLElement {
   static wasmUrl: URL; static fontUrl: URL;
   /** resolves when the wasm is running (needed once before parseCoord and formatCoord) */

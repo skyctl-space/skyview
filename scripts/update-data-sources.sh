@@ -32,6 +32,7 @@ if [ "$STAGE_ONLY" = 0 ]; then
   echo "asking the original sources (slow the first time: the DSS service is asked one request at a time)" >&2
   "$PACKER" fetch --upstream-only --cache "$CACHE" >&2
   "$PACKER" fetch-images --upstream-only --cache "$CACHE" --cutouts "$CUTOUTS" >&2
+  "$PACKER" fetch-gaia --upstream-only --cache "$CACHE" >&2
 fi
 rm -rf "$OUT"; mkdir -p "$OUT"
 python3 -I - "$SRC" "$CACHE" "$CUTOUTS" "$OUT" "$TAG" "$REPO" <<'PY'
@@ -56,6 +57,12 @@ for s in doc["sources"]:
         if not os.path.exists(p): sys.exit(f"{d['file']}: not in the cache")
         if sha(p) != d["sha256"]: sys.exit(f"{d['file']}: sha256 differs from sources.json")
         stage(p, d["file"], s["id"])
+    sv = s.get("service") or {}
+    if sv.get("file") and not s.get("cutouts"):   # a source with one file fetched by its own command (the Gaia image, in <cache>/gaia/)
+        p = os.path.join(cache, "gaia", sv["file"])
+        if not os.path.exists(p): sys.exit(f"{sv['file']}: not in {cache}/gaia (run skyview-packer fetch-gaia)")
+        if sha(p) != sv["sha256"]: sys.exit(f"{sv['file']}: sha256 differs from sources.json")
+        stage(p, sv["file"], s["id"])
     if s.get("cutouts"):
         lst = json.load(open(s["cutouts"]))
         for c in lst["cutouts"]:
@@ -73,7 +80,7 @@ for s in doc["sources"]:
 # the README: every file, its source, the licence quoted, the reading date, the non-commercial notice
 L = [f"# Source files of the skyview data pack ({tag})", "",
      f"These are the files that `skyview-packer` reads to build the sky data pack of [{repo}](https://github.com/{repo}), **exactly as fetched** from the original sources (the DSS cutouts are the service's FITS answers, gzipped without change to the data). Each file is pinned by the sha256 in `tools/pack/sources.json` (and `dss2-red-cutouts.json` for the cutouts: the sha256 there is of the decompressed FITS); the packer checks it and refuses a mismatch. The code of the repository is MIT; **the data keeps the licence of its source, listed below.** Not legal advice.", "",
-     "**Non-commercial notice.** The ESA star catalogues (Hipparcos, Tycho-2) are CC BY-NC 3.0 IGO and the DSS2 pictures are CC BY-NC-SA 4.0: use for commercial purposes is not allowed. Credit lines are given with each source.", ""]
+     "**Non-commercial notice.** The ESA star catalogues (Hipparcos, Tycho-2) are CC BY-NC 3.0 IGO and the DSS2 pictures are CC BY-NC-SA 4.0: use for commercial purposes is not allowed. The ESA Gaia all-sky image is CC BY-SA 3.0 IGO (or the ESA Standard Licence); it is kept in tile files of its own, apart from the DSS2 detail tiles, which contain no Gaia pixel (ADR 0016). Credit lines are given with each source.", ""]
 by = {}
 for r in rows: by.setdefault(r[1], []).append(r)
 for s in doc["sources"]:
@@ -89,6 +96,8 @@ for s in doc["sources"]:
         fs = [x for x in fs if not x[0].startswith("dss2r-")]
     else:
         for d in s.get("downloads", []): L.append(f"- `{d['file']}` from {d['url']}")
+        if sv_ := s.get("service"):
+            if sv_.get("file"): L.append(f"- `{sv_['file']}` from {sv_['url']}")
     L += ["", "| file | bytes | sha256 |", "|---|---|---|"] + [f"| {a} | {sz} | {h} |" for a, _, sz, h in fs] + [""]
 open(os.path.join(out, doc["mirror"]["readme"]), "w").write("\n".join(L))
 with open(os.path.join(out, "SHA256SUMS"), "w") as f:

@@ -30,6 +30,8 @@ pub struct SkyView {
     tile_born: HashMap<TileKey, f64>,
 }
 
+/// The id of the pack's own overlay survey (the DSS detail); 0 is its base, 1 is left to the host (the CDS).
+const PACK_OVERLAY_SURVEY: u8 = 2;
 /// Most texture memory the all-sky tiles may hold (bytes); a phone has little.
 const TILE_MEMORY_CAP: usize = 160 << 20;
 
@@ -430,7 +432,7 @@ impl SkyView {
         }
     }
     // ---- the all-sky tiles (ADR 0016): the host loads them, the core says which ----
-    /// The surveys: JSON `[{id, order_min, order_max, tile_w}]`. Replaces them; tiles of a survey that goes away are forgotten.
+    /// The surveys: JSON `[{id, order_min, order_max, tile_w, overlay?}]` (`overlay`: light to add, not a picture to replace the sky with). Replaces them; tiles of a survey that goes away are forgotten.
     pub fn set_surveys(&mut self, json: &str) -> Result<(), JsValue> {
         let v: serde_json::Value =
             serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
@@ -455,6 +457,7 @@ impl SkyView {
                 order_min: lo as u8,
                 order_max: hi as u8,
                 tile_w: w as u32,
+                overlay: false,
             });
         }
         self.scene
@@ -464,25 +467,32 @@ impl SkyView {
         self.dirty = true;
         Ok(())
     }
-    /// The survey the pack's tile files make, JSON `{order_min, order_max, tile_w}`, or "null" (no tile file loaded yet).
-    pub fn pack_survey(&self) -> String {
+    /// The surveys the pack's tile files make, JSON `[{id, order_min, order_max, tile_w, overlay}]`: id 0 is the whole-sky base (the
+    /// files that replace), id 2 the DSS detail (the files that are light to add), `[]` while no tile file is loaded.
+    pub fn pack_surveys(&self) -> String {
         let t = &self.reader.sky().tiles;
-        if t.is_empty() {
-            return "null".into();
+        let mut out = Vec::new();
+        for (id, over) in [(0u8, false), (PACK_OVERLAY_SURVEY, true)] {
+            let fs: Vec<_> = t.iter().filter(|f| f.overlay == over).collect();
+            if fs.is_empty() {
+                continue;
+            }
+            let lo = fs.iter().map(|f| f.order_min).min().unwrap_or(0);
+            let hi = fs.iter().map(|f| f.order_max).max().unwrap_or(0);
+            out.push(format!(
+                "{{\"id\":{id},\"order_min\":{lo},\"order_max\":{hi},\"tile_w\":{},\"overlay\":{over}}}",
+                fs[0].tile_w
+            ));
         }
-        let lo = t.iter().map(|f| f.order_min).min().unwrap_or(0);
-        let hi = t.iter().map(|f| f.order_max).max().unwrap_or(0);
-        format!(
-            "{{\"order_min\":{lo},\"order_max\":{hi},\"tile_w\":{}}}",
-            t[0].tile_w
-        )
+        format!("[{}]", out.join(","))
     }
-    /// The encoded picture (WebP) of a tile of the pack's own survey, or an empty array when the pack has not got it.
-    pub fn pack_tile(&self, order: u8, npix: u32) -> Vec<u8> {
+    /// The encoded picture (WebP) of a tile of the pack's own surveys (`survey` 0 or 2), or an empty array when the pack has not got it.
+    pub fn pack_tile(&self, survey: u8, order: u8, npix: u32) -> Vec<u8> {
         self.reader
             .sky()
             .tiles
             .iter()
+            .filter(|f| f.overlay == (survey == PACK_OVERLAY_SURVEY))
             .find_map(|f| f.tile(order, npix))
             .map(|b| b.to_vec())
             .unwrap_or_default()

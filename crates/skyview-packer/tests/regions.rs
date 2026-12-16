@@ -11,10 +11,13 @@ fn the_shipped_file_parses_and_every_region_has_a_reason() {
     let d: serde_json::Value =
         serde_json::from_str(include_str!("../../../tools/pack/detail-regions.json")).unwrap();
     let r = parse(&d, &[]).unwrap();
-    assert!(r.len() >= 8);
-    assert!(r
+    // the one region of kind targets expands to nothing without the objects; its reason is checked on parsing
+    assert!(r.is_empty());
+    assert!(d["regions"]
+        .as_array()
+        .unwrap()
         .iter()
-        .all(|r| !r.reason.is_empty() && r.order > BASE_ORDER));
+        .all(|x| x["reason"].as_str().is_some_and(|t| !t.is_empty())));
 }
 
 #[test]
@@ -24,14 +27,14 @@ fn a_region_without_a_reason_or_with_a_base_order_is_refused() {
         &[]
     )
     .is_err());
-    assert!(parse(&doc(r#"{"regions":[{"id":"a","reason":"x","ra_deg":1,"dec_deg":1,"radius_deg":1,"order":4}]}"#), &[]).is_err());
+    assert!(parse(&doc(r#"{"regions":[{"id":"a","reason":"x","ra_deg":1,"dec_deg":1,"radius_deg":1,"order":0}]}"#), &[]).is_err());
     assert!(parse(&doc(r#"{"regions":[{"id":"a","reason":"x","ra_deg":1,"dec_deg":99,"radius_deg":1,"order":6}]}"#), &[]).is_err());
 }
 
 #[test]
 fn the_plan_covers_the_circle_and_has_every_orders_parent() {
     let regs = parse(&doc(r#"{"regions":[{"id":"m42","reason":"x","ra_deg":83.8,"dec_deg":-5.4,"radius_deg":1.5,"order":8}]}"#), &[]).unwrap();
-    let plan = plan(&regs);
+    let plan = plan(&regs, 4);
     assert_eq!(plan.keys().copied().collect::<Vec<_>>(), vec![5, 6, 7, 8]);
     // every point of the circle is in a tile of the finest order
     for k in 0..360 {

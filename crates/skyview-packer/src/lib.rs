@@ -1,5 +1,6 @@
 //! The pack builder. Everything that decides the bytes is here and pure (inputs are byte slices), so the tests can build a pack
 //! from small fixtures and compare two runs. `main.rs` only fetches downloads into a cache folder and calls `build`.
+pub mod gaia;
 pub mod hips;
 pub mod images;
 pub mod regions;
@@ -15,7 +16,8 @@ use skyview_core::packfmt::{lines, names, sha256_hex, stars, FORMAT, FORMAT_VERS
 pub type Res<T> = Result<T, String>;
 
 /// SPDX ids a data source may carry (the same list as scripts/check-licences.mjs).
-pub const DATA_ALLOW: [&str; 14] = [
+pub const DATA_ALLOW: [&str; 15] = [
+    "CC-BY-SA-3.0-IGO",
     "CC0-1.0",
     "CC-BY-4.0",
     "CC-BY-3.0",
@@ -574,6 +576,18 @@ pub struct Inputs<'a> {
     pub allow_non_commercial: bool,
     /// the DSS cutout list (`tools/pack/dss2-red-cutouts.json`) and the WebP quality: builds the image file too
     pub images: Option<(&'a Value, f32)>,
+    /// the all-sky tile files (ADR 0016), made by `build-tiles`: loaded after the first frame, each with the sources it is made from
+    pub tiles: Option<&'a [TileOut]>,
+}
+
+/// One tile file of the pack and where its pictures come from.
+pub struct TileOut {
+    pub path: String,
+    pub bytes: Vec<u8>,
+    pub count: usize,
+    /// source ids in sources.json (each with its own licence file)
+    pub sources: Vec<&'static str>,
+    pub spdx: &'static str,
 }
 
 /// Names of the Tycho-2 download parts.
@@ -860,6 +874,71 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
             s(dss, "spdx"),
             &|_| {},
         );
+        image_notice = true;
+    }
+    // 4c. the all-sky tiles: Gaia colour map and, in the finest tiles, DSS2 cutouts; files of their own, loaded after the first frame
+    if let Some(tl) = inp.tiles {
+        let mut ids: Vec<&str> = Vec::new();
+        for t in tl {
+            for id in &t.sources {
+                if !ids.contains(id) {
+                    ids.push(id);
+                }
+            }
+        }
+        for id in &ids {
+            let src = source(inp.sources, id)?;
+            if non_commercial(s(src, "spdx")) && !inp.allow_non_commercial {
+                return Err(format!(
+                    "source {id} is non-commercial ({}): build it only with --allow-non-commercial",
+                    s(src, "spdx")
+                ));
+            }
+        }
+        for t in tl {
+            let src: Vec<&str> = t.sources.to_vec();
+            let n = t.count;
+            add(
+                &mut out,
+                &mut entries,
+                &t.path,
+                "tiles",
+                t.bytes.clone(),
+                &src,
+                t.spdx,
+                &|e| {
+                    e.count = Some(n as u64);
+                    e.optional = true;
+                },
+            );
+        }
+        for id in &ids {
+            if used.iter().all(|u| u != id) {
+                used.push((*id).into());
+            }
+            let src = source(inp.sources, id)?;
+            let text: &str = match *id {
+                "gaia-sky-dr4" => {
+                    include_str!("../../../tools/pack/licenses/LICENSE-DATA-sky-gaia.txt")
+                }
+                "dss2-red" => {
+                    include_str!("../../../tools/pack/licenses/LICENSE-DATA-images-DSS2.txt")
+                }
+                other => return Err(format!("no licence text for tile source {other}")),
+            };
+            if entries.iter().all(|e| e.path != s(src, "license_file")) {
+                add(
+                    &mut out,
+                    &mut entries,
+                    s(src, "license_file"),
+                    "license",
+                    text.as_bytes().to_vec(),
+                    &[id],
+                    s(src, "spdx"),
+                    &|_| {},
+                );
+            }
+        }
         image_notice = true;
     }
     // 5. licence texts next to the files

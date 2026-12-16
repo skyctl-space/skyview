@@ -7,7 +7,7 @@ use skyview_core::healpix;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The finest order of the whole-sky base; regions add orders above it.
-pub const BASE_ORDER: u32 = 4;
+pub const BASE_ORDER: u32 = 5;
 /// Pixels across a tile.
 pub const TILE_W: usize = 64;
 
@@ -109,10 +109,10 @@ pub fn tiles_in(order: u32, ra_deg: f64, dec_deg: f64, radius_deg: f64) -> BTree
 
 /// Every tile above the base the regions ask for, with the orders between a region's finest and the base so a coarse picture is
 /// always under a fine one: order -> (npix -> the ids of the regions that need it).
-pub fn plan(regions: &[Region]) -> BTreeMap<u32, BTreeMap<u32, Vec<String>>> {
+pub fn plan(regions: &[Region], base_order: u32) -> BTreeMap<u32, BTreeMap<u32, Vec<String>>> {
     let mut out: BTreeMap<u32, BTreeMap<u32, Vec<String>>> = BTreeMap::new();
     for r in regions {
-        for o in BASE_ORDER + 1..=r.order {
+        for o in base_order + 1..=r.order {
             for p in tiles_in(o, r.ra_deg, r.dec_deg, r.radius_deg) {
                 let e = out.entry(o).or_default().entry(p).or_default();
                 if !e.contains(&r.id) && e.len() < 3 {

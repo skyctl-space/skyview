@@ -138,8 +138,7 @@ export class SkyViewElement extends HTMLElement {
   #syncSurveys() {
     if (!this.#sv) return;
     const list = [];
-    const ps = JSON.parse(this.#sv.pack_survey());
-    if (ps) list.push({ id: 0, ...ps });
+    for (const ps of JSON.parse(this.#sv.pack_surveys())) list.push(ps);
     for (const { def } of this.#surveys.values()) list.push(def);
     this.#sv.set_surveys(JSON.stringify(list));
   }
@@ -160,7 +159,7 @@ export class SkyViewElement extends HTMLElement {
   async #uploadTile(sid, o, n, key) {
     try {
       let src;
-      if (sid === 0) { const b = this.#sv.pack_tile(o, n); src = b.length ? b : null; }
+      if (sid === 0 || sid === 2) { const b = this.#sv.pack_tile(sid, o, n); src = b.length ? b : null; }
       else src = await this.#surveys.get(sid)?.source(o, n);
       if (!src) { this.#sv?.set_tile_absent(sid, o, n); return; }
       const bmp = src instanceof ImageBitmap ? src : await createImageBitmap(src instanceof Blob ? src : new Blob([src]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });

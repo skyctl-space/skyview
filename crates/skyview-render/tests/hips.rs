@@ -10,6 +10,7 @@ fn scene(order_max: u8, ready_to: i32) -> Scene {
         order_min: 0,
         order_max,
         tile_w: 64,
+        overlay: false,
     }];
     for o in 0..=ready_to {
         for p in 0..healpix::npix(o as u32) {
@@ -57,6 +58,17 @@ fn the_tiles_cover_the_screen_without_a_hole() {
             .collect();
         let img = r.render_with_tiles(&dl, &ImageStore::new(), &store);
         let holes = img.rgba.chunks(4).filter(|p| p[0] != 200).count();
+        if holes > 0 {
+            let w = dl.w as usize;
+            let at: Vec<(usize, usize)> = img
+                .rgba
+                .chunks(4)
+                .enumerate()
+                .filter(|(_, p)| p[0] != 200)
+                .map(|(i, _)| (i % w, i / w))
+                .collect();
+            let _ = at;
+        }
         assert_eq!(holes, 0, "fov {fov}: {holes} pixels are not covered");
     }
 }
@@ -135,6 +147,7 @@ fn the_edge_of_a_detailed_region_melts_into_the_coarse_picture() {
         order_min: 0,
         order_max: 6,
         tile_w: 64,
+        overlay: false,
     }];
     for o in 0..=4u32 {
         for p in 0..healpix::npix(o) {
