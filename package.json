@@ -3,19 +3,19 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@playwright/test": "1.65.1",
-    "binaryen": "^123.0.0",
-    "esbuild": "^0.24.0",
+    "@playwright/test": "1.66.0",
+    "binaryen": "^132.0.0",
+    "esbuild": "^0.28.2",
     "license-checker": "25.0.1",
-    "typescript": "^5.6.3"
+    "typescript": "^7.0.2"
   },
   "dependencies": {
     "@types/pngjs": "^6.0.5",
-    "@types/react": "^18.3.33",
-    "@types/react-dom": "^18.3.7",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "pngjs": "^7.0.0",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "scripts": {
     "typecheck": "tsc --noEmit --jsx react-jsx --strict --skipLibCheck --target es2020 --module esnext --moduleResolution bundler --lib es2020,dom examples/react/main.tsx",
