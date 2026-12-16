@@ -30,14 +30,14 @@ test('the pack has the pictures, the layer is on, and the Credits and the footer
   expect(errors).toEqual([]);
 });
 
-test('zoomed out no picture is drawn; zoomed in on M 13 its picture is drawn at the object and fades in', async ({ page }) => {
+test('zoomed out no picture is drawn; zoomed in on M 13 (NGC 6205) its picture is drawn at the object and fades in', async ({ page }) => {
   await start(page);
   await view(page, 250.42, 36.46, 90);
   await expect.poll(() => drawn(page)).toEqual([]);
   await selectM13(page);
   await view(page, 250.42, 36.46, 1.2);
-  await expect.poll(async () => (await drawn(page)).map((d) => d.name)).toContain('M 13');
-  const m13 = (await drawn(page)).find((d) => d.name === 'M 13')!;
+  await expect.poll(async () => (await drawn(page)).map((d) => d.name)).toContain('NGC 6205');
+  const m13 = (await drawn(page)).find((d) => d.name === 'NGC 6205')!;
   expect(m13.alpha).toBeGreaterThan(0.5);
   // a texture is made by the browser's own decoder
   await expect.poll(() => page.evaluate(() => (window as any).demoState().images.ready.length)).toBeGreaterThan(0);
@@ -47,20 +47,21 @@ test('rotating the field rectangle shows the frame over the picture', async ({ p
   await start(page);
   await selectM13(page);
   await view(page, 250.42, 36.46, 1.2);
-  await expect.poll(async () => (await drawn(page)).map((d) => d.name)).toContain('M 13');
+  await expect.poll(async () => (await drawn(page)).map((d) => d.name)).toContain('NGC 6205');
   const fov = () => page.evaluate(() => (window as any).demoState().sky.fov as [number, number][]);
   const before = await fov();
   await page.evaluate(() => { document.querySelector('sky-view')!.setAttribute('fov-rect', '0.3,0.2,40'); });
   await expect.poll(async () => JSON.stringify(await fov())).not.toBe(JSON.stringify(before));
   expect((await fov()).length).toBeGreaterThanOrEqual(4);
-  expect((await drawn(page)).map((d) => d.name)).toContain('M 13');
+  expect((await drawn(page)).map((d) => d.name)).toContain('NGC 6205');
 });
 
 test('the controls: opacity lowers the alpha, "framing targets only" keeps the selected object and the one under the mount', async ({ page }) => {
   await start(page);
-  await page.getByTestId('layers-open').click();
   await selectM13(page);
   await view(page, 250.42, 36.46, 3);
+  await page.getByTestId('layers-open').click();
+  await expect(page.locator('#panel-layers')).toBeVisible();
   await expect.poll(async () => (await drawn(page)).length).toBeGreaterThan(0);
   const full = Math.max(...(await drawn(page)).map((d) => d.alpha));
   await page.locator('#i-opacity').fill('0.3');
@@ -68,7 +69,7 @@ test('the controls: opacity lowers the alpha, "framing targets only" keeps the s
   expect(full).toBeGreaterThan(0.3);
   await page.locator('#i-opacity').fill('0.9');
   await page.locator('#i-framing').check();
-  await expect.poll(async () => (await drawn(page)).every((d) => d.name === 'M 13')).toBe(true);
+  await expect.poll(async () => (await drawn(page)).every((d) => d.name === 'NGC 6205')).toBe(true);
   expect(await page.evaluate(() => (window as any).demoState().imagery.framing_only)).toBe(true);
   await page.locator('#i-framing').uncheck();
 });
