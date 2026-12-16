@@ -310,6 +310,7 @@ fn build_pack() -> (Vec<(String, Vec<u8>)>, Vec<u8>) {
         format_version: 1,
         pack_version: "test".into(),
         generated: "2026-12-16".into(),
+        notice: String::new(),
         name: "test".into(),
         star_id_scheme: "HIP".into(),
         sources: vec![Source {

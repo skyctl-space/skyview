@@ -4,6 +4,13 @@ updates:
     directory: /
     schedule: { interval: weekly }
     groups: { cargo: { patterns: ["*"] } }
+    # The CPU raster makes the golden images. Bump deliberately: re-record the goldens and review the pixel diff.
+    # A patch update is allowed only if every golden stays byte-identical (CI shows it).
+    ignore:
+      - { dependency-name: tiny-skia, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: tiny-skia-path, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: fontdue, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+      - { dependency-name: ttf-parser, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }

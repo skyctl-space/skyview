@@ -40,6 +40,7 @@ File names are chosen by the manifest; the names above are the convention. Binar
   "generated": "2026-12-16",
   "name": "skyview base pack",
   "star_id_scheme": "HIP",
+  "notice": "text a host should show with the pack (empty when there is none)",
   "frame": "ICRS", "epoch": 2000.0,
   "sources": [
     { "id": "hipparcos", "name": "...", "url": "...", "spdx": "...", "license": "...", "license_url": "...", "attribution": "...", "retrieved": "2026-12-16" }
@@ -54,7 +55,7 @@ File names are chosen by the manifest; the names above are the convention. Binar
 - `generated` is a date taken from the packer's source manifest, **not from the clock**, so two builds give the same bytes.
 - `files[].role`: `stars`, `names`, `objects`, `lines` (a reader ignores other roles) and `license` (a text file to show).
 - `files[].sources` names entries of `sources`; `files[].spdx` is the licence of the file as a whole (the most restrictive of its sources).
-- `optional: true` marks layers a client may skip (deeper stars).
+- `optional: true` marks layers a client may skip (deeper stars). `synthetic: true` marks generated, not observed, data: a host must say so on screen, and the manifest `notice` carries the sentence.
 - `sha256` and `bytes` are of the file as stored. A reader checks both before parsing and refuses a mismatch (a damaged file is a message, not a crash).
 - A reader must refuse a manifest whose `format` is not `skyview-pack`, whose `format_version` is newer than it knows, whose paths are unsafe (leading `/`, `..`, `\`, `:`, empty segments), with duplicate paths, with a file naming an unknown source, or larger than 1 MiB. Unknown keys are ignored (that is how minor additions stay compatible).
 

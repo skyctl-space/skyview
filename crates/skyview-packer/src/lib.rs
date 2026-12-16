@@ -1,0 +1,676 @@
+//! The pack builder. Everything that decides the bytes is here and pure (inputs are byte slices), so the tests can build a pack
+//! from small fixtures and compare two runs. `main.rs` only fetches downloads into a cache folder and calls `build`.
+use serde_json::Value;
+use skyview_core::pack::Rng;
+use skyview_core::packfmt::lines::Constellation;
+use skyview_core::packfmt::manifest::{FileEntry, Manifest, Source};
+use skyview_core::packfmt::names::StarName;
+use skyview_core::packfmt::objects::{self, kind, ObjectRec};
+use skyview_core::packfmt::stars::RawStar;
+use skyview_core::packfmt::{lines, names, sha256_hex, stars, FORMAT, FORMAT_VERSION};
+
+pub type Res<T> = Result<T, String>;
+
+/// SPDX ids a data source may carry (the same list as scripts/check-licences.mjs).
+pub const DATA_ALLOW: [&str; 12] = [
+    "CC0-1.0",
+    "CC-BY-4.0",
+    "CC-BY-3.0",
+    "CC-BY-SA-4.0",
+    "CC-BY-SA-3.0",
+    "ODbL-1.0",
+    "BSD-3-Clause",
+    "BSD-2-Clause",
+    "MIT",
+    "Apache-2.0",
+    "LicenseRef-ESA-public-use",
+    "LicenseRef-Public-Domain",
+];
+fn share_alike(spdx: &str) -> bool {
+    spdx.starts_with("CC-BY-SA-") || spdx.starts_with("ODbL")
+}
+
+fn s<'a>(v: &'a Value, k: &str) -> &'a str {
+    v.get(k).and_then(Value::as_str).unwrap_or("")
+}
+
+/// Fail closed: every source needs an explicit licence id on the allow-list, a licence name, a URL and an attribution;
+/// share-alike data must be a separate file with its own licence text.
+pub fn validate_sources(doc: &Value) -> Res<()> {
+    let list = doc
+        .get("sources")
+        .and_then(Value::as_array)
+        .ok_or("sources.json has no \"sources\" array")?;
+    for src in list {
+        let id = s(src, "id");
+        if id.is_empty() {
+            return Err("a source has no id".into());
+        }
+        for k in ["spdx", "license", "license_url", "attribution"] {
+            if s(src, k).is_empty() {
+                return Err(format!(
+                    "source {id}: \"{k}\" is missing: no explicit licence, no data"
+                ));
+            }
+        }
+        if !DATA_ALLOW.contains(&s(src, "spdx")) {
+            return Err(format!(
+                "source {id}: SPDX {} is not on the allow-list {:?}",
+                s(src, "spdx"),
+                DATA_ALLOW
+            ));
+        }
+        if share_alike(s(src, "spdx"))
+            && (src.get("separate_file") != Some(&Value::Bool(true))
+                || s(src, "license_file").is_empty())
+        {
+            return Err(format!(
+                "source {id}: share-alike data must be a separate file with its own licence_file"
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub fn source<'a>(doc: &'a Value, id: &str) -> Res<&'a Value> {
+    doc["sources"]
+        .as_array()
+        .and_then(|l| l.iter().find(|x| s(x, "id") == id))
+        .ok_or_else(|| format!("source {id} is not in sources.json"))
+}
+
+// ---------- parsers ----------
+
+fn sexa(t: &str) -> Option<f64> {
+    let neg = t.trim_start().starts_with('-');
+    let mut it = t.trim().trim_start_matches(['+', '-']).split(':');
+    let a: f64 = it.next()?.parse().ok()?;
+    let b: f64 = it.next().unwrap_or("0").parse().ok()?;
+    let c: f64 = it.next().unwrap_or("0").parse().ok()?;
+    let v = a + b / 60.0 + c / 3600.0;
+    Some(if neg { -v } else { v })
+}
+
+fn pretty_id(n: &str) -> String {
+    let p = n.find(|c: char| c.is_ascii_digit()).unwrap_or(0);
+    let (pre, rest) = n.split_at(p);
+    if pre.is_empty() || !pre.chars().all(|c| c.is_ascii_alphabetic()) {
+        return n.to_string();
+    }
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    let tail = &rest[digits.len()..];
+    if digits.is_empty() || !tail.chars().all(|c| c.is_ascii_alphabetic()) {
+        return n.to_string();
+    }
+    format!(
+        "{pre} {}{tail}",
+        digits
+            .trim_start_matches('0')
+            .parse::<u64>()
+            .map_or(digits.clone(), |v| v.to_string())
+    )
+}
+
+fn object_kind(t: &str) -> Option<u8> {
+    Some(match t {
+        "G" => kind::GALAXY,
+        "GPair" | "GTrpl" | "GGroup" => kind::GALAXY_GROUP,
+        "GCl" => kind::GLOBULAR,
+        "OCl" => kind::OPEN_CLUSTER,
+        "Cl+N" => kind::CLUSTER_NEBULA,
+        "PN" => kind::PLANETARY_NEBULA,
+        "HII" | "EmN" => kind::EMISSION_NEBULA,
+        "RfN" => kind::REFLECTION_NEBULA,
+        "DrkN" => kind::DARK_NEBULA,
+        "Neb" => kind::NEBULA,
+        "SNR" => kind::SUPERNOVA_REMNANT,
+        "*" | "**" | "*Ass" => kind::STARS,
+        "Nova" => kind::NOVA,
+        "Other" => kind::OTHER,
+        _ => return None, // Dup, NonEx
+    })
+}
+
+/// OpenNGC `;`-separated CSV (NGC.csv or addendum.csv) to objects.
+pub fn parse_openngc(csv: &str) -> Res<Vec<ObjectRec>> {
+    let mut lines = csv.lines();
+    let head: Vec<&str> = lines
+        .next()
+        .ok_or("empty OpenNGC file")?
+        .split(';')
+        .collect();
+    let col = |n: &str| {
+        head.iter()
+            .position(|h| *h == n)
+            .ok_or_else(|| format!("OpenNGC column {n} missing"))
+    };
+    let (cn, ct, cra, cde, cc, cmaj, cmin, cpa, cb, cv, cm, cngc, cic, cid, ccom) = (
+        col("Name")?,
+        col("Type")?,
+        col("RA")?,
+        col("Dec")?,
+        col("Const")?,
+        col("MajAx")?,
+        col("MinAx")?,
+        col("PosAng")?,
+        col("B-Mag")?,
+        col("V-Mag")?,
+        col("M")?,
+        col("NGC")?,
+        col("IC")?,
+        col("Identifiers")?,
+        col("Common names")?,
+    );
+    let mut out = Vec::new();
+    for l in lines {
+        let f: Vec<&str> = l.split(';').collect();
+        if f.len() < head.len() - 1 {
+            continue;
+        }
+        let g = |i: usize| f.get(i).copied().unwrap_or("").trim();
+        let Some(k) = object_kind(g(ct)) else {
+            continue;
+        };
+        let (Some(ra_h), Some(dec)) = (sexa(g(cra)), sexa(g(cde))) else {
+            continue;
+        };
+        let num = |i: usize| {
+            g(i).parse::<f64>()
+                .ok()
+                .filter(|v| v.is_finite() && *v > 0.0)
+        };
+        let mag = g(cv)
+            .parse::<f64>()
+            .ok()
+            .or_else(|| g(cb).parse::<f64>().ok())
+            .filter(|m| m.is_finite() && (-5.0..30.0).contains(m));
+        let mut names: Vec<String> = vec![pretty_id(g(cn))];
+        if let Ok(m) = g(cm).parse::<u32>() {
+            names.push(format!("M {m}"));
+        }
+        if let Ok(n) = g(cngc).parse::<u32>() {
+            names.push(format!("NGC {n}"));
+        }
+        if let Ok(n) = g(cic).parse::<u32>() {
+            names.push(format!("IC {n}"));
+        }
+        for id in g(cid).split(',').map(str::trim) {
+            if [
+                "PGC ", "UGC ", "Mel ", "Cr ", "Sh2-", "Arp ", "LBN ", "LDN ", "Cl ", "Abell ",
+                "Barnard ",
+            ]
+            .iter()
+            .any(|p| id.starts_with(p))
+            {
+                names.push(id.to_string());
+            }
+        }
+        for n in g(ccom).split(',').map(str::trim).filter(|n| !n.is_empty()) {
+            names.push(n.to_string());
+        }
+        let mut seen = std::collections::HashSet::new();
+        names.retain(|n| seen.insert(n.clone()));
+        let con = g(cc);
+        out.push(ObjectRec {
+            ra_deg: ra_h * 15.0,
+            dec_deg: dec,
+            mag,
+            major_arcmin: num(cmaj),
+            minor_arcmin: num(cmin),
+            pa_deg: g(cpa)
+                .parse::<f64>()
+                .ok()
+                .filter(|p| (0.0..=360.0).contains(p)),
+            kind: k,
+            constellation: objects::CONSTELLATIONS
+                .iter()
+                .find(|c| c.eq_ignore_ascii_case(con))
+                .copied(),
+            names,
+        });
+    }
+    Ok(out)
+}
+
+/// IAU-CSN.txt to (named stars, names). Ids are the Hipparcos number when the file gives one, else 500000 + row.
+pub fn parse_wgsn(txt: &str) -> Res<(Vec<RawStar>, Vec<StarName>)> {
+    let (mut st, mut nm) = (Vec::new(), Vec::new());
+    for (row, l) in txt
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#') && !l.starts_with('$'))
+        .enumerate()
+    {
+        if l.chars().count() < 40 {
+            continue;
+        }
+        let chars: Vec<char> = l.chars().collect();
+        let diac: String = chars
+            .get(18..36)
+            .map(|c| c.iter().collect::<String>())
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let ascii: String = chars[..18.min(chars.len())]
+            .iter()
+            .collect::<String>()
+            .trim()
+            .to_string();
+        let name = if diac.is_empty() { ascii } else { diac };
+        let mut tok: Vec<&str> = l.split_whitespace().collect();
+        while tok.last() == Some(&"*") {
+            tok.pop();
+        }
+        if tok.len() < 12 {
+            continue;
+        }
+        let n = tok.len();
+        let (dec, ra, hip, mag) = (
+            tok[n - 2].parse::<f64>(),
+            tok[n - 3].parse::<f64>(),
+            tok[n - 5],
+            tok[n - 7].parse::<f64>(),
+        );
+        let (Ok(dec), Ok(ra)) = (dec, ra) else {
+            continue;
+        };
+        if !(-90.0..=90.0).contains(&dec) || !(0.0..360.0).contains(&ra) {
+            continue;
+        }
+        let id = hip
+            .parse::<u32>()
+            .ok()
+            .filter(|h| *h > 0 && *h < 400_000)
+            .unwrap_or(500_000 + row as u32);
+        let mag = mag
+            .ok()
+            .filter(|m| (-5.0..20.0).contains(m))
+            .unwrap_or(99.0);
+        if mag > 15.0 || name.is_empty() {
+            continue;
+        }
+        st.push(RawStar {
+            id,
+            ra_deg: ra,
+            dec_deg: dec,
+            mag,
+            bv: None,
+        });
+        nm.push(StarName {
+            star_id: id,
+            kind: 0,
+            name,
+        });
+    }
+    if st.len() < 100 {
+        return Err(format!(
+            "IAU-CSN gave only {} stars: the file format changed?",
+            st.len()
+        ));
+    }
+    Ok((st, nm))
+}
+
+fn ring_to_deg(c: &Value) -> Vec<(f64, f64)> {
+    c.as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(|p| Some((p.get(0)?.as_f64()?.rem_euclid(360.0), p.get(1)?.as_f64()?)))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// d3-celestial's three GeoJSON files to constellations.
+pub fn parse_d3(names_json: &str, lines_json: &str, bounds_json: &str) -> Res<Vec<Constellation>> {
+    let j = |t: &str| serde_json::from_str::<Value>(t).map_err(|e| e.to_string());
+    let (nv, lv, bv) = (j(names_json)?, j(lines_json)?, j(bounds_json)?);
+    let feats = |v: &Value| v["features"].as_array().cloned().unwrap_or_default();
+    let mut out: Vec<Constellation> = Vec::new();
+    for f in feats(&nv) {
+        let abbr = f["properties"]["desig"].as_str().unwrap_or("").to_string();
+        let name = f["properties"]["name"].as_str().unwrap_or("").to_string();
+        let (Some(lon), Some(lat)) = (
+            f["geometry"]["coordinates"][0].as_f64(),
+            f["geometry"]["coordinates"][1].as_f64(),
+        ) else {
+            continue;
+        };
+        if abbr.len() != 3 || out.iter().any(|c| c.abbr == abbr) {
+            continue;
+        }
+        out.push(Constellation {
+            abbr,
+            name,
+            label: (lon.rem_euclid(360.0), lat),
+            lines: vec![],
+            bounds: vec![],
+        });
+    }
+    for f in feats(&lv) {
+        let id = f["id"].as_str().unwrap_or("");
+        if let Some(c) = out.iter_mut().find(|c| c.abbr == id) {
+            for l in f["geometry"]["coordinates"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+            {
+                let p = ring_to_deg(&l);
+                if p.len() >= 2 {
+                    c.lines.push(p);
+                }
+            }
+        }
+    }
+    for f in feats(&bv) {
+        let id = f["id"].as_str().unwrap_or("");
+        if let Some(c) = out.iter_mut().find(|c| c.abbr == id) {
+            for r in f["geometry"]["coordinates"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+            {
+                let mut p = ring_to_deg(&r);
+                if p.len() > 1 && p.first() == p.last() {
+                    p.pop();
+                }
+                if p.len() >= 3 {
+                    c.bounds.push(p);
+                }
+            }
+        }
+    }
+    if out.len() < 80 {
+        return Err(format!(
+            "only {} constellations: the d3-celestial format changed?",
+            out.len()
+        ));
+    }
+    Ok(out)
+}
+
+/// A catalogue file for the star stage: CSV `id,ra_deg,dec_deg,mag,bv` with a header line; `bv` may be empty.
+pub fn parse_star_csv(csv: &str) -> Res<Vec<RawStar>> {
+    let mut it = csv.lines();
+    if it.next().map(|h| h.trim()) != Some("id,ra_deg,dec_deg,mag,bv") {
+        return Err("star catalogue header must be: id,ra_deg,dec_deg,mag,bv".into());
+    }
+    let mut v = Vec::new();
+    for (i, l) in it.enumerate() {
+        let f: Vec<&str> = l.split(',').collect();
+        if f.len() != 5 {
+            return Err(format!("star catalogue line {}: 5 fields expected", i + 2));
+        }
+        let p = |k: usize| {
+            f[k].trim()
+                .parse::<f64>()
+                .map_err(|e| format!("line {}: {e}", i + 2))
+        };
+        v.push(RawStar {
+            id: f[0]
+                .trim()
+                .parse::<u32>()
+                .map_err(|e| format!("line {}: {e}", i + 2))?,
+            ra_deg: p(1)?,
+            dec_deg: p(2)?,
+            mag: p(3)?,
+            bv: f[4].trim().parse().ok(),
+        });
+    }
+    Ok(v)
+}
+
+/// A seeded placeholder star field with a realistic magnitude distribution (about 3 times more stars per magnitude).
+pub fn synthetic_stars(n: usize, seed: u32, mag_max: f64) -> Vec<RawStar> {
+    let mut r = Rng::new(seed);
+    let (mmin, span) = (-1.0f64, 10f64.powf(0.5 * (mag_max + 1.0)) - 1.0);
+    (0..n)
+        .map(|i| {
+            let ra = r.f64() * 360.0;
+            let dec = (r.f64() * 2.0 - 1.0).asin().to_degrees();
+            let mag = mmin + 2.0 * (1.0 + r.f64() * span).log10();
+            let bv = -0.25 + 1.95 * r.f64().powf(1.4);
+            RawStar {
+                id: 200_000 + i as u32,
+                ra_deg: ra,
+                dec_deg: dec,
+                mag: mag.min(mag_max - 1e-3),
+                bv: Some(bv),
+            }
+        })
+        .collect()
+}
+
+// ---------- the build ----------
+
+pub struct Inputs<'a> {
+    pub sources: &'a Value,
+    /// download bytes by the file name given in sources.json
+    pub file: &'a dyn Fn(&str) -> Res<Vec<u8>>,
+    /// a real star catalogue: (source id, CSV text); None builds the synthetic placeholder field
+    pub star_catalogue: Option<(String, String)>,
+    pub synthetic_count: usize,
+}
+
+const BANDS: [(f64, f64, u8, u8); 5] = [
+    (-30.0, 6.5, 1, 0),
+    (6.5, 9.0, 2, 1),
+    (9.0, 10.0, 3, 2),
+    (10.0, 11.0, 4, 3),
+    (11.0, 12.0, 5, 4),
+];
+
+fn text(b: Vec<u8>) -> Res<String> {
+    String::from_utf8(b).map_err(|e| e.to_string())
+}
+
+fn src_entry(v: &Value) -> Source {
+    Source {
+        id: s(v, "id").into(),
+        name: s(v, "name").into(),
+        url: s(v, "url").into(),
+        spdx: s(v, "spdx").into(),
+        license: s(v, "license").into(),
+        license_url: s(v, "license_url").into(),
+        attribution: s(v, "attribution").into(),
+        retrieved: s(v, "retrieved").into(),
+    }
+}
+
+/// Build the whole pack: returns (path, bytes) pairs, `manifest.json` last. Deterministic.
+pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
+    validate_sources(inp.sources)?;
+    let pack = &inp.sources["pack"];
+    let mut out: Vec<(String, Vec<u8>)> = Vec::new();
+    let mut entries: Vec<FileEntry> = Vec::new();
+    let mut used: Vec<String> = Vec::new();
+    let add = |out: &mut Vec<(String, Vec<u8>)>,
+               entries: &mut Vec<FileEntry>,
+               path: &str,
+               role: &str,
+               bytes: Vec<u8>,
+               srcs: &[&str],
+               spdx: &str,
+               f: &dyn Fn(&mut FileEntry)| {
+        let mut e = FileEntry {
+            path: path.into(),
+            role: role.into(),
+            sha256: sha256_hex(&bytes),
+            bytes: bytes.len() as u64,
+            sources: srcs.iter().map(|x| x.to_string()).collect(),
+            spdx: spdx.into(),
+            ..Default::default()
+        };
+        f(&mut e);
+        entries.push(e);
+        out.push((path.into(), bytes));
+    };
+    // 1. the star field: a real catalogue (explicit licence required) or the synthetic placeholder
+    let (field, field_src, synthetic) = match &inp.star_catalogue {
+        Some((id, csv)) => {
+            let sv = source(inp.sources, id)?;
+            if s(sv, "kind") != "stars" || sv.get("synthetic") == Some(&Value::Bool(true)) {
+                return Err(format!("source {id} is not a real star catalogue"));
+            }
+            (parse_star_csv(csv)?, id.clone(), false)
+        }
+        None => (
+            synthetic_stars(inp.synthetic_count, 20_261_216, 9.0),
+            "synthetic-stars".to_string(),
+            true,
+        ),
+    };
+    used.push(field_src.clone());
+    let fsrc = source(inp.sources, &field_src)?;
+    for (lo, hi, order, layer) in BANDS {
+        let band: Vec<RawStar> = field
+            .iter()
+            .filter(|x| x.mag >= lo && x.mag < hi)
+            .cloned()
+            .collect();
+        if band.is_empty() && layer > 1 {
+            continue;
+        }
+        let bytes = stars::write(&band, order, layer, lo.max(-2.0), hi);
+        let (cnt, lo2) = (band.len() as u64, lo.max(-2.0));
+        add(
+            &mut out,
+            &mut entries,
+            &format!("stars-L{layer}.svs"),
+            "stars",
+            bytes,
+            &[&field_src],
+            s(fsrc, "spdx"),
+            &|e| {
+                e.layer = Some(layer);
+                e.mag_lo = Some(lo2);
+                e.mag_hi = Some(hi);
+                e.order = Some(order);
+                e.count = Some(cnt);
+                e.optional = layer > 1;
+                e.synthetic = synthetic;
+            },
+        );
+    }
+    // 2. the IAU named stars and their names
+    let wgsn = source(inp.sources, "iau-wgsn")?;
+    let (named, nm) = parse_wgsn(&text((inp.file)("IAU-CSN.txt")?)?)?;
+    used.push("iau-wgsn".into());
+    let cnt = named.len() as u64;
+    add(
+        &mut out,
+        &mut entries,
+        "stars-named.svs",
+        "stars",
+        stars::write(&named, 1, 10, -2.0, 15.0),
+        &["iau-wgsn"],
+        s(wgsn, "spdx"),
+        &|e| {
+            e.layer = Some(10);
+            e.mag_lo = Some(-2.0);
+            e.mag_hi = Some(15.0);
+            e.order = Some(1);
+            e.count = Some(cnt);
+        },
+    );
+    add(
+        &mut out,
+        &mut entries,
+        "names.svn",
+        "names",
+        names::write(&nm),
+        &["iau-wgsn"],
+        s(wgsn, "spdx"),
+        &|e| e.count = Some(nm.len() as u64),
+    );
+    // 3. constellations
+    let d3 = source(inp.sources, "d3-celestial")?;
+    let cons = parse_d3(
+        &text((inp.file)("d3-constellations.json")?)?,
+        &text((inp.file)("d3-constellations.lines.json")?)?,
+        &text((inp.file)("d3-constellations.bounds.json")?)?,
+    )?;
+    used.push("d3-celestial".into());
+    add(
+        &mut out,
+        &mut entries,
+        "lines.svl",
+        "lines",
+        lines::write(&cons),
+        &["d3-celestial"],
+        s(d3, "spdx"),
+        &|e| e.count = Some(cons.len() as u64),
+    );
+    // 4. deep-sky objects, a file of their own
+    let ngc = source(inp.sources, "openngc")?;
+    let mut objs = parse_openngc(&text((inp.file)("OpenNGC-NGC.csv")?)?)?;
+    objs.extend(parse_openngc(&text((inp.file)("OpenNGC-addendum.csv")?)?)?);
+    used.push("openngc".into());
+    add(
+        &mut out,
+        &mut entries,
+        "objects.svo",
+        "objects",
+        objects::write(&objs),
+        &["openngc"],
+        s(ngc, "spdx"),
+        &|e| e.count = Some(objs.len() as u64),
+    );
+    // 5. licence texts next to the files
+    let lic = |f: &str| (inp.file)(f);
+    add(
+        &mut out,
+        &mut entries,
+        s(ngc, "license_file"),
+        "license",
+        lic("OpenNGC-CC-BY-SA-4.0.txt")?,
+        &["openngc"],
+        "CC-BY-SA-4.0",
+        &|_| {},
+    );
+    add(
+        &mut out,
+        &mut entries,
+        s(d3, "license_file"),
+        "license",
+        lic("d3-LICENSE")?,
+        &["d3-celestial"],
+        "BSD-3-Clause",
+        &|_| {},
+    );
+    let iau = format!("IAU Catalog of Star Names (WGSN), https://www.iau.org/public/themes/naming_stars/\nLicence: Creative Commons Attribution (CC BY), as stated by the IAU in the file header.\n\n{}\n", s(wgsn, "terms_read"));
+    add(
+        &mut out,
+        &mut entries,
+        "licenses/CC-BY-IAU-WGSN.txt",
+        "license",
+        iau.into_bytes(),
+        &["iau-wgsn"],
+        "CC-BY-4.0",
+        &|_| {},
+    );
+    if synthetic {
+        add(&mut out, &mut entries, "licenses/CC0-1.0-synthetic-stars.txt", "license", b"The synthetic star field is generated by skyview-packer from a fixed seed. It contains no third-party data and is dedicated to the public domain (CC0 1.0). It is NOT a real sky.\n".to_vec(), &["synthetic-stars"], "CC0-1.0", &|_| {});
+    }
+    let mut srcs: Vec<Source> = used
+        .iter()
+        .map(|id| source(inp.sources, id).map(src_entry))
+        .collect::<Res<_>>()?;
+    srcs.dedup_by(|a, b| a.id == b.id);
+    let m = Manifest {
+        format: FORMAT.into(),
+        format_version: FORMAT_VERSION,
+        pack_version: s(pack, "pack_version").into(),
+        generated: s(pack, "generated").into(),
+        name: s(pack, "name").into(),
+        star_id_scheme: "HIP".into(),
+        notice: if synthetic {
+            s(pack, "notice").into()
+        } else {
+            String::new()
+        },
+        sources: srcs,
+        files: entries,
+    };
+    out.push(("manifest.json".into(), m.to_json().into_bytes()));
+    Ok(out)
+}

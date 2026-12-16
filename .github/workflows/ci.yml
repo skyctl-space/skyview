@@ -30,6 +30,25 @@ jobs:
       - run: cargo test --workspace --exclude skyview-wasm
       - name: goldens are up to date (a changed picture must be committed on purpose)
         run: git diff --exit-code -- '**/tests/golden/'
+  pack:
+    name: pack (fetch, build twice, same sha256)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: toolchain from rust-toolchain.toml
+        run: rustup toolchain install && rustc -V
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - run: cargo build --release -p skyview-packer
+      - run: target/release/skyview-packer fetch --cache .cache/skyview-pack
+      - run: |
+          target/release/skyview-packer build --cache .cache/skyview-pack --out pack-a
+          target/release/skyview-packer build --cache .cache/skyview-pack --out pack-b > /dev/null
+          diff -r pack-a pack-b
+          (cd pack-a && find . -type f | sort | xargs sha256sum) | tee pack-sha256.txt
+          du -sb pack-a
+      - run: node scripts/check-licences.mjs --pack pack-a
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: skyview-pack, path: pack-a }
   wasm-and-browser:
     name: wasm, size budget, Playwright (Chromium and WebKit)
     runs-on: ubuntu-24.04
