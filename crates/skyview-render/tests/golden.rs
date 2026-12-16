@@ -35,7 +35,7 @@ fn framing() -> View {
     v.set_fov_deg(8.0);
     v.fov_rot_deg = 30.0;
     v.mag_limit = Some(99.0);
-    v.layers.grid = true;
+    v.layers.grid_equatorial = true;
     v
 }
 fn planetary(s: &mut Scene) -> View {

@@ -1,3 +1,25 @@
 # Demo guide
 
-The standalone demo app (real data pack, search, field-of-view rectangle, themes, site and time, mount crosshair) is being built and will be hosted on GitHub Pages. Until it lands, the pages in `examples/` are the demo; see [getting started](getting-started.md). This page will describe the controls and how to copy the demo to any static web server.
+The demo is a small plain TypeScript page (`demo/`) over the `<sky-view>` element: the real sky data pack, search, tap to select, the field-of-view rectangle, themes, site and time, and a draggable mount crosshair. It is the main test vehicle of the component and is hosted on GitHub Pages (https://skyctl-space.github.io/skyview/, after the first deploy).
+
+## Controls
+
+- **Search** (top): `M13`, `NGC 224`, `Vega`, `Orion`. Enter or a tap centres the object and opens its card.
+- **Tap** an object or star: the card shows its names, kind, magnitude, size, constellation and J2000 position, its altitude now (from the Site tab) and a curve of the next 12 hours. **Search on AstroBin** is a plain link that opens AstroBin's search for the object in a new tab; the demo calls no API and sends nothing; it is greyed with its reason while the browser is offline.
+- **Field**: a presets list (sensor and focal length), width, height and a rotation slider for the rectangle that follows the mount crosshair.
+- **Mount**: drag the crosshair on the map; **Go to here** shows the RA and Dec a host would send to its mount (nothing is sent).
+- **Site**: latitude, longitude and a UTC time (an example place, not a real one); the horizon, the altitude and the local sidereal time follow.
+- **Display**: theme (dark, day, night which is red only, high contrast), layers, and **Credits**.
+- **Credits** (the footer link): the data licences and credit lines, read from the pack manifest. The footer says: Code: MIT. Star data: ESA, CC BY-NC 3.0 IGO: non-commercial use; see Credits. Not legal advice.
+
+## Copy it to any static web server
+
+```sh
+scripts/package-demo.sh demo-dist      # builds the wasm, fetches and builds the pack, bundles the page
+```
+
+`demo-dist/` is a plain folder with relative URLs (`index.html`, `demo.js`, `demo.css`, `pkg/`, `pack/`). Copy it to any static server (a Raspberry Pi with nginx or `python3 -m http.server`); plain HTTP works. The pack is fetched next to the page (`pack-base="pack/"`); the component never talks to the internet.
+
+## Tests
+
+`tests/e2e/demo.spec.ts` (Chromium phone viewport and WebKit iPhone viewport) reads the page's state export (`window.demoState()`) and the element, not pixels. `crates/skyview-render/tests/realdata.rs` is the golden of a real-data view (run with `SKYVIEW_PACK=<pack>`).

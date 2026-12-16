@@ -119,11 +119,31 @@ impl CpuRenderer {
             t.background[2],
             255,
         ));
+        for r in &dl.ground {
+            if let Some(rect) =
+                tiny_skia::Rect::from_xywh(r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32)
+            {
+                pm.fill_rect(rect, &paint(t.ground, 0.6), Transform::identity(), None);
+            }
+        }
         for g in &dl.grid {
             Self::polyline(&mut pm, g, false, t.grid, 0.8, 1.0);
         }
+        for (v, c) in [
+            (&dl.altaz, t.altaz_grid),
+            (&dl.equator, t.equator),
+            (&dl.ecliptic, t.ecliptic),
+            (&dl.meridian, t.meridian),
+        ] {
+            for g in v {
+                Self::polyline(&mut pm, g, false, c, 0.9, 1.0 * d);
+            }
+        }
         for piece in &dl.horizon {
             Self::polyline(&mut pm, piece, false, t.horizon, 1.0, 1.5 * d);
+        }
+        for b in &dl.boundaries {
+            Self::polyline(&mut pm, b, false, t.boundary, 0.7, 1.0 * d);
         }
         for l in &dl.lines {
             Self::polyline(
@@ -180,6 +200,17 @@ impl CpuRenderer {
                 }
             }
         }
+        for o in &dl.objects {
+            let (sr, cr) = o.rot.sin_cos();
+            let pts: Vec<[f64; 2]> = (0..=32)
+                .map(|k| {
+                    let a = k as f64 / 32.0 * std::f64::consts::TAU;
+                    let (ex, ey) = (o.rx * a.cos(), o.ry * a.sin());
+                    [o.x + ex * cr - ey * sr, o.y + ex * sr + ey * cr]
+                })
+                .collect();
+            Self::polyline(&mut pm, &pts, false, t.object, 0.9, 1.0 * d);
+        }
         if let Some([x, y, r]) = dl.selection {
             let mut pb = PathBuilder::new();
             pb.push_circle(x as f32, y as f32, r as f32);
@@ -199,6 +230,36 @@ impl CpuRenderer {
         let px = t.font_px * d;
         for l in &dl.labels {
             self.text(&mut pm, &l.text, l.x, l.y, px, t.label);
+        }
+        for c in &dl.cardinals {
+            self.text(
+                &mut pm,
+                &c.text,
+                c.x - px * 0.3,
+                c.y - px * 1.2,
+                px,
+                t.cardinal,
+            );
+        }
+        if let Some(c) = &dl.compass {
+            for (e, txt) in [(c.n, &c.n_text), (c.e, &c.e_text)] {
+                Self::polyline(
+                    &mut pm,
+                    &[c.o, [c.o[0] + e[0], c.o[1] + e[1]]],
+                    false,
+                    t.fov,
+                    1.0,
+                    1.0 * d,
+                );
+                self.text(
+                    &mut pm,
+                    txt,
+                    c.o[0] + e[0] * 1.25 - px * 0.3,
+                    c.o[1] + e[1] * 1.25 - px * 0.5,
+                    px,
+                    t.fov,
+                );
+            }
         }
         if let Some([x, y]) = dl.crosshair {
             for (a, b, c, e) in [

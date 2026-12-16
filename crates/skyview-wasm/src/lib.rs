@@ -1,6 +1,7 @@
 //! The host API. State goes in through setters (JSON for the structured parts), events come out through one callback
 //! that receives a JSON string. Nothing here knows astronomy: it owns a core `Scene`/`View`/`Gestures` and a GL renderer.
 use skyview_core::gesture::{GEvent, Gestures};
+use skyview_core::packfmt::PackReader;
 use skyview_core::*;
 use skyview_render::gl::GlRenderer;
 use std::cell::RefCell;
@@ -20,6 +21,7 @@ pub struct SkyView {
     widths: RefCell<HashMap<(String, u32), f64>>,
     dirty: bool,
     view_changed: bool,
+    reader: PackReader,
 }
 
 fn emit(f: &Option<js_sys::Function>, json: String) {
@@ -46,6 +48,7 @@ impl SkyView {
             widths: RefCell::new(HashMap::new()),
             dirty: true,
             view_changed: false,
+            reader: PackReader::new(),
         })
     }
 
@@ -73,9 +76,53 @@ impl SkyView {
         self.view.set_fov_deg(fov_deg.clamp(0.2, 170.0));
         self.dirty = true;
     }
+    /// Layers (docs/layers.md): `{"id": bool, ...}` on top of the DEFAULTS (an absent id is its default); unknown ids are ignored.
+    /// `mag_limit` is the one level in it: a number, or null / absent for automatic.
     pub fn set_layers(&mut self, json: &str) -> Result<(), JsValue> {
-        self.view.layers =
+        self.view.layers = Layers::from_json(json).map_err(|e| JsValue::from_str(&e))?;
+        self.view.mag_limit = serde_json::from_str::<serde_json::Value>(json)
+            .ok()
+            .and_then(|v| v.get("mag_limit").and_then(|m| m.as_f64()));
+        self.dirty = true;
+        Ok(())
+    }
+    /// A partial update on top of the current state (what the `layers` property does).
+    pub fn merge_layers(&mut self, json: &str) -> Result<(), JsValue> {
+        self.view
+            .layers
+            .merge_json(json)
+            .map_err(|e| JsValue::from_str(&e))?;
+        if let Some(m) = serde_json::from_str::<serde_json::Value>(json)
+            .ok()
+            .and_then(|v| v.get("mag_limit").cloned())
+        {
+            self.view.mag_limit = m.as_f64();
+        }
+        self.dirty = true;
+        Ok(())
+    }
+    /// The whole layer state as JSON: every layer id with its boolean, and `mag_limit` (a number or null for automatic).
+    pub fn layers_json(&self) -> String {
+        let l = self.view.layers.to_json();
+        let m = self
+            .view
+            .mag_limit
+            .map_or("null".to_string(), |m| m.to_string());
+        format!("{},\"mag_limit\":{m}}}", &l[..l.len() - 1])
+    }
+    /// The layer catalogue: JSON `[{id, default, group, later, doc}]` in display order.
+    pub fn layer_defs_json(&self) -> String {
+        let v: Vec<serde_json::Value> = LAYER_DEFS.iter().map(|d| serde_json::json!({"id": d.id, "default": d.default, "group": d.group, "later": d.later, "doc": d.doc})).collect();
+        serde_json::Value::Array(v).to_string()
+    }
+    /// The four cardinal letters for the horizon and the compass: JSON `["N","E","S","W"]` (the host's language).
+    pub fn set_cardinals(&mut self, json: &str) -> Result<(), JsValue> {
+        let v: Vec<String> =
             serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        if v.len() != 4 {
+            return Err(JsValue::from_str("four letters: north, east, south, west"));
+        }
+        self.view.cardinals = [v[0].clone(), v[1].clone(), v[2].clone(), v[3].clone()];
         self.dirty = true;
         Ok(())
     }
@@ -116,6 +163,75 @@ impl SkyView {
         self.scene.bodies = bodies;
         self.dirty = true;
         Ok(())
+    }
+    /// The pack interface the host feeds (the data-source interface lives in JS: it fetches and calls these).
+    /// Returns the files to fetch as JSON `[{"path","role","bytes","optional"}]`, base files first.
+    pub fn pack_manifest(&mut self, bytes: &[u8]) -> Result<String, JsValue> {
+        let req = self
+            .reader
+            .feed_manifest(bytes)
+            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let v: Vec<serde_json::Value> = req.iter().map(|r| serde_json::json!({"path": r.path, "role": r.role, "bytes": r.bytes, "optional": r.optional})).collect();
+        Ok(serde_json::Value::Array(v).to_string())
+    }
+    /// One file's bytes (size and sha256 are checked against the manifest first).
+    pub fn pack_file(&mut self, path: &str, bytes: &[u8]) -> Result<(), JsValue> {
+        self.reader
+            .feed_file(path, bytes)
+            .map_err(|e| JsValue::from_str(&e.to_string()))
+    }
+    /// Build the scene from what has been fed. Returns a JSON summary: the notice, whether any data is synthetic, counts, sources.
+    pub fn pack_finish(&mut self) -> Result<String, JsValue> {
+        let (bodies, lat, lst) = (
+            std::mem::take(&mut self.scene.bodies),
+            self.scene.lat,
+            self.scene.lst,
+        );
+        self.scene = Scene::from_sky(self.reader.sky());
+        self.scene.bodies = bodies;
+        self.scene.lat = lat;
+        self.scene.lst = lst;
+        self.dirty = true;
+        let m = self.reader.manifest().cloned().unwrap_or_default();
+        let sky = self.reader.sky();
+        Ok(serde_json::json!({
+            "notice": m.notice, "pack_version": m.pack_version, "generated": m.generated,
+            "synthetic": m.files.iter().any(|f| f.synthetic),
+            "stars": sky.stars.len(), "objects": sky.objects.len(), "constellations": sky.constellations.len(),
+            "sources": m.sources.iter().map(|x| serde_json::json!({"id": x.id, "name": x.name, "spdx": x.spdx, "attribution": x.attribution, "url": x.url, "non_commercial": x.non_commercial})).collect::<Vec<_>>(),
+            "files": m.files.iter().map(|f| serde_json::json!({"path": f.path, "role": f.role, "bytes": f.bytes, "spdx": f.spdx, "synthetic": f.synthetic})).collect::<Vec<_>>()
+        }).to_string())
+    }
+    /// The centre and size of the view: JSON `{ra_deg, dec_deg, fov_deg}`.
+    pub fn view_json(&self) -> String {
+        format!(
+            "{{\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"fov_deg\":{:.5}}}",
+            self.view.ra0.to_degrees().rem_euclid(360.0),
+            self.view.dec0.to_degrees(),
+            self.view.fov_deg()
+        )
+    }
+    /// Site for the horizon: latitude and local sidereal time, degrees.
+    pub fn set_site(&mut self, lat_deg: f64, lst_deg: f64) {
+        self.scene.lat = lat_deg.clamp(-90.0, 90.0).to_radians();
+        self.scene.lst = lst_deg.to_radians().rem_euclid(std::f64::consts::TAU);
+        self.dirty = true;
+    }
+    /// Search by name or identifier: JSON `[{id, kind, matched, label, ra_deg, dec_deg}]`.
+    pub fn search(&self, query: &str, limit: u32) -> String {
+        let v: Vec<serde_json::Value> = self.scene.search(query, limit as usize).into_iter().map(|h| serde_json::json!({"id": h.id, "kind": h.kind, "matched": h.matched, "label": h.label, "ra_deg": h.ra_deg, "dec_deg": h.dec_deg})).collect();
+        serde_json::Value::Array(v).to_string()
+    }
+    /// Info of one object (star, object or constellation id), JSON, or "null".
+    pub fn info(&self, id: f64) -> String {
+        self.scene
+            .info(id as u32)
+            .map_or("null".into(), |v| v.to_string())
+    }
+    /// The sky point under a screen position, JSON `[ra_deg, dec_deg]`.
+    pub fn unproject(&self, x: f64, y: f64) -> String {
+        let (ra, dec) = self.view.unproject(x, y);
+        format!("[{:.5},{:.5}]", ra.to_degrees(), dec.to_degrees())
     }
     pub fn set_on_event(&mut self, f: js_sys::Function) {
         self.on_event = Some(f);
@@ -229,7 +345,17 @@ impl SkyView {
     }
     /// Emit the tap event for a known object id (what the accessible list uses): its own coordinates, not a pixel hit.
     pub fn pick_id(&mut self, id: u32) {
-        let hit = if id >= BODY_ID_BASE {
+        let hit = if id >= CON_ID_BASE {
+            self.scene
+                .con_labels
+                .get((id - CON_ID_BASE) as usize)
+                .map(|c| (false, c.ra.to_degrees(), c.dec.to_degrees()))
+        } else if id >= DSO_ID_BASE {
+            self.scene
+                .objects
+                .get((id - DSO_ID_BASE) as usize)
+                .map(|o| (false, o.ra_deg, o.dec_deg))
+        } else if id >= BODY_ID_BASE {
             self.scene
                 .bodies
                 .iter()

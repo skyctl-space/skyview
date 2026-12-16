@@ -4,6 +4,10 @@ A testable sky map component for [SkyCtl](https://github.com/skyctl-space/skyctl
 
 **Status: pre-0.1.** This is the seed from a framework spike: the projection, gestures, labels, hit testing, themes, the field-of-view overlay and the Moon and planets work and are tested. Real catalogues, context-loss recovery and inertia are not done yet. The API will change.
 
+## Demo
+
+A demo app (`demo/`: search, tap to select, layer switches, field-of-view rectangle, themes, site and time, a draggable mount crosshair) runs on the real data pack: https://skyctl-space.github.io/skyview/ (after the first deploy). `scripts/package-demo.sh` builds it as a plain folder for any static web server. Guide: [docs/guide/demo.md](docs/guide/demo.md). Layers: [docs/layers.md](docs/layers.md).
+
 ## Data licences
 
 The skyview code is MIT. The sky data packs carry their own licences, listed per file in the pack manifest, and you must follow them. The star data (ESA Hipparcos and Tycho-2) is CC BY-NC 3.0 IGO, credit "ESA". The deep-sky objects are OpenNGC (CC BY-SA 4.0), the star names are the IAU's (CC BY), the constellation figures are d3-celestial (BSD-3-Clause). Details: [docs/data-sources.md](docs/data-sources.md), [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). This is not legal advice.

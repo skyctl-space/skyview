@@ -22,6 +22,16 @@ pub struct Theme {
     pub crosshair: Rgb,
     pub selection: Rgb,
     pub body: Rgb,
+    /// deep-sky object outlines and constellation boundaries
+    pub object: Rgb,
+    pub boundary: Rgb,
+    pub meridian: Rgb,
+    pub equator: Rgb,
+    pub ecliptic: Rgb,
+    pub altaz_grid: Rgb,
+    /// the ground below the horizon (drawn translucent)
+    pub ground: Rgb,
+    pub cardinal: Rgb,
     /// the label font (the host loads it; the CPU raster uses the pinned font file)
     pub font_family: String,
     /// label size in CSS px before `density`
@@ -60,6 +70,14 @@ impl Default for Theme {
             crosshair: h("#50ff78"),
             selection: h("#ffffff"),
             body: h("#ffe9a8"),
+            object: h("#c8a0ff"),
+            boundary: h("#3a4a2a"),
+            meridian: h("#4a8a6a"),
+            equator: h("#4a6a8a"),
+            ecliptic: h("#aa8a3a"),
+            altaz_grid: h("#3a2a4a"),
+            ground: h("#1a1410"),
+            cardinal: h("#c8a078"),
             font_family: "SkyviewMono".into(),
             font_px: 9.0,
             density: 1.0,
@@ -84,6 +102,14 @@ impl Theme {
             crosshair: r(255),
             selection: r(255),
             body: r(230),
+            object: r(170),
+            boundary: r(50),
+            meridian: r(90),
+            equator: r(70),
+            ecliptic: r(80),
+            altaz_grid: r(45),
+            ground: r(20),
+            cardinal: r(170),
             ..Theme::default()
         }
     }
@@ -101,6 +127,14 @@ impl Theme {
             crosshair: [255, 0, 255],
             selection: [255, 255, 0],
             body: [255, 255, 255],
+            object: [255, 128, 255],
+            boundary: [160, 160, 0],
+            meridian: [0, 255, 0],
+            equator: [0, 160, 255],
+            ecliptic: [255, 160, 0],
+            altaz_grid: [96, 96, 96],
+            ground: [40, 40, 40],
+            cardinal: [255, 255, 255],
             font_px: 11.0,
             ..Theme::default()
         }
@@ -119,6 +153,14 @@ impl Theme {
             crosshair: h("#007a33"),
             selection: h("#c2185b"),
             body: h("#8a5a00"),
+            object: h("#6a3fa0"),
+            boundary: h("#a9b48a"),
+            meridian: h("#3a8a5a"),
+            equator: h("#3a6ab0"),
+            ecliptic: h("#b07a10"),
+            altaz_grid: h("#cfc3d8"),
+            ground: h("#d9d2c0"),
+            cardinal: h("#6a4a20"),
             ..Theme::default()
         }
     }
@@ -171,6 +213,14 @@ impl Theme {
             self.crosshair,
             self.selection,
             self.body,
+            self.object,
+            self.boundary,
+            self.meridian,
+            self.equator,
+            self.ecliptic,
+            self.altaz_grid,
+            self.ground,
+            self.cardinal,
         ];
         v.extend(self.star_spectral);
         v

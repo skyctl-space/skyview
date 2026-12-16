@@ -1,0 +1,40 @@
+name: demo (GitHub Pages)
+# Builds the demo exactly as scripts/package-demo.sh does for a Pi (a plain folder, relative URLs) and publishes it.
+# The pages are static; nothing here runs on the visitor's side but the files.
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: toolchain from rust-toolchain.toml
+        run: rustup toolchain install && rustc -V
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: wasm-bindgen version from Cargo.lock
+        id: wb
+        run: echo "v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ~/.cargo/bin/wasm-bindgen, key: "wasm-bindgen-${{ steps.wb.outputs.v }}-${{ runner.os }}" }
+      - run: command -v wasm-bindgen || cargo install wasm-bindgen-cli --locked --version "${{ steps.wb.outputs.v }}"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: lts/*, cache: npm }
+      - run: npm ci
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: .cache/skyview-pack, key: "skyview-downloads-${{ hashFiles('tools/pack/sources.json') }}" }
+      - name: build the demo folder (the WebGL2 build, not the test raster)
+        run: scripts/build-wasm.sh && scripts/assemble.sh && scripts/package-demo.sh demo-dist
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with: { path: demo-dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: "${{ steps.deployment.outputs.page_url }}" }
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

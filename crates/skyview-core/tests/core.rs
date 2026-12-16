@@ -160,11 +160,13 @@ fn layers_switch_off() {
     let mut v = View::new(390.0, 700.0);
     v.layers = Layers {
         stars: false,
-        constellations: false,
-        labels: false,
+        constellation_lines: false,
+        star_labels: false,
+        deep_sky_labels: false,
+        constellation_names: false,
         horizon: false,
         fov: false,
-        crosshair: false,
+        mount_crosshair: false,
         ..Layers::default()
     };
     let dl = build_draw_list(&s, &v, &Theme::default(), &tw);
@@ -176,7 +178,7 @@ fn layers_switch_off() {
             && dl.fov.is_empty()
             && dl.crosshair.is_none()
     );
-    v.layers.grid = true;
+    v.layers.grid_equatorial = true;
     assert!(!build_draw_list(&s, &v, &Theme::default(), &tw)
         .grid
         .is_empty());

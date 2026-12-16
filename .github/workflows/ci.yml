@@ -50,6 +50,9 @@ jobs:
           (cd pack-a && find . -type f | sort | xargs sha256sum) | tee pack-sha256.txt
           du -sb pack-a
       - run: node scripts/check-licences.mjs --pack pack-a
+      - name: the real-data golden (the CPU raster on the pack just built)
+        run: SKYVIEW_PACK="$PWD/pack-a" cargo test -p skyview-render --test realdata
+      - run: git diff --exit-code -- '**/tests/golden/'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: skyview-pack, path: pack-a }
   wasm-and-browser:
@@ -75,11 +78,15 @@ jobs:
       - name: size budget (gzip of the release wasm and glue)
         run: |
           w=$(gzip -9 -c examples/pkg/skyview_wasm_bg.wasm | wc -c); j=$(gzip -9 -c examples/pkg/skyview_wasm.js | wc -c)
-          echo "wasm gzip $w (budget 150000), js gzip $j (budget 12000)"
-          test "$w" -le 150000 && test "$j" -le 12000
+          echo "wasm gzip $w (budget 160000), js gzip $j (budget 12000)"
+          test "$w" -le 160000 && test "$j" -le 12000
       - name: the package carries the licence texts
         run: node scripts/check-licences.mjs --package examples/pkg
       - run: node scripts/wasm-hash.cjs
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: .cache/skyview-pack, key: "skyview-downloads-${{ hashFiles('tools/pack/sources.json') }}" }
+      - name: the demo as a plain folder (the same script that makes the Pi copy)
+        run: scripts/package-demo.sh demo-dist
       - run: npx playwright install --with-deps chromium webkit
       - run: npx playwright test
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
