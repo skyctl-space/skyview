@@ -165,12 +165,15 @@ fn kind_of(layer: &str) -> Option<&'static str> {
         "stars" => Some("star"),
         "planets" => Some("body"),
         "deep_sky_objects" => Some("object"),
+        "user_objects" => Some("user"),
         _ => None,
     }
 }
 fn kind_of_hit(h: &Hit) -> &'static str {
     if h.is_body {
         "body"
+    } else if h.id >= USER_ID_BASE {
+        "user"
     } else if h.id >= DSO_ID_BASE {
         "object"
     } else {
@@ -192,6 +195,8 @@ proptest! {
         }
         let id = LAYER_DEFS[which].id;
         // the one stated exception: the landscape takes the taps on the ground (tests/landscape.rs), so it is left out here
+        // and the host's own objects, which sit on top of a star or object under the same marker on purpose (tests/userobjects.rs)
+        prop_assume!(id != "user_objects");
         prop_assume!(id != "landscape");
         l.set("landscape", false);
         let mut a = l.clone();
@@ -200,12 +205,15 @@ proptest! {
         b.set(id, false);
         let (da, db) = (dl_of(&scene, a), dl_of(&scene, b));
         let (ha, hb) = (hit_test(&scene, &da, px, py, 22.0), hit_test(&scene, &db, px, py, 22.0));
-        if let Some(h) = &ha {
+        // the stated rule: a star right under the finger wins over the catalogue object behind it, so the stars layer may turn an
+        // object hit into a star hit
+        let star_over_object = |h: &Hit| id == "stars" && kind_of_hit(h) == "object";
+        if let Some(h) = ha.as_ref().filter(|h| !star_over_object(h)) {
             if Some(kind_of_hit(h)) != kind_of(id) {
                 prop_assert_eq!(hb.as_ref().map(|x| x.id), Some(h.id), "layer {} changed another layer's hit", id);
             }
         }
-        if let Some(h) = &hb {
+        if let Some(h) = hb.as_ref().filter(|h| !star_over_object(h)) {
             if Some(kind_of_hit(h)) != kind_of(id) {
                 prop_assert_eq!(ha.as_ref().map(|x| x.id), Some(h.id), "layer {} changed another layer's hit", id);
             }
