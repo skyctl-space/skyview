@@ -47,9 +47,20 @@ Quoted from polyhaven.com/license (read 2026-12-16): "Our assets are all license
 
 **Which objects, and the field.** Every object whose OpenNGC identifiers include `M n` (Messier) or `C n` (Caldwell), plus the 30 planetary nebulae (OpenNGC type `PN`, with a V or B magnitude, not already in those lists) with the lowest magnitude. The field of the cutout is twice the major axis, clamped to 6 to 60 arc-minutes (6 if the size is unknown). The set is small enough to bundle and covers what people frame; fainter objects are for a later, optional pack.
 
-**WebP quality.** `--webp-quality Q` (default 75). The measured trade-off on the real set is in the table below (filled from the build).
+**WebP quality.** `--webp-quality Q` (default 75). The measured trade-off on the real set is in the table below 
 
-QUALITY_TABLE
+Measured on the real set (247 cutouts of 256 x 256, read 2026-12-16; the image file alone, the star, object and line files are 2.8 MB more):
+
+| `--webp-quality` | images file (bytes) | per picture | note |
+|---|---|---|---|
+| 30 | 3,265,771 | 12.9 KB | |
+| 50 | 4,096,471 | 16.2 KB | |
+| 60 | 4,476,853 | 17.7 KB | |
+| 75 | 5,090,503 | 20.1 KB | **default** |
+| 85 | 6,552,819 | 25.9 KB | |
+| 90 | 7,598,621 | 30.0 KB | |
+
+Quality 75 keeps the faint stars and the galaxy arms visible at the 256 pixel size and is 5.1 MB; 50 saves 1 MB but smears faint stars, 85 and 90 add 1.5 to 2.5 MB for no visible gain at this size. The pictures range from 1.2 to 31 KB (a sparse field compresses to almost nothing, a dense globular cluster is the largest). Two builds give the same sha256 (checked). The list has 248 targets: 247 pictures, and **M 1 (NGC 1952, the Crab Nebula) has none**: the STScI service answers "the image file was not created" for it at every size tried (12, 16, 20 and 30 arc-minutes, 2026-12-16); the list records it as missing and the build says so.
 
 ## Using another star catalogue
 
