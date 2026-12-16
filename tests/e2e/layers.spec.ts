@@ -75,7 +75,10 @@ test('Sky group: stars, constellations, objects, labels switch the drawing and t
   await sw(page, 'planets').uncheck();
   expect((await layers(page)).planets).toBe(false);
   // layers that need data the pack does not have are disabled and say so
-  for (const id of ['imagery', 'satellites', 'comets', 'milky_way']) await expect(sw(page, id)).toBeDisabled();
+  for (const id of ['satellites', 'comets', 'milky_way']) await expect(sw(page, id)).toBeDisabled();
+  // the pictures are in the pack now: the switch works and is on
+  await expect(sw(page, 'imagery')).toBeEnabled();
+  await expect(sw(page, 'imagery')).toBeChecked();
 });
 
 test('Lines group: equator, ecliptic, meridian, grids, horizon and ground draw when switched on', async ({ page }) => {
