@@ -227,3 +227,19 @@ fn the_draw_list_json_names_the_pictures_it_drew() {
         .to_json()
         .contains("\"images\""));
 }
+
+#[test]
+fn a_picture_is_drawn_in_the_horizon_view_at_the_same_place_on_the_sky() {
+    // the horizon view turns the picture with the sky (the zenith is up, not north), so the corners move, but the centre of the
+    // picture stays where the sky point projects and the same pictures are drawn
+    let (mut s, mut v) = scene_and_view();
+    s.lat = 40f64.to_radians();
+    s.lst = 100f64.to_radians();
+    let before = imagery::build(&s, &v, &ImageryParams::default());
+    let (ra, dec) = v.centre_eq();
+    v.set_frame(Frame::Horizon { lat: s.lat, lst: s.lst });
+    let after = imagery::build(&s, &v, &ImageryParams::default());
+    assert!(!before.is_empty() && before.len() == after.len());
+    let c = v.project(ra, dec).unwrap();
+    assert!((c.0 - v.w / 2.0).hypot(c.1 - v.h / 2.0) < 1e-6);
+}
