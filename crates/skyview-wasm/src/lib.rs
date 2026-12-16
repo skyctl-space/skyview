@@ -217,8 +217,9 @@ impl SkyView {
         format!("[{}]", v.join(","))
     }
     /// The host decoded cutout `index` and uploaded it as a texture (R or RGBA, the top row first).
-    pub fn set_image_texture(&mut self, index: u32, tex: web_sys::WebGlTexture) {
-        self.gl.set_texture(index, tex);
+    /// `black` (0 to 1) is the picture's sky background, a low percentile of its values, measured by the host.
+    pub fn set_image_texture(&mut self, index: u32, tex: web_sys::WebGlTexture, black: f64) {
+        self.gl.set_texture(index, tex, black as f32);
         self.dirty = true;
     }
     /// Does cutout `index` have a texture?

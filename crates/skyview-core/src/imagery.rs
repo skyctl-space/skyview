@@ -15,6 +15,52 @@ pub const FADE_FULL_PX: f64 = 96.0;
 /// Below this alpha a picture is not drawn and cannot be hit.
 pub const MIN_ALPHA: f64 = 0.01;
 
+/// How a cutout is shaded (the same arithmetic in the CPU backend and in the GL shader, so the goldens speak for both):
+/// the picture's own sky background is subtracted (`black`, a low percentile of its values), an asinh stretch lifts the faint
+/// nebulosity, the host's contrast and brightness follow, and the edges fade out over `FEATHER` of the width so no border shows.
+/// The picture is then added to the sky with the screen blend (black adds nothing), never painted over it.
+pub const ASINH_K: f64 = 4.0;
+pub const FEATHER: f64 = 0.15;
+/// The percentile of the picture's values taken as its sky background.
+pub const BLACK_PERCENTILE: f64 = 0.2;
+
+/// The black level (0 to 1) of a grey picture: its `BLACK_PERCENTILE` value. The browser host computes the same on a small copy
+/// of the decoded picture (`blackLevel` in sky-view.js).
+pub fn black_level(data: &[u8]) -> f64 {
+    if data.is_empty() {
+        return 0.0;
+    }
+    let mut h = [0usize; 256];
+    for &v in data {
+        h[v as usize] += 1;
+    }
+    let want = (data.len() as f64 * BLACK_PERCENTILE) as usize;
+    let mut n = 0;
+    for (v, c) in h.iter().enumerate() {
+        n += c;
+        if n > want {
+            return v as f64 / 255.0;
+        }
+    }
+    1.0
+}
+/// A picture value `g` (0 to 1) as a brightness (0 to 1) given its `black` level and the host's contrast and brightness.
+pub fn shade(g: f64, black: f64, contrast: f64, brightness: f64) -> f64 {
+    let x = ((g - black) / (1.0 - black).max(1e-6)).max(0.0);
+    let s = (ASINH_K * x).asinh() / ASINH_K.asinh();
+    // the contrast scales the stretched value and the brightness is added where there is any picture (ramped in over the first eighth
+    // of the range), so the background stays black whatever the controls say
+    (s * contrast + brightness * (8.0 * s).min(1.0)).clamp(0.0, 1.0)
+}
+/// The edge fade (0 to 1) at the picture coordinates (u, v): a cosine ramp over `FEATHER` of the width, 0 on the border.
+pub fn edge(u: f64, v: f64) -> f64 {
+    let r = |t: f64| {
+        let d = (t.min(1.0 - t) / FEATHER).clamp(0.0, 1.0);
+        0.5 - 0.5 * (std::f64::consts::PI * d).cos()
+    };
+    r(u) * r(v)
+}
+
 /// What the pack says about one picture; the pixels stay with the host.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageInfo {

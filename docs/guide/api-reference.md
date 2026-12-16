@@ -11,7 +11,7 @@ export interface SkyTheme {
   background?: Rgb; star_mode?: 'mono' | 'spectral'; star_mono?: Rgb; star_spectral?: Rgb[];
   constellation_line?: Rgb; constellation_alpha?: number; label?: Rgb; horizon?: Rgb; grid?: Rgb;
   fov?: Rgb; crosshair?: Rgb; selection?: Rgb; body?: Rgb; object?: Rgb; boundary?: Rgb;
-  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb; landscape_tint?: Rgb; image_tint?: Rgb; landscape_mono?: boolean;
+  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb; landscape_tint?: Rgb; image_tint?: Rgb; image_ink?: boolean; landscape_mono?: boolean;
   font_family?: string; font_px?: number; density?: number;
 }
 /** opacity 0..1, brightness -1..1 (added after the contrast), contrast 0..4 (around 0.5), framing_only: only the picture of the selected object and the one under the mount */

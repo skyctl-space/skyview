@@ -247,7 +247,8 @@ impl CpuRenderer {
     }
 
     /// Draw the pictures of the draw list from their decoded pixels, as textured quads of the mesh, exactly as the GL backend does:
-    /// bilinear sampling, `v = clamp((g - 0.5) * contrast + 0.5 + brightness)`, colour `image_tint * v`, blended with `alpha`.
+    /// bilinear sampling, `imagery::shade` (background subtracted, asinh stretch), the feathered edge `imagery::edge`, colour
+    /// `image_tint * v`, added to the sky with the screen blend (black adds nothing), times `alpha`.
     /// A picture without pixels in the store is skipped.
     fn images(&self, pm: &mut Pixmap, dl: &DrawList, store: &ImageStore) {
         let (pw, ph) = (pm.width() as i64, pm.height() as i64);
@@ -256,6 +257,7 @@ impl CpuRenderer {
                 continue;
             };
             let n = d.n as usize;
+            let black = skyview_core::imagery::black_level(&g.data);
             let mut done = vec![false; (pw * ph) as usize];
             for j in 0..n {
                 for i in 0..n {
@@ -267,21 +269,33 @@ impl CpuRenderer {
                             .iter()
                             .map(|&k| (d.pts[idx(quad[k].0, quad[k].1)], uv(quad[k].0, quad[k].1)))
                             .collect();
-                        self.triangle(pm, &mut done, g, d, &v, dl.theme.image_tint);
+                        self.triangle(
+                            pm,
+                            &mut done,
+                            g,
+                            d,
+                            black,
+                            &v,
+                            dl.theme.image_tint,
+                            dl.theme.image_ink,
+                        );
                     }
                 }
             }
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn triangle(
         &self,
         pm: &mut Pixmap,
         done: &mut [bool],
         g: &GrayImage,
         d: &skyview_core::ImageDraw,
+        black: f64,
         v: &[([f64; 2], (f64, f64))],
         tint: [u8; 3],
+        ink: bool,
     ) {
         let (pw, ph) = (pm.width() as i64, pm.height() as i64);
         let (a, b, c) = (v[0].0, v[1].0, v[2].0);
@@ -306,15 +320,22 @@ impl CpuRenderer {
                 done[(y * pw + x) as usize] = true;
                 let u = w0 * v[0].1 .0 + w1 * v[1].1 .0 + w2 * v[2].1 .0;
                 let t = w0 * v[0].1 .1 + w1 * v[1].1 .1 + w2 * v[2].1 .1;
-                let val = Self::sample(g, u, t);
-                let lum = ((val / 255.0 - 0.5) * d.contrast + 0.5 + d.brightness).clamp(0.0, 1.0);
+                let val = Self::sample(g, u, t) / 255.0;
+                let lum = skyview_core::imagery::shade(val, black, d.contrast, d.brightness)
+                    * skyview_core::imagery::edge(u, t)
+                    * d.alpha;
                 let i = ((y * pw + x) * 4) as usize;
                 let data = pm.data_mut();
+                // the screen blend: black adds nothing
                 for k in 0..3 {
-                    let src = tint[k] as f64 * lum;
-                    data[i + k] = (data[i + k] as f64 * (1.0 - d.alpha) + src * d.alpha)
-                        .round()
-                        .clamp(0.0, 255.0) as u8;
+                    let dst = data[i + k] as f64 / 255.0;
+                    let out = if ink {
+                        // ink on paper (the light theme): the picture darkens the background
+                        dst * (1.0 - lum * 0.85)
+                    } else {
+                        1.0 - (1.0 - dst) * (1.0 - tint[k] as f64 / 255.0 * lum)
+                    };
+                    data[i + k] = (out * 255.0).round().clamp(0.0, 255.0) as u8;
                 }
             }
         }

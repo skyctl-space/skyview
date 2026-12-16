@@ -39,7 +39,7 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 - Nothing is written to `localStorage`, cookies or the network by the component. The demo may (and says so).
 - Layer ids, event names and the `SkyPick` shape change only by addition ([ADR 0010](adr/0010-layer-ids-are-additive-only.md)).
 - Data keeps its licence: the host shows the credits of the pack it loaded (`sky-pack` carries them); the non-commercial files are separate ([data sources](data-sources.md)).
-- The wasm is size-budgeted in CI (182,000 bytes gzip; the raises are recorded in [ADR 0005](adr/0005-renderer-own-webgl2-behind-a-pure-core.md)).
+- The wasm is size-budgeted in CI (300,000 bytes gzip, a tripwire for accidents; the raises are recorded in [ADR 0005](adr/0005-renderer-own-webgl2-behind-a-pure-core.md)).
 
 ## Objects, lists and picking a point
 

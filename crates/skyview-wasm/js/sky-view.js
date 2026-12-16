@@ -91,6 +91,17 @@ export class SkyViewElement extends HTMLElement {
       else this.dispatchEvent(new CustomEvent(type === 'tap' ? 'sky-tap' : 'sky-longpress', { detail: d, bubbles: true, composed: true }));
     });
   }
+  /** The sky background of a decoded picture (0 to 1): the 20th percentile of its red channel on a 48 x 48 copy; the same rule as
+   * `black_level` in the core. */
+  static blackLevel(bmp) {
+    const c = new OffscreenCanvas(48, 48), x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(bmp, 0, 0, 48, 48);
+    const d = x.getImageData(0, 0, 48, 48).data, h = new Array(256).fill(0);
+    for (let k = 0; k < d.length; k += 4) h[d[k]]++;
+    let n = 0; const want = Math.floor(48 * 48 * 0.2);
+    for (let v = 0; v < 256; v++) { n += h[v]; if (n > want) return v / 255; }
+    return 1;
+  }
   /** The cutouts the last frame wants: decode them here (createImageBitmap, the platform's decoder: no codec in the wasm) and
    * hand the core a texture. The core only does the geometry. */
   #serveImages() {
@@ -110,8 +121,9 @@ export class SkyViewElement extends HTMLElement {
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const black = SkyViewElement.blackLevel(bmp);
       bmp.close();
-      this.#sv?.set_image_texture(i, tex);
+      this.#sv?.set_image_texture(i, tex, black);
       this.dispatchEvent(new CustomEvent('sky-image', { detail: { index: i } }));
     } catch { /* the picture stays out; a new pack load tries again */ }
   }

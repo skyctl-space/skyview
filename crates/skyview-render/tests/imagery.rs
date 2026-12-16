@@ -106,3 +106,88 @@ fn the_rotated_frame_shows_over_the_picture() {
     });
     golden("imagery_frame", &img);
 }
+
+/// A cutout that is all black draws nothing, and a flat grey one (all background) draws nothing either: only what rises above the
+/// picture's own sky background adds light.
+#[test]
+fn an_all_black_or_flat_cutout_draws_nothing() {
+    let (r, s) = (CpuRenderer::new(), Scene::synthetic_imagery());
+    let v = s.imagery_view();
+    let dl = build_draw_list(&s, &v, &Theme::default(), &|t, px| r.text_width(t, px));
+    let base = {
+        let mut off = v.clone();
+        off.layers.imagery = false;
+        let d = build_draw_list(&s, &off, &Theme::default(), &|t, px| r.text_width(t, px));
+        r.render_with(&d, &ImageStore::new()).rgba
+    };
+    for value in [0u8, 90u8] {
+        let st: ImageStore = s
+            .images
+            .iter()
+            .enumerate()
+            .map(|(i, m)| {
+                let n = m.wcs.width as u32;
+                (
+                    i as u32,
+                    GrayImage {
+                        w: n,
+                        h: n,
+                        data: vec![value; (n * n) as usize],
+                    },
+                )
+            })
+            .collect();
+        assert_eq!(r.render_with(&dl, &st).rgba, base, "flat {value}");
+    }
+}
+
+/// No hard border: a smooth, bright picture (a glow that is still bright at its rim) starts on the sky with a ramp, never a step.
+#[test]
+fn the_picture_has_no_hard_edge() {
+    let (r, s) = (CpuRenderer::new(), Scene::synthetic_imagery());
+    let v = s.imagery_view();
+    let dl = build_draw_list(&s, &v, &Theme::default(), &|t, px| r.text_width(t, px));
+    let st: ImageStore = s
+        .images
+        .iter()
+        .enumerate()
+        .map(|(i, m)| {
+            let n = m.wcs.width as u32;
+            let mut data = Vec::new();
+            for y in 0..n {
+                for x in 0..n {
+                    let d = ((x as f64 / n as f64 - 0.5).hypot(y as f64 / n as f64 - 0.5)) * 2.0;
+                    data.push((255.0 * (1.0 - 0.45 * d).clamp(0.0, 1.0)) as u8);
+                }
+            }
+            (i as u32, GrayImage { w: n, h: n, data })
+        })
+        .collect();
+    let img = r.render_with(&dl, &st);
+    let mut off = v.clone();
+    off.layers.imagery = false;
+    let dl0 = build_draw_list(&s, &off, &Theme::default(), &|t, px| r.text_width(t, px));
+    let base = r.render_with(&dl0, &ImageStore::new());
+    // where the picture starts along a row (a pixel that changed after one that did not): the first lit pixel is dim, not a step.
+    // The mount's crosshair and the other overlays are drawn over the picture and are left out by looking at entries only.
+    let w = img.w as usize;
+    let (mut worst, mut entries) = (0i32, 0);
+    for y in 0..img.h as usize {
+        for x in 1..w {
+            let (a, b) = ((y * w + x - 1) * 4, (y * w + x) * 4);
+            let (da, db) = (
+                img.rgba[a] as i32 - base.rgba[a] as i32,
+                img.rgba[b] as i32 - base.rgba[b] as i32,
+            );
+            if da == 0 && db > 0 {
+                entries += 1;
+                worst = worst.max(db);
+            }
+        }
+    }
+    assert!(entries > 20, "the picture is there");
+    assert!(
+        worst <= 40,
+        "the picture starts with a step of {worst} levels: the border is not feathered"
+    );
+}
