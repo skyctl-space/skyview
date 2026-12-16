@@ -6,7 +6,6 @@ Layers, bottom to top: `skyview-core` (pure Rust) -> `skyview-render` (CPU raste
 
 Attributes (declarative state): `theme` (built-in name, JSON object, or `css`), `ra`, `dec`, `fov` (degrees; fov is the width of the element), `layers` (JSON, [layers reference](layers.md)), `cardinals` (`N,E,S,W` in the host's language), `mount-draggable`, `pack-base`, `fov-rect="w,h,rotation"` (degrees), `mount="ra,dec"` (absent: no crosshair, no rectangle), `selected` (object id), `pack` (URL of an SVP1 pack), `density`, `list-label` (the accessible list's name: the component contains no literal text).
 
-<<<<<<< HEAD
 Properties and methods: `theme`, `refreshCssTheme()`, `bodies` (Moon, planets, Sun), `setView(ra, dec, fov)`, `setViewAltAz(alt, az, fov)`, `viewMode` (`'sky'` or `'horizon'`, see [layers](layers.md)), `fovDeg`, `getState()` (what is drawn, parsed JSON), `ready` (promise). Static helpers `SkyViewElement.coordsReady()`, `parseCoord(kind, text)` and `formatCoord(kind, deg, decimals)`: typed coordinates, see [coordinates](coordinates.md).
 Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-view` (`detail: SkyViewChange`, at most once per frame).
 
