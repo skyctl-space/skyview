@@ -11,8 +11,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
-        with: { command: check, arguments: --all-features }
+      # a pinned release binary with a checksum, not the action's Docker image: a registry outage or throttling (Docker Hub
+      # answered 401 and 429) must not turn the licence guard red, or it gets ignored. 0.22.2 is what the action ran.
+      - name: install cargo-deny 0.22.2 (pinned, sha256 checked)
+        run: |
+          v=0.22.2
+          curl -fsSL --retry 3 -o cd.tgz "https://github.com/EmbarkStudios/cargo-deny/releases/download/$v/cargo-deny-$v-x86_64-unknown-linux-musl.tar.gz"
+          echo "9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf  cd.tgz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/bin" && tar -xzf cd.tgz -C "$RUNNER_TEMP/bin" --strip-components=1 && rm cd.tgz
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: cargo-deny --all-features check
   npm:
     name: npm (licences, audit)
     runs-on: ubuntu-24.04
