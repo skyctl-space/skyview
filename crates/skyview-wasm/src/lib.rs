@@ -534,3 +534,41 @@ pub fn cpu_pixel_hash(theme: &str) -> String {
     });
     format!("{:016x}", fnv1a(&r.render(&dl).rgba))
 }
+
+/// Parse a typed coordinate: `kind` is "ra" (hours or degrees), "dec" or "deg". JSON `{"ok":true,"deg":83.82,"negative_zero":false}` or
+/// `{"ok":false,"error":"out_of_range","message":"..."}`. The sign of a zero declination is kept (`"negative_zero":true`).
+#[wasm_bindgen]
+pub fn coord_parse(kind: &str, text: &str) -> String {
+    use skyview_core::coords::*;
+    let r = match kind {
+        "ra" => parse_ra(text),
+        "dec" => parse_dec(text),
+        "deg" => parse_degrees(text),
+        _ => {
+            return "{\"ok\":false,\"error\":\"kind\",\"message\":\"kind is ra, dec or deg\"}"
+                .into()
+        }
+    };
+    match r {
+        Ok(v) => format!(
+            "{{\"ok\":true,\"deg\":{v},\"negative_zero\":{}}}",
+            v == 0.0 && v.is_sign_negative()
+        ),
+        // the messages have no quotes or backslashes
+        Err(e) => format!(
+            "{{\"ok\":false,\"error\":\"{}\",\"message\":\"{e}\"}}",
+            e.code()
+        ),
+    }
+}
+
+/// Format degrees as text: `kind` "ra" (05h35m17.3s), "dec" (+41°16′09″) or "deg" (decimal). Empty for a value that is not a number.
+#[wasm_bindgen]
+pub fn coord_format(kind: &str, deg: f64, decimals: u32) -> String {
+    use skyview_core::coords::*;
+    match kind {
+        "ra" => format_ra(deg, decimals),
+        "dec" => format_dec(deg, decimals),
+        _ => format_degrees(deg, decimals),
+    }
+}

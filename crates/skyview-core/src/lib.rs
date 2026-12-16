@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::fmt::Write as _;
 
+pub mod coords;
 pub mod gesture;
 pub mod imagery;
 pub mod landscape;

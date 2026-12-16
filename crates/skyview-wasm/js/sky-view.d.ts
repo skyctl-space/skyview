@@ -27,6 +27,11 @@ export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: numbe
 export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-image': CustomEvent<{ index: number }>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 export class SkyViewElement extends HTMLElement {
   static wasmUrl: URL; static fontUrl: URL;
+  /** resolves when the wasm is running (needed once before parseCoord and formatCoord) */
+  static coordsReady(): Promise<void>;
+  /** parse a typed coordinate: 'ra' (hours or degrees, 0 to 360), 'dec' (-90 to 90, the sign of a zero is kept) or 'deg' */
+  static parseCoord(kind: 'ra' | 'dec' | 'deg', text: string): { ok: true; deg: number; negative_zero: boolean } | { ok: false; error: string; message: string };
+  static formatCoord(kind: 'ra' | 'dec' | 'deg', deg: number, decimals?: number): string;
   readonly ready: Promise<SkyViewElement>;
   /** a built-in name, a theme object, or set the attribute theme="css" to read --sky-* custom properties */
   theme: string | SkyTheme;

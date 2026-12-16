@@ -1,6 +1,6 @@
 // <sky-view>: the framework-agnostic web wrapper around the wasm SkyView. State in through attributes and properties,
 // events out as DOM CustomEvents, an accessible list of labelled objects in the shadow DOM, theme from JSON or CSS custom properties.
-import init, { SkyView } from './skyview_wasm.js';
+import init, { SkyView, coord_parse, coord_format } from './skyview_wasm.js';
 
 const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint' };
 const TEMPLATE = document.createElement('template');
@@ -29,6 +29,11 @@ export class SkyViewElement extends HTMLElement {
   #glCanvas = null; #viewMode = null; #pendingLandscape = null; #panoTex = null; #imgPending = new Set(); #pendingImagery = null;
   #pendingLayers = null; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
+
+  /** Typed coordinates, the same maths as the component's: `await SkyViewElement.coordsReady()` once, then `parseCoord('ra' | 'dec' | 'deg', text)` gives `{ok, deg}` or `{ok: false, error, message}` and `formatCoord(kind, deg, decimals)` a string. */
+  static coordsReady() { wasmReady ??= init({ module_or_path: SkyViewElement.wasmUrl }); return wasmReady; }
+  static parseCoord(kind, text) { return JSON.parse(coord_parse(kind, String(text))); }
+  static formatCoord(kind, deg, decimals = 1) { return coord_format(kind, deg, decimals); }
 
   /** resolves when the wasm is running; tests and hosts await it */
   ready = new Promise((r) => { this._ready = r; });
