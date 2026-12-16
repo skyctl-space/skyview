@@ -4,15 +4,29 @@ use serde::Deserialize;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::fmt::Write as _;
+use packfmt::objects::ObjectRec;
+use packfmt::SkyData;
 
 pub mod gesture;
 pub mod pack;
 pub mod packfmt;
+pub mod search;
 pub mod theme;
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
 pub use theme::Theme;
 
 pub const BODY_ID_BASE: u32 = 1_000_000;
+/// ids of deep-sky objects (index in `Scene::objects`) and constellation labels
+pub const DSO_ID_BASE: u32 = 2_000_000;
+pub const CON_ID_BASE: u32 = 3_000_000;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ConLabel {
+    pub abbr: String,
+    pub name: String,
+    pub ra: f64,
+    pub dec: f64,
+}
 
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct Body {
@@ -46,6 +60,12 @@ pub struct Scene {
     pub segs: Vec<(usize, usize)>,
     pub label_stars: Vec<usize>,
     pub bodies: Vec<Body>,
+    /// deep-sky objects, brightest first (ra/dec in degrees)
+    pub objects: Vec<ObjectRec>,
+    /// constellation figure polylines and boundary polygons, (ra, dec) in radians
+    pub polylines: Vec<Vec<(f64, f64)>>,
+    pub boundaries: Vec<Vec<(f64, f64)>>,
+    pub con_labels: Vec<ConLabel>,
     pub lat: f64,
     pub lst: f64,
 }
@@ -74,9 +94,26 @@ impl Scene {
             segs,
             label_stars,
             bodies: vec![],
+            objects: vec![],
+            polylines: vec![],
+            boundaries: vec![],
+            con_labels: vec![],
             lat: 45f64.to_radians(),
             lst: 0.0,
         }
+    }
+    /// A scene from a loaded pack: stars and their names, objects, constellation figures, boundaries and names.
+    pub fn from_sky(sky: &SkyData) -> Scene {
+        let mut sc = Scene::from_pack(sky);
+        let rad = |p: &(f64, f64)| (p.0.to_radians(), p.1.to_radians());
+        sc.objects = sky.objects.clone();
+        for c in &sky.constellations {
+            sc.polylines.extend(c.lines.iter().map(|l| l.iter().map(rad).collect()));
+            sc.boundaries.extend(c.bounds.iter().map(|l| l.iter().map(rad).collect()));
+            let (ra, dec) = rad(&c.label);
+            sc.con_labels.push(ConLabel { abbr: c.abbr.clone(), name: c.name.clone(), ra, dec });
+        }
+        sc
     }
     pub fn synthetic() -> Scene {
         Scene::from_pack(&SyntheticPack::default())
@@ -103,6 +140,8 @@ pub struct Layers {
     pub fov: bool,
     pub crosshair: bool,
     pub bodies: bool,
+    pub objects: bool,
+    pub boundaries: bool,
 }
 impl Default for Layers {
     fn default() -> Self {
@@ -115,6 +154,8 @@ impl Default for Layers {
             fov: true,
             crosshair: true,
             bodies: true,
+            objects: true,
+            boundaries: false,
         }
     }
 }
@@ -300,6 +341,18 @@ pub struct BodyDraw {
     pub phase: f64,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+pub struct ObjDraw {
+    pub id: u32,
+    pub x: f64,
+    pub y: f64,
+    /// semi-axes in px and the rotation of the major axis on screen, radians
+    pub rx: f64,
+    pub ry: f64,
+    pub rot: f64,
+    pub kind: u8,
+}
+
 /// Everything a backend needs, theme included. Backends hold no sky knowledge.
 #[derive(Clone, Debug, Default)]
 pub struct DrawList {
@@ -315,6 +368,8 @@ pub struct DrawList {
     pub crosshair: Option<[f64; 2]>,
     pub horizon: Vec<Vec<[f64; 2]>>,
     pub bodies: Vec<BodyDraw>,
+    pub objects: Vec<ObjDraw>,
+    pub boundaries: Vec<Vec<[f64; 2]>>,
     /// x, y, radius of the selection ring
     pub selection: Option<[f64; 3]>,
     pub culled: usize,
@@ -417,6 +472,27 @@ pub fn build_draw_list(
             }
         }
     }
+    if view.layers.constellations {
+        for pl in &scene.polylines {
+            for w in pl.windows(2) {
+                if let (Some(a), Some(b)) = (view.project(w[0].0, w[0].1), view.project(w[1].0, w[1].1)) {
+                    if a.0.abs() < 20.0 * view.w && a.1.abs() < 20.0 * view.h && b.0.abs() < 20.0 * view.w && b.1.abs() < 20.0 * view.h {
+                        dl.lines.push([q(a.0), q(a.1), q(b.0), q(b.1)]);
+                    }
+                }
+            }
+        }
+    }
+    if view.layers.boundaries {
+        for poly in &scene.boundaries {
+            let n = poly.len();
+            polyline_break(
+                (0..=n).map(|i| view.project(poly[i % n].0, poly[i % n].1)),
+                view,
+                &mut dl.boundaries,
+            );
+        }
+    }
     if view.layers.grid {
         for h in 0..24 {
             let ra = h as f64 * 15f64.to_radians();
@@ -457,6 +533,31 @@ pub fn build_draw_list(
             }
         }
     }
+    // deep-sky objects: an ellipse of the catalogued size (at least 3 px), brightest first, at most 600
+    if view.layers.objects {
+        let obj_lim = lim + 3.0;
+        let mut n = 0;
+        for (i, o) in scene.objects.iter().enumerate() {
+            let mag = o.mag.unwrap_or(99.0);
+            let (ra, dec) = (o.ra_deg.to_radians(), o.dec_deg.to_radians());
+            let Some((x, y, k)) = view.project_sc(ra, dec.sin(), dec.cos()) else { continue };
+            if x < -40.0 || y < -40.0 || x > view.w + 40.0 || y > view.h + 40.0 {
+                continue;
+            }
+            let major = (o.major_arcmin.unwrap_or(0.0) / 60.0).to_radians() / 2.0 * view.scale * k;
+            let minor = o.minor_arcmin.map_or(major, |m| (m / 60.0).to_radians() / 2.0 * view.scale * k);
+            if mag > obj_lim && major < 6.0 {
+                continue;
+            }
+            let (rx, ry) = (major.max(3.0 * dens), minor.max(3.0 * dens * 0.6).min(major.max(3.0 * dens)));
+            let pa = o.pa_deg.unwrap_or(0.0).to_radians();
+            dl.objects.push(ObjDraw { id: DSO_ID_BASE + i as u32, x: q(x), y: q(y), rx: q(rx), ry: q(ry), rot: (-pa.cos()).atan2(-pa.sin()), kind: o.kind });
+            n += 1;
+            if n >= 600 {
+                break;
+            }
+        }
+    }
     // labels: bodies first, then the named stars brightest first; four places around the object, first free one wins
     if view.layers.labels {
         let mut placed: Vec<(f64, f64, f64, f64)> = Vec::new();
@@ -474,6 +575,23 @@ pub fn build_draw_list(
                     y,
                     star_size(scene.mag[i], dens).0,
                 ));
+            }
+        }
+        if view.layers.objects {
+            for o in &dl.objects {
+                let i = (o.id - DSO_ID_BASE) as usize;
+                let ob = &scene.objects[i];
+                let messier = ob.names.iter().any(|n| n.starts_with("M "));
+                if messier || ob.mag.is_some_and(|m| m <= lim - 0.5) || o.rx > 12.0 {
+                    cands.push((o.id, scene.object_label(i), o.x, o.y, o.rx));
+                }
+            }
+        }
+        if view.fov_deg() >= 12.0 {
+            for (i, c) in scene.con_labels.iter().enumerate() {
+                if let Some((x, y)) = view.project(c.ra, c.dec) {
+                    cands.push((CON_ID_BASE + i as u32, c.name.clone(), x, y, 0.0));
+                }
             }
         }
         for (id, text, x, y, r) in cands {
@@ -554,6 +672,7 @@ pub fn build_draw_list(
             .iter()
             .find(|b| b.id == id)
             .map(|b| (b.x, b.y, b.r))
+            .or_else(|| dl.objects.iter().find(|o| o.id == id).map(|o| (o.x, o.y, o.rx)))
             .or_else(|| {
                 dl.stars
                     .iter()
@@ -587,12 +706,27 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
         }
     }
     if best.is_none() {
-        for s in &dl.stars {
-            let d = (s.x - x).hypot(s.y - y);
-            if d <= radius_px && best.is_none_or(|b| d < b.0 || (d == b.0 && s.id < b.1)) {
-                best = Some((d, s.id, false));
+        let mut obj: Option<(f64, u32)> = None;
+        for o in &dl.objects {
+            let d = (o.x - x).hypot(o.y - y);
+            if d <= radius_px.max(o.rx) && obj.is_none_or(|b| d < b.0) {
+                obj = Some((d, o.id));
             }
         }
+        let mut star: Option<(f64, u32)> = None;
+        for s in &dl.stars {
+            let d = (s.x - x).hypot(s.y - y);
+            if d <= radius_px && star.is_none_or(|b| d < b.0 || (d == b.0 && s.id < b.1)) {
+                star = Some((d, s.id));
+            }
+        }
+        // a star right under the finger wins over the object behind it
+        best = match (star, obj) {
+            (Some(s), Some(o)) => Some(if s.0 < o.0 + 6.0 { (s.0, s.1, false) } else { (o.0, o.1, false) }),
+            (Some(s), None) => Some((s.0, s.1, false)),
+            (None, Some(o)) => Some((o.0, o.1, false)),
+            (None, None) => None,
+        };
     }
     best.and_then(|(d, id, is_body)| {
         if is_body {
@@ -605,6 +739,10 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
                 dist_px: d,
             })
         } else {
+            if id >= DSO_ID_BASE {
+                let o = scene.objects.get((id - DSO_ID_BASE) as usize)?;
+                return Some(Hit { id, is_body, ra: o.ra_deg.to_radians(), dec: o.dec_deg.to_radians(), dist_px: d });
+            }
             let i = scene.index_of(id)?;
             Some(Hit {
                 id,
@@ -685,6 +823,19 @@ impl DrawList {
                 let _ = write!(s, "[{:.2},{:.2},{:.2}]", c[0], c[1], c[2]);
             }
             None => s.push_str("null"),
+        }
+        if !self.objects.is_empty() {
+            s.push_str(",\"objects\":[");
+            for (i, o) in self.objects.iter().enumerate() {
+                if i > 0 {
+                    s.push(',');
+                }
+                let _ = write!(s, "[{},{:.2},{:.2},{:.2},{:.2}]", o.id, o.x, o.y, o.rx, o.ry);
+            }
+            s.push(']');
+        }
+        if !self.boundaries.is_empty() {
+            let _ = write!(s, ",\"boundary_pieces\":{}", self.boundaries.len());
         }
         let _ = write!(
             s,

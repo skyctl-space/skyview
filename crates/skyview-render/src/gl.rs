@@ -152,6 +152,9 @@ impl GlRenderer {
         for piece in &dl.horizon {
             draw(&flat(piece), GL::LINE_STRIP, t.horizon, 1.0);
         }
+        for b in &dl.boundaries {
+            draw(&flat(b), GL::LINE_STRIP, t.boundary, 0.7);
+        }
         let v: Vec<f32> = dl
             .lines
             .iter()
@@ -221,6 +224,13 @@ impl GlRenderer {
                 );
                 c.fill();
             }
+        }
+        c.set_stroke_style_str(&rgb(t.object));
+        c.set_line_width(d);
+        for o in &dl.objects {
+            c.begin_path();
+            let _ = c.ellipse(o.x, o.y, o.rx, o.ry, o.rot, 0.0, std::f64::consts::TAU);
+            c.stroke();
         }
         if let Some([x, y, r]) = dl.selection {
             c.set_stroke_style_str(&rgb(t.selection));

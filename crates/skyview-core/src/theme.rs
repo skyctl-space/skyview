@@ -22,6 +22,9 @@ pub struct Theme {
     pub crosshair: Rgb,
     pub selection: Rgb,
     pub body: Rgb,
+    /// deep-sky object outlines and constellation boundaries
+    pub object: Rgb,
+    pub boundary: Rgb,
     /// the label font (the host loads it; the CPU raster uses the pinned font file)
     pub font_family: String,
     /// label size in CSS px before `density`
@@ -60,6 +63,8 @@ impl Default for Theme {
             crosshair: h("#50ff78"),
             selection: h("#ffffff"),
             body: h("#ffe9a8"),
+            object: h("#c8a0ff"),
+            boundary: h("#3a4a2a"),
             font_family: "SkyviewMono".into(),
             font_px: 9.0,
             density: 1.0,
@@ -84,6 +89,8 @@ impl Theme {
             crosshair: r(255),
             selection: r(255),
             body: r(230),
+            object: r(170),
+            boundary: r(50),
             ..Theme::default()
         }
     }
@@ -101,6 +108,8 @@ impl Theme {
             crosshair: [255, 0, 255],
             selection: [255, 255, 0],
             body: [255, 255, 255],
+            object: [255, 128, 255],
+            boundary: [160, 160, 0],
             font_px: 11.0,
             ..Theme::default()
         }
@@ -119,6 +128,8 @@ impl Theme {
             crosshair: h("#007a33"),
             selection: h("#c2185b"),
             body: h("#8a5a00"),
+            object: h("#6a3fa0"),
+            boundary: h("#a9b48a"),
             ..Theme::default()
         }
     }
@@ -171,6 +182,8 @@ impl Theme {
             self.crosshair,
             self.selection,
             self.body,
+            self.object,
+            self.boundary,
         ];
         v.extend(self.star_spectral);
         v

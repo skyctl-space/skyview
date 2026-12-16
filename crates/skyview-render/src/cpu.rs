@@ -125,6 +125,9 @@ impl CpuRenderer {
         for piece in &dl.horizon {
             Self::polyline(&mut pm, piece, false, t.horizon, 1.0, 1.5 * d);
         }
+        for b in &dl.boundaries {
+            Self::polyline(&mut pm, b, false, t.boundary, 0.7, 1.0 * d);
+        }
         for l in &dl.lines {
             Self::polyline(
                 &mut pm,
@@ -179,6 +182,17 @@ impl CpuRenderer {
                     );
                 }
             }
+        }
+        for o in &dl.objects {
+            let (sr, cr) = o.rot.sin_cos();
+            let pts: Vec<[f64; 2]> = (0..=32)
+                .map(|k| {
+                    let a = k as f64 / 32.0 * std::f64::consts::TAU;
+                    let (ex, ey) = (o.rx * a.cos(), o.ry * a.sin());
+                    [o.x + ex * cr - ey * sr, o.y + ex * sr + ey * cr]
+                })
+                .collect();
+            Self::polyline(&mut pm, &pts, false, t.object, 0.9, 1.0 * d);
         }
         if let Some([x, y, r]) = dl.selection {
             let mut pb = PathBuilder::new();

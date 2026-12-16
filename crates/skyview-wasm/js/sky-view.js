@@ -20,9 +20,13 @@ const hex = (c) => { const m = /^#([0-9a-f]{6})$/i.exec(c) || null; if (m) retur
 export class SkyViewElement extends HTMLElement {
   static wasmUrl = new URL('./skyview_wasm_bg.wasm', import.meta.url);
   static fontUrl = new URL('./DejaVuSansMono.ttf', import.meta.url);
-  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label'];
+  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'mount-draggable'];
 
-  #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
+  /** the data-source interface: (path) => Promise<ArrayBuffer | Uint8Array>; the default fetches next to `pack-base`. The component never talks to the internet by itself. */
+  dataSource = null;
+  /** summary of the loaded pack (notice, synthetic, counts, sources) */
+  packInfo = null;
+  #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
   /** resolves when the wasm is running; tests and hosts await it */
@@ -39,9 +43,18 @@ export class SkyViewElement extends HTMLElement {
     const ro = new ResizeObserver(() => this.#resize()); ro.observe(this);
     this.#resize();
     const o = (e) => { const r = this.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-    this.addEventListener('pointerdown', (e) => { if (e.target !== this) return; this.setPointerCapture(e.pointerId); this.#sv.pointer_down(e.pointerId, ...o(e), performance.now()); });
-    this.addEventListener('pointermove', (e) => this.#sv.pointer_move(e.pointerId, ...o(e)));
-    const up = (e) => this.#sv.pointer_up(e.pointerId, performance.now());
+    this.addEventListener('pointerdown', (e) => {
+      if (e.target !== this) return;
+      this.setPointerCapture(e.pointerId);
+      const [x, y] = o(e), c = this.hasAttribute('mount-draggable') ? this.getState().crosshair : null;
+      if (c && Math.hypot(c[0] - x, c[1] - y) <= 28) { this.#dragMount = e.pointerId; return; }
+      this.#sv.pointer_down(e.pointerId, x, y, performance.now());
+    });
+    this.addEventListener('pointermove', (e) => {
+      if (this.#dragMount === e.pointerId) { const [ra, dec] = JSON.parse(this.#sv.unproject(...o(e))); this.#sv.set_mount(ra, dec); this.dispatchEvent(new CustomEvent('sky-mount', { detail: { ra_deg: ra, dec_deg: dec } })); return; }
+      this.#sv.pointer_move(e.pointerId, ...o(e));
+    });
+    const up = (e) => { if (this.#dragMount === e.pointerId) { this.#dragMount = -1; return; } this.#sv.pointer_up(e.pointerId, performance.now()); };
     this.addEventListener('pointerup', up); this.addEventListener('pointercancel', (e) => { this.#sv.pointer_cancel(); });
     this.addEventListener('wheel', (e) => { e.preventDefault(); this.#sv.wheel(e.deltaY, ...o(e)); }, { passive: false });
     for (const a of SkyViewElement.observedAttributes) if (this.hasAttribute(a)) this.attributeChangedCallback(a, null, this.getAttribute(a));
@@ -93,8 +106,25 @@ export class SkyViewElement extends HTMLElement {
     else if (name === 'fov-rect') { const [w, h, r] = n(v); sv.set_fov_rect(w, h, r ?? 0); }
     else if (name === 'mount') { if (v) { const [a, d] = n(v); sv.set_mount(a, d); } else sv.clear_mount(); }
     else if (name === 'selected') sv.set_selected(v === null ? -1 : +v);
+    else if (name === 'pack-base' && v) this.#loadPack(v);
     else if (name === 'pack' && v) fetch(v).then((r) => r.arrayBuffer()).then((b) => sv.load_pack(new Uint8Array(b)));
   }
+  async #loadPack(base) {
+    const sv = this.#sv, root = new URL(base.endsWith('/') ? base : base + '/', document.baseURI);
+    const get = async (p) => { const b = this.dataSource ? await this.dataSource(p) : await fetch(new URL(p, root)).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.arrayBuffer(); }); return new Uint8Array(b); };
+    try {
+      const req = JSON.parse(sv.pack_manifest(await get('manifest.json')));
+      await Promise.all(req.filter((r) => !r.optional).map(async (r) => sv.pack_file(r.path, await get(r.path))));
+      this.packInfo = JSON.parse(sv.pack_finish());
+      this.dispatchEvent(new CustomEvent('sky-pack', { detail: this.packInfo }));
+    } catch (err) { this.dispatchEvent(new CustomEvent('sky-pack-error', { detail: { message: String(err) } })); }
+  }
+  /** search by name or identifier: [{id, kind, matched, label, ra_deg, dec_deg}] */
+  search(q, limit = 12) { return JSON.parse(this.#sv.search(q, limit)); }
+  /** the info of a star, object or constellation id (null if unknown) */
+  info(id) { return JSON.parse(this.#sv.info(id)); }
+  /** site for the horizon: latitude and local sidereal time, degrees */
+  setSite(latDeg, lstDeg) { this.#sv.set_site(latDeg, lstDeg); }
   #setViewFromAttrs() { const g = (a, d) => (this.hasAttribute(a) ? +this.getAttribute(a) : d); this.#sv.set_view(g('ra', 60), g('dec', 20), g('fov', 60)); }
 
   // properties (typed in sky-view.d.ts)
