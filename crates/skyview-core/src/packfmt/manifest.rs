@@ -17,6 +17,9 @@ pub struct Source {
     pub attribution: String,
     #[serde(default)]
     pub retrieved: String,
+    /// true when the licence forbids commercial use (for example CC BY-NC): a host must say so and a commercial user must swap the file
+    #[serde(default)]
+    pub non_commercial: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

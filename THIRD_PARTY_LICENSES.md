@@ -29,3 +29,5 @@ React 18 and React DOM (MIT, used by the example), esbuild (MIT), TypeScript (Ap
 ## Catalogue data (the pack builder's inputs)
 
 Not part of the code or of the release package. Each source, its licence as read, and the sources refused are in [docs/data-sources.md](docs/data-sources.md) and `tools/pack/sources.json`; `scripts/check-licences.mjs` fails the build if a source has no explicit licence on the allow-list. Share-alike data (OpenNGC, CC BY-SA 4.0) is a file of its own with its own licence text.
+
+**The code is MIT; the data packs are not.** Each data file keeps its own licence (listed per file in `manifest.json`): stars from ESA's Hipparcos and Tycho-2 catalogues are CC BY-NC 3.0 IGO, credit "ESA" (`LICENSE-DATA-stars-ESA.txt`); objects are OpenNGC, CC BY-SA 4.0; star names are the IAU's, CC BY; constellation figures are d3-celestial, BSD-3-Clause. [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). Not legal advice.

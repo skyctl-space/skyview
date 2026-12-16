@@ -29,4 +29,4 @@ jobs:
         run: node scripts/check-licences.mjs --tarball "skyview-${GITHUB_REF_NAME#v}.tgz"
       - name: attach to the GitHub release (the only place it goes)
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" skyview-*.tgz skyview-*.tgz.sha256 --title "skyview ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag
+        run: gh release create "$GITHUB_REF_NAME" skyview-*.tgz skyview-*.tgz.sha256 --title "skyview ${GITHUB_REF_NAME#v}" --notes "The skyview code is MIT. The sky data packs carry their own licences, listed per file, and you must follow them; the star data is ESA CC BY-NC 3.0 IGO. See docs/data-sources.md." --generate-notes --verify-tag

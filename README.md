@@ -2,7 +2,11 @@
 
 A testable sky map component for [SkyCtl](https://github.com/skyctl-space/skyctl): Rust compiled to WebAssembly, drawn with our own WebGL2 renderer through `web-sys`, behind a pure Rust core. It ships as a `<sky-view>` custom element, with its own tests, examples and theme support. Licence: MIT.
 
-**Status: pre-0.1.** This is the seed from a framework spike: a synthetic star field, the projection, gestures, labels, hit testing, themes, the field-of-view overlay and the Moon and planets work and are tested. Real catalogues, context-loss recovery and inertia are not done yet. The API will change.
+**Status: pre-0.1.** This is the seed from a framework spike: the projection, gestures, labels, hit testing, themes, the field-of-view overlay and the Moon and planets work and are tested. Real catalogues, context-loss recovery and inertia are not done yet. The API will change.
+
+## Data licences
+
+The skyview code is MIT. The sky data packs carry their own licences, listed per file in the pack manifest, and you must follow them. The star data (ESA Hipparcos and Tycho-2) is CC BY-NC 3.0 IGO, credit "ESA". The deep-sky objects are OpenNGC (CC BY-SA 4.0), the star names are the IAU's (CC BY), the constellation figures are d3-celestial (BSD-3-Clause). Details: [docs/data-sources.md](docs/data-sources.md), [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). This is not legal advice.
 
 ## How it is built
 

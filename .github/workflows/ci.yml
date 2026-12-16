@@ -39,10 +39,13 @@ jobs:
         run: rustup toolchain install && rustc -V
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --release -p skyview-packer
-      - run: target/release/skyview-packer fetch --cache .cache/skyview-pack
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: .cache/skyview-pack, key: "skyview-downloads-${{ hashFiles('tools/pack/sources.json') }}" }
+      - name: fetch the downloads (a second and third try resume, files already checked are kept)
+        run: for i in 1 2 3; do target/release/skyview-packer fetch --cache .cache/skyview-pack && exit 0; sleep 30; done; exit 1
       - run: |
-          target/release/skyview-packer build --cache .cache/skyview-pack --out pack-a
-          target/release/skyview-packer build --cache .cache/skyview-pack --out pack-b > /dev/null
+          target/release/skyview-packer build --cache .cache/skyview-pack --out pack-a --allow-non-commercial
+          target/release/skyview-packer build --cache .cache/skyview-pack --out pack-b --allow-non-commercial > /dev/null
           diff -r pack-a pack-b
           (cd pack-a && find . -type f | sort | xargs sha256sum) | tee pack-sha256.txt
           du -sb pack-a

@@ -12,12 +12,13 @@ use skyview_core::packfmt::{lines, names, sha256_hex, stars, FORMAT, FORMAT_VERS
 pub type Res<T> = Result<T, String>;
 
 /// SPDX ids a data source may carry (the same list as scripts/check-licences.mjs).
-pub const DATA_ALLOW: [&str; 12] = [
+pub const DATA_ALLOW: [&str; 13] = [
     "CC0-1.0",
     "CC-BY-4.0",
     "CC-BY-3.0",
     "CC-BY-SA-4.0",
     "CC-BY-SA-3.0",
+    "CC-BY-NC-3.0-IGO",
     "ODbL-1.0",
     "BSD-3-Clause",
     "BSD-2-Clause",
@@ -26,6 +27,11 @@ pub const DATA_ALLOW: [&str; 12] = [
     "LicenseRef-ESA-public-use",
     "LicenseRef-Public-Domain",
 ];
+/// Non-commercial licences: allowed only as their own file, with the flag `non_commercial: true` on the source and an explicit
+/// `--allow-non-commercial` when building.
+pub fn non_commercial(spdx: &str) -> bool {
+    spdx.contains("-NC-")
+}
 fn share_alike(spdx: &str) -> bool {
     spdx.starts_with("CC-BY-SA-") || spdx.starts_with("ODbL")
 }
@@ -58,6 +64,15 @@ pub fn validate_sources(doc: &Value) -> Res<()> {
                 "source {id}: SPDX {} is not on the allow-list {:?}",
                 s(src, "spdx"),
                 DATA_ALLOW
+            ));
+        }
+        if non_commercial(s(src, "spdx"))
+            && (src.get("non_commercial") != Some(&Value::Bool(true))
+                || src.get("separate_file") != Some(&Value::Bool(true))
+                || s(src, "license_file").is_empty())
+        {
+            return Err(format!(
+                "source {id}: non-commercial data needs \"non_commercial\": true, \"separate_file\": true and its own license_file"
             ));
         }
         if share_alike(s(src, "spdx"))
@@ -419,6 +434,98 @@ pub fn parse_star_csv(csv: &str) -> Res<Vec<RawStar>> {
     Ok(v)
 }
 
+fn col(l: &[u8], from: usize, to: usize) -> &str {
+    std::str::from_utf8(l.get(from.min(l.len())..to.min(l.len())).unwrap_or(&[]))
+        .unwrap_or("")
+        .trim()
+}
+
+/// Hipparcos (CDS I/239, hip_main.dat): stars brighter than `mag_max` (Johnson V), positions brought from J1991.25 to J2000 with
+/// the proper motion. Returns the stars and the number of every HIP row seen (to drop their Tycho-2 twins).
+pub fn parse_hip(txt: &str, mag_max: f64) -> Res<(Vec<RawStar>, std::collections::HashSet<u32>)> {
+    let (mut v, mut seen, mut rows) = (Vec::new(), std::collections::HashSet::new(), 0usize);
+    for l in txt.lines() {
+        let b = l.as_bytes();
+        if b.len() < 252 || b[0] != b'H' {
+            continue;
+        }
+        let Ok(hip) = col(b, 8, 14).parse::<u32>() else {
+            continue;
+        };
+        rows += 1;
+        seen.insert(hip);
+        let f = |a, z| col(b, a, z).parse::<f64>().ok();
+        let (Some(ra), Some(dec)) = (f(51, 63), f(63 + 1, 76)) else {
+            continue;
+        };
+        let mag = f(41, 46).or_else(|| f(274, 281));
+        let Some(mag) = mag.filter(|m| *m < mag_max) else {
+            continue;
+        };
+        let (pmra, pmde) = (f(87, 95).unwrap_or(0.0), f(96, 104).unwrap_or(0.0));
+        let dt = 8.75; // J2000.0 - J1991.25
+        let dec2 = (dec + pmde * dt / 3.6e6).clamp(-90.0, 90.0);
+        let ra2 = (ra + pmra * dt / 3.6e6 / dec.to_radians().cos().max(1e-6)).rem_euclid(360.0);
+        v.push(RawStar {
+            id: hip,
+            ra_deg: ra2,
+            dec_deg: dec2,
+            mag,
+            bv: f(245, 251),
+        });
+    }
+    if rows == 0 {
+        return Err("hip_main.dat: no rows: the format changed?".into());
+    }
+    Ok((v, seen))
+}
+
+/// Tycho-2 (CDS I/259, tyc2.dat, concatenated parts): stars brighter than `mag_max` that have no Hipparcos twin. V is made from
+/// the Tycho BT and VT with the standard relation V = VT - 0.090 (BT - VT), B-V = 0.850 (BT - VT). Ids are `base` + the running index in `out` (pass an empty vector).
+pub fn parse_tycho2(
+    txt: &str,
+    mag_max: f64,
+    hip_seen: &std::collections::HashSet<u32>,
+    base: u32,
+    out: &mut Vec<RawStar>,
+) {
+    for l in txt.lines() {
+        let b = l.as_bytes();
+        if b.len() < 150 || b[13] == b'X' {
+            continue;
+        }
+        let f = |a, z| col(b, a, z).parse::<f64>().ok();
+        let Some(vt) = f(123, 129) else { continue };
+        // a quick reject before the rest of the row is read: VT is within ~0.1 of V at these magnitudes
+        if vt >= mag_max + 0.5 {
+            continue;
+        }
+        if col(b, 142, 148)
+            .parse::<u32>()
+            .is_ok_and(|h| hip_seen.contains(&h))
+        {
+            continue;
+        }
+        let (Some(ra), Some(dec)) = (f(15, 27), f(28, 40)) else {
+            continue;
+        };
+        let (mag, bv) = match f(110, 116) {
+            Some(bt) => (vt - 0.090 * (bt - vt), Some(0.850 * (bt - vt))),
+            None => (vt, None),
+        };
+        if mag >= mag_max {
+            continue;
+        }
+        out.push(RawStar {
+            id: base + out.len() as u32,
+            ra_deg: ra,
+            dec_deg: dec,
+            mag,
+            bv,
+        });
+    }
+}
+
 /// A seeded placeholder star field with a realistic magnitude distribution (about 3 times more stars per magnitude).
 pub fn synthetic_stars(n: usize, seed: u32, mag_max: f64) -> Vec<RawStar> {
     let mut r = Rng::new(seed);
@@ -449,6 +556,25 @@ pub struct Inputs<'a> {
     /// a real star catalogue: (source id, CSV text); None builds the synthetic placeholder field
     pub star_catalogue: Option<(String, String)>,
     pub synthetic_count: usize,
+    /// build the star field from the ESA catalogues (Hipparcos + Tycho-2) in the downloads; they are non-commercial data
+    pub esa_stars: bool,
+    /// the explicit flag a non-commercial source needs (`--allow-non-commercial`)
+    pub allow_non_commercial: bool,
+}
+
+/// Names of the Tycho-2 download parts.
+pub const TYCHO2_PARTS: usize = 20;
+/// Tycho-2 stars without a Hipparcos number get ids from here (below the body ids at 1,000,000).
+pub const TYCHO_ID_BASE: u32 = 600_000;
+pub const BASE_MAG: f64 = 9.0;
+
+fn gunzip(b: &[u8]) -> Res<String> {
+    use std::io::Read;
+    let mut t = String::new();
+    flate2::read::GzDecoder::new(b)
+        .read_to_string(&mut t)
+        .map_err(|e| format!("gunzip: {e}"))?;
+    Ok(t)
 }
 
 const BANDS: [(f64, f64, u8, u8); 5] = [
@@ -473,6 +599,7 @@ fn src_entry(v: &Value) -> Source {
         license_url: s(v, "license_url").into(),
         attribution: s(v, "attribution").into(),
         retrieved: s(v, "retrieved").into(),
+        non_commercial: non_commercial(s(v, "spdx")),
     }
 }
 
@@ -504,23 +631,76 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
         entries.push(e);
         out.push((path.into(), bytes));
     };
-    // 1. the star field: a real catalogue (explicit licence required) or the synthetic placeholder
-    let (field, field_src, synthetic) = match &inp.star_catalogue {
-        Some((id, csv)) => {
+    // 1. the star field: the ESA catalogues, a real catalogue (explicit licence required) or the synthetic placeholder
+    let mut star_ids: Vec<&str> = Vec::new();
+    let (field, field_src, synthetic) = if inp.esa_stars {
+        for id in ["esa-hipparcos", "esa-tycho2"] {
             let sv = source(inp.sources, id)?;
-            if s(sv, "kind") != "stars" || sv.get("synthetic") == Some(&Value::Bool(true)) {
-                return Err(format!("source {id} is not a real star catalogue"));
+            if non_commercial(s(sv, "spdx")) && !inp.allow_non_commercial {
+                return Err(format!(
+                    "source {id} is non-commercial ({}): build it only with --allow-non-commercial",
+                    s(sv, "spdx")
+                ));
             }
-            (parse_star_csv(csv)?, id.clone(), false)
+            star_ids.push(id);
         }
-        None => (
-            synthetic_stars(inp.synthetic_count, 20_261_216, 9.0),
-            "synthetic-stars".to_string(),
-            true,
-        ),
+        let (mut field, seen) = parse_hip(&text((inp.file)("hip_main.dat")?)?, BASE_MAG)?;
+        let mut tyc = Vec::new();
+        for k in 0..TYCHO2_PARTS {
+            parse_tycho2(
+                &gunzip(&(inp.file)(&format!("tyc2.dat.{k:02}.gz"))?)?,
+                BASE_MAG,
+                &seen,
+                TYCHO_ID_BASE,
+                &mut tyc,
+            );
+        }
+        if TYCHO_ID_BASE as usize + tyc.len() >= 1_000_000 {
+            return Err("too many Tycho-2 stars for the id range".into());
+        }
+        field.extend(tyc);
+        field.sort_by_key(|x| x.id);
+        if field.len() < 100_000 {
+            return Err(format!(
+                "only {} stars from the ESA catalogues: the files are incomplete?",
+                field.len()
+            ));
+        }
+        (field, "esa-hipparcos".to_string(), false)
+    } else {
+        match &inp.star_catalogue {
+            Some((id, csv)) => {
+                let sv = source(inp.sources, id)?;
+                if s(sv, "kind") != "stars" || sv.get("synthetic") == Some(&Value::Bool(true)) {
+                    return Err(format!("source {id} is not a real star catalogue"));
+                }
+                if non_commercial(s(sv, "spdx")) && !inp.allow_non_commercial {
+                    return Err(format!(
+                        "source {id} is non-commercial: build it only with --allow-non-commercial"
+                    ));
+                }
+                star_ids.push(id);
+                (parse_star_csv(csv)?, id.clone(), false)
+            }
+            None => (
+                synthetic_stars(inp.synthetic_count, 20_261_216, 9.0),
+                "synthetic-stars".to_string(),
+                true,
+            ),
+        }
     };
-    used.push(field_src.clone());
+    let star_src_list: Vec<String> = if inp.esa_stars {
+        vec!["esa-hipparcos".into(), "esa-tycho2".into()]
+    } else {
+        vec![field_src.clone()]
+    };
+    for id in &star_src_list {
+        used.push(id.clone());
+    }
     let fsrc = source(inp.sources, &field_src)?;
+    let any_nc = star_src_list
+        .iter()
+        .any(|id| source(inp.sources, id).is_ok_and(|x| non_commercial(s(x, "spdx"))));
     for (lo, hi, order, layer) in BANDS {
         let band: Vec<RawStar> = field
             .iter()
@@ -538,7 +718,7 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
             &format!("stars-L{layer}.svs"),
             "stars",
             bytes,
-            &[&field_src],
+            &star_src_list.iter().map(String::as_str).collect::<Vec<_>>(),
             s(fsrc, "spdx"),
             &|e| {
                 e.layer = Some(layer);
@@ -554,6 +734,12 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
     // 2. the IAU named stars and their names
     let wgsn = source(inp.sources, "iau-wgsn")?;
     let (named, nm) = parse_wgsn(&text((inp.file)("IAU-CSN.txt")?)?)?;
+    // a named star that the field already holds (same HIP number) is not drawn twice; its name stays
+    let have: std::collections::HashSet<u32> = field.iter().map(|x| x.id).collect();
+    let named: Vec<RawStar> = named
+        .into_iter()
+        .filter(|x| !have.contains(&x.id))
+        .collect();
     used.push("iau-wgsn".into());
     let cnt = named.len() as u64;
     add(
@@ -648,6 +834,21 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
         "CC-BY-4.0",
         &|_| {},
     );
+    if inp.esa_stars {
+        let esa = source(inp.sources, "esa-hipparcos")?;
+        add(
+            &mut out,
+            &mut entries,
+            s(esa, "license_file"),
+            "license",
+            include_str!("../../../tools/pack/licenses/LICENSE-DATA-stars-ESA.txt")
+                .as_bytes()
+                .to_vec(),
+            &["esa-hipparcos", "esa-tycho2"],
+            "CC-BY-NC-3.0-IGO",
+            &|_| {},
+        );
+    }
     if synthetic {
         add(&mut out, &mut entries, "licenses/CC0-1.0-synthetic-stars.txt", "license", b"The synthetic star field is generated by skyview-packer from a fixed seed. It contains no third-party data and is dedicated to the public domain (CC0 1.0). It is NOT a real sky.\n".to_vec(), &["synthetic-stars"], "CC0-1.0", &|_| {});
     }
@@ -664,6 +865,8 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
         name: s(pack, "name").into(),
         star_id_scheme: "HIP".into(),
         notice: if synthetic {
+            s(pack, "notice_synthetic").into()
+        } else if any_nc {
             s(pack, "notice").into()
         } else {
             String::new()
