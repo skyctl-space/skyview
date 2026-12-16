@@ -103,6 +103,26 @@
     <input type="range" id="l-mag" min="3" max="12" step="0.5" value="8" aria-label="Star magnitude limit" data-testid="mag-limit" disabled>
     <output id="l-mag-out" class="muted"></output>
   </div>
+  <div class="landscape" data-testid="landscape-controls">
+    <h3>Landscape</h3>
+    <label>Picture
+      <select id="ls-choice" data-testid="landscape-choice" aria-label="Landscape picture">
+        <option value="procedural">Procedural (no picture)</option>
+      </select>
+    </label>
+    <label id="ls-file-row" hidden>Your picture (an equirectangular panorama, at most 8192 px wide and 20 MB)
+      <input type="file" id="ls-file" accept="image/*" data-testid="landscape-file">
+    </label>
+    <div id="ls-sliders">
+      <label>North offset: <output id="ls-north-out">0</output>&deg; (compass direction of the picture's middle)
+        <input type="range" id="ls-north" min="0" max="359" step="1" value="0" data-testid="landscape-north"></label>
+      <label>Horizon level: <output id="ls-level-out">0</output>&deg;
+        <input type="range" id="ls-level" min="-15" max="15" step="0.5" value="0" data-testid="landscape-level"></label>
+      <label>Opacity
+        <input type="range" id="ls-opacity" min="0" max="1" step="0.05" value="1" data-testid="landscape-opacity"></label>
+    </div>
+    <p class="muted" id="ls-note" data-testid="landscape-note" role="status"></p>
+  </div>
   <p class="muted" id="l-note">Layers marked later need data that the pack does not have yet.</p>
 </section>
 
@@ -111,6 +131,8 @@
   <p id="cr-notice" data-testid="credits-notice"></p>
   <ul id="cr-sources" data-testid="credits-sources"></ul>
   <p class="muted" id="cr-files"></p>
+  <h3>Landscapes (the demo only)</h3>
+  <ul id="cr-landscapes" data-testid="credits-landscapes"></ul>
   <p class="muted">The skyview code is MIT-licensed (see <a href="LICENSE">LICENSE</a> and <a href="THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>). This is not legal advice.</p>
   <div class="row"><button id="cr-close" type="button">Close</button></div>
 </section>

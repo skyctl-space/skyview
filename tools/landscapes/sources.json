@@ -1,0 +1,61 @@
+{
+ "about": "The panoramas bundled with the demo (not part of the data pack). Each is CC0; the credit is given although CC0 does not require it.",
+ "sources": [
+  {
+   "kind": "landscape",
+   "spdx": "CC0-1.0",
+   "license": "CC0 1.0 Universal (Poly Haven asset licence)",
+   "license_url": "https://polyhaven.com/license",
+   "license_file": "LICENSE-DATA-landscapes-PolyHaven.txt",
+   "retrieved": "2026-12-16",
+   "terms_read": "polyhaven.com/license, read 2026-12-16: \"Our assets are all licensed as CC0, which is effectively Public Domain even in jurisdictions that do not support the Public Domain.\" and \"You can redistribute them, share them around, include them when sharing your own work, or even in a product you sell.\" and \"You do not need to give credit or attribution when using them (although it is appreciated).\"",
+   "vspan_deg": 90,
+   "default_north_offset_deg": 0,
+   "width": 4096,
+   "height": 1024,
+   "quality": 80,
+   "processing": "Band from 45 degrees above to 45 degrees below the horizon of the 8192 x 4096 tonemapped JPG, scaled to 4096 x 1024, the sky faded to transparent between 4 and 12 degrees of altitude, lossy WebP with alpha at quality 80 (tools/landscapes/build.py). Modified from the original.",
+   "id": "polyhaven-dikhololo_night",
+   "name": "Dikhololo Night (savanna at night, South Africa)",
+   "url": "https://polyhaven.com/a/dikhololo_night",
+   "attribution": "Landscape: Dikhololo Night by Greg Zaal, Poly Haven (polyhaven.com), CC0. Cropped, faded and re-encoded by skyview.",
+   "file": "dikhololo_night.webp",
+   "bytes": 483034,
+   "sha256": "fa87fb2f1f1c8763cfa70fca179abf3cdbea7c206871ed55baebb90da7f67f98",
+   "original": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/dikhololo_night.jpg",
+    "md5": "c7c2696f81a984cd26aa38f8a064804c",
+    "bytes": 9443888,
+    "author": "Greg Zaal"
+   }
+  },
+  {
+   "kind": "landscape",
+   "spdx": "CC0-1.0",
+   "license": "CC0 1.0 Universal (Poly Haven asset licence)",
+   "license_url": "https://polyhaven.com/license",
+   "license_file": "LICENSE-DATA-landscapes-PolyHaven.txt",
+   "retrieved": "2026-12-16",
+   "terms_read": "polyhaven.com/license, read 2026-12-16: \"Our assets are all licensed as CC0, which is effectively Public Domain even in jurisdictions that do not support the Public Domain.\" and \"You can redistribute them, share them around, include them when sharing your own work, or even in a product you sell.\" and \"You do not need to give credit or attribution when using them (although it is appreciated).\"",
+   "vspan_deg": 90,
+   "default_north_offset_deg": 0,
+   "width": 4096,
+   "height": 1024,
+   "quality": 80,
+   "processing": "Band from 45 degrees above to 45 degrees below the horizon of the 8192 x 4096 tonemapped JPG, scaled to 4096 x 1024, the sky faded to transparent between 4 and 12 degrees of altitude, lossy WebP with alpha at quality 80 (tools/landscapes/build.py). Modified from the original.",
+   "id": "polyhaven-moonless_golf",
+   "name": "Moonless Golf (a golf course at night, South Africa)",
+   "url": "https://polyhaven.com/a/moonless_golf",
+   "attribution": "Landscape: Moonless Golf by Greg Zaal, Poly Haven (polyhaven.com), CC0. Cropped, faded and re-encoded by skyview.",
+   "file": "moonless_golf.webp",
+   "bytes": 89930,
+   "sha256": "ca5ef76aff00ed88f2f94cf1ca8b0d3e274c5384985dda07e85716247ec91a52",
+   "original": {
+    "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/extra/Tonemapped%20JPG/moonless_golf.jpg",
+    "md5": "e7b15224feb4aec17bb543f8e67c26a0",
+    "bytes": 3880095,
+    "author": "Greg Zaal"
+   }
+  }
+ ]
+}

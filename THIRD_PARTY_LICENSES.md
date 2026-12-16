@@ -6,6 +6,10 @@ skyview itself is MIT (see `LICENSE`). It bundles one font and links these Rust 
 
 `crates/skyview-render/assets/DejaVuSansMono.ttf` is DejaVu Sans Mono, under the Bitstream Vera licence with public-domain changes (and Arev terms for imported glyphs). The full text is in `crates/skyview-render/assets/DejaVu-LICENSE.txt` and ships next to the font in every release package. The names "Bitstream Vera" and "DejaVu" may not be used for a modified font.
 
+## Demo landscapes: Poly Haven (CC0)
+
+`demo/landscapes/dikhololo_night.webp` and `demo/landscapes/moonless_golf.webp` are cropped, faded and re-encoded from the Poly Haven HDRIs "Dikhololo Night" and "Moonless Golf" by Greg Zaal (polyhaven.com), CC0 1.0. They are only in the demo, not in the component or the data pack. Source, hashes and the licence text quoted from the source are in `tools/landscapes/sources.json` and `demo/landscapes/LICENSE-DATA-landscapes-PolyHaven.txt`.
+
 ## Rust crates (runtime)
 
 | Licence | Crates |

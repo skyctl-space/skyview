@@ -13,6 +13,17 @@ Every catalogue the pack builder (`crates/skyview-packer`, inputs in [`tools/pac
 | Tycho-2 (Hog et al. 2000, CDS I/259) | stars brighter than V = 9 that have no Hipparcos number; V and B-V made from BT and VT | CC BY-NC 3.0 IGO per the CDS ReadMe, read 2026-12-16 | the same star files | The ESA Tycho-2 page states no licence; a 2015 e-mail grant by the lead author is more permissive. The stricter reading is followed. |
 | Synthetic star field (generated, tests only) | placeholder stars from a fixed seed (`--synthetic-stars N`) | CC0 (no third-party content) | marked `"synthetic": true`, with a `notice` in the manifest | **Not a real sky.** For tests and goldens only. |
 
+### Demo landscapes (not in the pack)
+
+Two panoramas in `demo/landscapes/` for the demo's Landscape control; the component and the pack do not contain them. Listed with hashes and the originals' md5 in [`tools/landscapes/sources.json`](../tools/landscapes/sources.json).
+
+| Source | Used for | Licence (as stated) | Notes |
+|---|---|---|---|
+| Poly Haven, HDRI "Dikhololo Night" (Greg Zaal), polyhaven.com/a/dikhololo_night | a savanna at night, 4096 x 1024 WebP, 90 degrees of altitude | CC0 | licence page read 2026-12-16 |
+| Poly Haven, HDRI "Moonless Golf" (Greg Zaal), polyhaven.com/a/moonless_golf | a golf course at night, 4096 x 1024 WebP | CC0 | same |
+
+Quoted from polyhaven.com/license (read 2026-12-16): "Our assets are all licensed as CC0, which is effectively Public Domain even in jurisdictions that do not support the Public Domain." and "You can redistribute them, share them around, include them when sharing your own work, or even in a product you sell." and "You do not need to give credit or attribution when using them (although it is appreciated)." The originals came from the documented API (`api.polyhaven.com`, an identifying User-Agent, one file at a time); the site's terms forbid scraping. The credit is given although CC0 does not require it, and the files say they are modified (`tools/landscapes/build.py`: a band of 90 degrees around the horizon, scaled, the sky faded out above 4 degrees of altitude, lossy WebP with alpha at quality 80). Sizes: 483,034 and 89,930 bytes, 573 KB together. Not chosen: ESO and NASA/JPL panoramas (not needed for the demo), Unsplash and Pexels (their terms do not allow redistribution in a pack).
+
 ## Excluded
 
 | Source | Licence as read | Decision |

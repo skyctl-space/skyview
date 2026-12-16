@@ -10,7 +10,8 @@ The demo is a small plain TypeScript page (`demo/`) over the `<sky-view>` elemen
 - **Mount**: drag the crosshair on the map; **Go to here** shows the RA and Dec a host would send to its mount (nothing is sent).
 - **Site**: latitude, longitude and a UTC time (an example place, not a real one); the horizon, the altitude and the local sidereal time follow.
 - **Display**: theme (dark, day, night which is red only, high contrast), layers, and **Credits**.
-- **Credits** (the footer link): the data licences and credit lines, read from the pack manifest. The footer says: Code: MIT. Star data: ESA, CC BY-NC 3.0 IGO: non-commercial use; see Credits. Not legal advice.
+- **Landscape** (Layers panel): the ground under the horizon. *Procedural* is a soft ground under a gentle skyline; two bundled night panoramas (Poly Haven, CC0); or **My own picture**, an equirectangular panorama from your device (at most 8192 px wide, 4096 tall and 20 MB, at most as tall as half its width). Your picture is decoded in the browser and kept in memory only: it is not uploaded, not stored, and gone when you close the page. Sliders turn it (north offset), raise it (horizon level) and fade it (opacity). A tap on the ground selects nothing. How to make a picture: [landscapes](../landscapes.md).
+- **Credits** (the footer link): the data licences and credit lines, read from the pack manifest, and the bundled landscapes with their licence texts. The footer says: Code: MIT. Star data: ESA, CC BY-NC 3.0 IGO: non-commercial use; see Credits. Not legal advice.
 
 ## Copy it to any static web server
 

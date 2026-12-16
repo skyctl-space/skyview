@@ -193,7 +193,7 @@ $('s-now').onclick = () => { $<HTMLInputElement>('s-time').value = new Date().to
 // The component keeps no state outside the page: THIS demo remembers the choice in localStorage; the component never stores anything.
 const STORE = 'skyview-demo-layers';
 const GROUPS: Record<string, string> = { sky: 'Sky', lines: 'Lines', overlays: 'Overlays' };
-const LABELS: Record<string, string> = { imagery: 'Imagery', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
+const LABELS: Record<string, string> = { landscape: 'Landscape', imagery: 'Imagery', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
 let defs: SkyLayerDef[] = [];
 function loadLayers(): SkyLayers {
   try { const o = JSON.parse(localStorage.getItem(STORE) ?? '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
@@ -225,6 +225,59 @@ function buildLayerUI() {
     return f;
   }));
   syncLayerUI();
+}
+// ---- the landscape: procedural, a bundled panorama, or the user's own picture (read in the browser, kept in memory only) ----
+type Landscape = { id: string; name: string; attribution: string; spdx: string; url: string; license_file: string; file: string; vspan_deg: number; default_north_offset_deg: number };
+const LS = { list: [] as Landscape[], choice: 'procedural', note: '', loaded: null as null | { w: number; h: number; vspan_deg: number } };
+const MAX_W = 8192, MAX_H = 4096, MAX_BYTES = 20 * 1024 * 1024;
+function lsNote(t: string) { LS.note = t; $('ls-note').textContent = t; }
+function applyLandscape() {
+  const o = { north_offset_deg: num('ls-north'), level_deg: num('ls-level'), opacity: num('ls-opacity') };
+  sky.landscape = o;
+  $('ls-north-out').textContent = String(o.north_offset_deg); $('ls-level-out').textContent = String(o.level_deg);
+}
+async function useBitmap(bmp: ImageBitmap, vspan: number, label: string) {
+  await sky.setLandscapeImage(bmp, { vspanDeg: vspan });
+  LS.loaded = { w: bmp.width, h: bmp.height, vspan_deg: vspan };
+  bmp.close();
+  lsNote(label);
+}
+async function chooseLandscape(id: string) {
+  LS.choice = id; $<HTMLSelectElement>('ls-choice').value = id;
+  $('ls-file-row').hidden = id !== 'own';
+  if (id === 'procedural') { sky.clearLandscapeImage(); LS.loaded = null; lsNote('A soft ground under a gentle skyline. No picture.'); return; }
+  if (id === 'own') { sky.clearLandscapeImage(); LS.loaded = null; lsNote('Pick a picture from your device. It is not uploaded: it stays in this page and is forgotten when you close it.'); return; }
+  const l = LS.list.find((x) => x.id === id); if (!l) return;
+  lsNote('Loading...');
+  try {
+    const r = await fetch(`landscapes/${l.file}`); if (!r.ok) throw new Error(String(r.status));
+    const bmp = await createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+    await useBitmap(bmp, l.vspan_deg, l.attribution);
+    sky.landscape = { north_offset_deg: l.default_north_offset_deg }; $<HTMLInputElement>('ls-north').value = String(l.default_north_offset_deg); applyLandscape();
+  } catch (e) { lsNote(`The picture could not be loaded: ${String(e)}`); }
+}
+/** the user's own picture: checked here, decoded here, never sent anywhere */
+async function ownPicture(f: File) {
+  if (f.size > MAX_BYTES) { lsNote(`That file is ${(f.size / 1048576).toFixed(1)} MB. The most this demo takes is 20 MB.`); return; }
+  let bmp: ImageBitmap;
+  try { bmp = await createImageBitmap(f, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', imageOrientation: 'from-image' }); } catch { lsNote('That file is not a picture this browser can read.'); return; }
+  if (bmp.width > MAX_W || bmp.height > MAX_H) { lsNote(`That picture is ${bmp.width} x ${bmp.height} pixels. The most this demo takes is ${MAX_W} wide and ${MAX_H} tall.`); bmp.close(); return; }
+  if (bmp.height * 2 > bmp.width) { lsNote(`That picture is ${bmp.width} x ${bmp.height}: an equirectangular panorama is at most as tall as half its width.`); bmp.close(); return; }
+  const vspan = Math.min(180, (360 * bmp.height) / bmp.width);
+  try { await useBitmap(bmp, vspan, `Your picture (${bmp.width} x ${bmp.height}, ${vspan.toFixed(0)} degrees tall) stays on this device.`); } catch (e) { lsNote(`The picture could not be used: ${String(e)}`); }
+}
+$('ls-choice').onchange = () => { void chooseLandscape($<HTMLSelectElement>('ls-choice').value); };
+$('ls-file').onchange = () => { const f = $<HTMLInputElement>('ls-file').files?.[0]; if (f) void ownPicture(f); };
+for (const id of ['ls-north', 'ls-level', 'ls-opacity']) $(id).addEventListener('input', applyLandscape);
+async function loadLandscapes() {
+  try {
+    const r = await fetch('landscapes/sources.json'); if (!r.ok) return;
+    LS.list = (await r.json()).sources as Landscape[];
+    const sel = $<HTMLSelectElement>('ls-choice');
+    for (const l of LS.list) sel.append(new Option(l.name, l.id));
+    sel.append(new Option('My own picture...', 'own'));
+    $('cr-landscapes').replaceChildren(...LS.list.map((l) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l.name; const t = document.createElement('a'); t.href = `landscapes/${l.license_file}`; t.target = '_blank'; t.rel = 'noopener noreferrer'; t.textContent = l.license_file; li.append(`${l.attribution} [${l.spdx}] `, a, ' ', t); return li; }));
+  } catch { /* the demo works without them */ }
 }
 $('l-all').onclick = () => setLayers(Object.fromEntries(defs.filter((d) => !d.later).map((d) => [d.id, true])));
 $('l-defaults').onclick = () => setLayers({ ...Object.fromEntries(defs.map((d) => [d.id, d.default])), mag_limit: null });
@@ -269,6 +322,7 @@ addEventListener('online', setOnline); addEventListener('offline', setOnline);
 
 // ---- start ----
 applyTheme(); applyField(); applySite(); setMount(S.mount.ra, S.mount.dec); renderCard();
+void loadLandscapes();
 sky.ready.then(() => { sky.layers = { ...Object.fromEntries(sky.layerDefs.map((d) => [d.id, d.default])), horizon_fill: false, ...loadLayers() }; buildLayerUI(); applySite(); });
 
 // the state export tests read: what the host knows, not pixels
@@ -278,5 +332,6 @@ sky.ready.then(() => { sky.layers = { ...Object.fromEntries(sky.layerDefs.map((d
   fov: sky.getView().fov_deg, view: sky.getView(), pack: S.pack && { synthetic: S.pack.synthetic, stars: S.pack.stars, objects: S.pack.objects, constellations: S.pack.constellations },
   site: { lat: num('s-lat'), lon: num('s-lon'), time: $<HTMLInputElement>('s-time').value },
   layers: sky.layers,
+  landscape: { choice: LS.choice, note: LS.note, loaded: LS.loaded, ...sky.landscape },
   sky: sky.getState(),
 });
