@@ -62,11 +62,6 @@ fn each_layer_draws_and_disappears() {
     let mut lines = vec![format!("base {base:016x}")];
     for d in LAYER_DEFS {
         let im = d.id == "imagery";
-        let base = if im {
-            hash(&r, &scene, none(), true)
-        } else {
-            base
-        };
         let mut on = none();
         on.set(d.id, true);
         // a label, the compass and the selection ring are drawn on their parent layer
