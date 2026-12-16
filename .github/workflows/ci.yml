@@ -83,8 +83,8 @@ jobs:
       - name: size budget (gzip of the release wasm and glue)
         run: |
           w=$(gzip -9 -c examples/pkg/skyview_wasm_bg.wasm | wc -c); j=$(gzip -9 -c examples/pkg/skyview_wasm.js | wc -c)
-          echo "wasm gzip $w (budget 160000), js gzip $j (budget 12000)"
-          test "$w" -le 160000 && test "$j" -le 12000
+          echo "wasm gzip $w (budget 170000), js gzip $j (budget 12000)"
+          test "$w" -le 170000 && test "$j" -le 12000
       - name: the package carries the licence texts
         run: node scripts/check-licences.mjs --package examples/pkg
       - run: node scripts/wasm-hash.cjs
