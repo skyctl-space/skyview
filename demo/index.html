@@ -11,19 +11,25 @@
 <sky-view id="sky" theme="default" ra="83.8" dec="-5.4" fov="30" mount="83.8,-5.4" mount-draggable fov-rect="1.6,1.2,0" list-label="Objects on the map" pack-base="pack/"></sky-view>
 
 <header class="top">
+  <div class="searchrow">
   <div class="search">
     <input id="q" type="search" placeholder="Search: M13, NGC 224, Vega, Orion" aria-label="Search by name or identifier" autocomplete="off" autocapitalize="off" enterkeyhint="search" role="combobox" aria-expanded="false" aria-controls="results">
     <ul id="results" role="listbox" aria-label="Search results" hidden></ul>
   </div>
+  <button id="layers-open" type="button" aria-controls="panel-layers" aria-expanded="false" data-testid="layers-open">Layers</button>
+  </div>
   <p id="notice" class="chip warn" role="status" hidden></p>
 </header>
 
-<nav class="tabs" role="tablist" aria-label="Panels">
+<nav class="tabs" aria-label="Panels">
+  <p class="legal" id="legal"><button id="credits-open" type="button" class="linklike" data-testid="credits-open">Credits</button> <span id="legal-text" data-testid="legal">Code: MIT. Star data: ESA, CC BY-NC 3.0 IGO: non-commercial use; see Credits</span></p>
+  <div class="tabrow" role="tablist">
   <button role="tab" id="tab-object" aria-controls="panel-object" aria-selected="false">Object</button>
   <button role="tab" id="tab-field" aria-controls="panel-field" aria-selected="false">Field</button>
   <button role="tab" id="tab-mount" aria-controls="panel-mount" aria-selected="false">Mount</button>
   <button role="tab" id="tab-site" aria-controls="panel-site" aria-selected="false">Site</button>
   <button role="tab" id="tab-display" aria-controls="panel-display" aria-selected="false">Display</button>
+  </div>
 </nav>
 
 <section class="panel" id="panel-object" role="tabpanel" aria-labelledby="tab-object" hidden>
@@ -82,8 +88,31 @@
       <option value="contrast">High contrast</option>
     </select>
   </label>
-  <fieldset id="d-layers"><legend>Layers</legend></fieldset>
-  <p class="muted"><a href="pack/licenses/" id="d-about">Data sources and licences</a>: <span id="d-sources"></span></p>
+  <p class="muted"><button id="d-credits" type="button" class="linklike">Credits and data licences</button></p>
+</section>
+
+<section class="panel" id="panel-layers" role="dialog" aria-label="Layers" hidden>
+  <div class="row presets">
+    <button id="l-all" type="button" data-testid="layers-all">All on</button>
+    <button id="l-defaults" type="button" data-testid="layers-defaults">Defaults</button>
+    <button id="l-close" type="button">Close</button>
+  </div>
+  <div id="l-groups" data-testid="layers-groups"></div>
+  <div class="maglimit">
+    <label class="sw"><input type="checkbox" id="l-mag-auto" data-testid="mag-auto" checked> Star limit: automatic</label>
+    <input type="range" id="l-mag" min="3" max="12" step="0.5" value="8" aria-label="Star magnitude limit" data-testid="mag-limit" disabled>
+    <output id="l-mag-out" class="muted"></output>
+  </div>
+  <p class="muted" id="l-note">Layers marked later need data that the pack does not have yet.</p>
+</section>
+
+<section class="panel" id="panel-credits" role="tabpanel" aria-label="Credits and data licences" hidden>
+  <h2>Credits and data licences</h2>
+  <p id="cr-notice" data-testid="credits-notice"></p>
+  <ul id="cr-sources" data-testid="credits-sources"></ul>
+  <p class="muted" id="cr-files"></p>
+  <p class="muted">The skyview code is MIT-licensed (see <a href="LICENSE">LICENSE</a> and <a href="THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>). This is not legal advice.</p>
+  <div class="row"><button id="cr-close" type="button">Close</button></div>
 </section>
 
 <script type="module" src="demo.js"></script>

@@ -9,22 +9,26 @@ Every catalogue the pack builder (`crates/skyview-packer`, inputs in [`tools/pac
 | OpenNGC v20260501 (M. Verga) | 13,371 deep-sky objects (NGC, IC, Messier, addendum; `Dup` and `NonEx` rows dropped) | CC BY-SA 4.0 (README of the release, `.reuse/dep5`, `LICENSES/CC-BY-SA-4.0.txt`) | `objects.svo`, **its own file**, with `licenses/CC-BY-SA-4.0-OpenNGC.txt` | The converted file is an adaptation: CC BY-SA 4.0, attribution and the statement of changes in the manifest. Nothing else is merged into it. |
 | d3-celestial (O. Frohn), commit 7e720a3 | 88 constellation figures, boundaries, English names and label positions | BSD-3-Clause (repository LICENSE) | `lines.svl` + `licenses/BSD-3-Clause-d3-celestial.txt` | **Flagged:** the data readme credits the IAU constellation page (figures) and VizieR VI/49, Davenhall and Leggett 1989 (boundaries) and states no terms for them; the figure vertices are star positions that come from Hipparcos-era catalogues. Only the coordinates are used. Owner decision pending. |
 | IAU Catalog of Star Names (WGSN) | 449 named stars (position, V magnitude, Hipparcos number) and their proper names | "released under Creative Commons Attribution", stated in the file header (no version named; 4.0 assumed) | `stars-named.svs`, `names.svn` + `licenses/CC-BY-IAU-WGSN.txt` | **Flagged:** the file does not say which catalogue its positions and magnitudes come from. |
-| Synthetic star field (generated) | 130,000 placeholder stars to magnitude 9, from a fixed seed | CC0 (no third-party content) | `stars-L0.svs`, `stars-L1.svs`, marked `"synthetic": true`, with a `notice` in the manifest | **Not a real sky.** The demo says so on screen. It is replaced by a real catalogue without code changes (see below). |
+| Hipparcos (ESA 1997, CDS I/239) | stars brighter than V = 9, positions moved from J1991.25 to J2000 | CC BY-NC 3.0 IGO, credit "ESA" (cosmos.esa.int/web/hipparcos/catalogues; CDS ReadMe: `License: CC-BY-NC-3.0 IGO`), read 2026-12-16 | `stars-L0.svs`, `stars-L1.svs` and `licenses/LICENSE-DATA-stars-ESA.txt`, marked `non_commercial` | Its own files, never merged into the others. Downloaded from the CfA VizieR mirror (a byte copy of CDS; the CDS pages were down on 2026-12-16). |
+| Tycho-2 (Hog et al. 2000, CDS I/259) | stars brighter than V = 9 that have no Hipparcos number; V and B-V made from BT and VT | CC BY-NC 3.0 IGO per the CDS ReadMe, read 2026-12-16 | the same star files | The ESA Tycho-2 page states no licence; a 2015 e-mail grant by the lead author is more permissive. The stricter reading is followed. |
+| Synthetic star field (generated, tests only) | placeholder stars from a fixed seed (`--synthetic-stars N`) | CC0 (no third-party content) | marked `"synthetic": true`, with a `notice` in the manifest | **Not a real sky.** For tests and goldens only. |
 
 ## Excluded
 
 | Source | Licence as read | Decision |
 |---|---|---|
-| Hipparcos and Tycho Catalogues (ESA) | "distributed under the CC BY-NC 3.0 IGO licence" (cosmos.esa.int/web/hipparcos/catalogues) | excluded: non-commercial |
-| Gaia DR3 (ESA) | "Gaia data are distributed under the CC BY-NC 3.0 IGO license" (cosmos.esa.int/web/gaia-users/license). The planning notes said CC BY-SA 3.0 IGO: that does not match the page. Being verified against primary sources. | excluded |
-| HYG database | CC BY-SA, but it merges Hipparcos (non-commercial terms) | excluded |
+| Gaia DR3 (ESA) | "Gaia data are distributed under the CC BY-NC 3.0 IGO license" (cosmos.esa.int/web/gaia-users/license), credit "ESA/Gaia/DPAC". The planning notes said CC BY-SA 3.0 IGO: that does not match the page. | later, as optional deeper layers under the same terms |
+| HYG database | CC BY-SA, but it merges Hipparcos and Tycho-2 data; the ESA files are used directly | excluded |
 | d3-celestial `stars.*.json` | derived from XHIP (a Hipparcos compilation) | excluded |
-| Tycho-2 | the ESA Tycho-2 page states no licence; a NASA data.gov record lists "US government works" for a copy, which does not bind the producers; CDS says commercial use depends on the origin | excluded, **owner question** |
 | Yale Bright Star Catalogue 5 | the ADC ReadMe states no copyright or licence; 9,096 stars to magnitude 6.5 only | excluded, **owner question** |
 | Stellarium / Stellarium Web Engine | clean-room rule, [ADR 0003](adr/0003-mit-licence-public-repository-clean-room.md) | excluded |
 | VizieR/CDS as a distributor | its licence page says the data are free for scientific use and that commercial use depends on each catalogue's origin; it grants no licence of its own | only used to read a ReadMe, never as a licence |
 
-## Using a real star catalogue
+## The star files and their licence
+
+`skyview-packer build` makes the star files from the ESA catalogues and refuses to run without `--allow-non-commercial`: the flag is the explicit acknowledgement that those files are CC BY-NC 3.0 IGO. The sizes and counts are in the pack's `manifest.json`. This is not legal advice; the sources and what was read are above and in `tools/pack/sources.json`.
+
+## Using another star catalogue
 
 Add an entry to `tools/pack/sources.json` (`kind: "stars"`, an SPDX id on the allow-list, licence name, URL and attribution) and run
 
@@ -32,14 +36,14 @@ Add an entry to `tools/pack/sources.json` (`kind: "stars"`, an SPDX id on the al
 skyview-packer build --cache <cache> --out <pack> --star-catalogue stars.csv --star-source <id>
 ```
 
-with `stars.csv` as `id,ra_deg,dec_deg,mag,bv` (J2000, `bv` may be empty). The synthetic field and its notice disappear; layers deeper than magnitude 9 become optional files.
+with `stars.csv` as `id,ra_deg,dec_deg,mag,bv` (J2000, `bv` may be empty). Layers deeper than magnitude 9 become optional files.
 
 ## Reproducing the pack
 
 ```sh
 cargo build --release -p skyview-packer
 skyview-packer fetch --cache .cache/skyview-pack     # downloads, checks every sha256 in sources.json
-skyview-packer build --cache .cache/skyview-pack --out pack
+skyview-packer build --cache .cache/skyview-pack --out pack --allow-non-commercial
 ```
 
 Two runs give the same sha256 for every file (a test and a CI job check it). `sources.json` carries the URL and sha256 of each download; a changed download stops the build.

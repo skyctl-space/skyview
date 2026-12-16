@@ -3,7 +3,8 @@
     "name": "skyview base pack",
     "pack_version": "2026.12.1",
     "generated": "2026-12-16",
-    "notice": "The star field of this pack is SYNTHETIC (generated, not observed): it is a placeholder until a star catalogue with a clear open licence is chosen. The constellation figures, the named stars and the deep-sky objects are real."
+    "notice": "The skyview code is MIT. The sky data packs carry their own licences, listed per file, and you must follow them; the star data is ESA CC BY-NC 3.0 IGO.",
+    "notice_synthetic": "The star field of this pack is SYNTHETIC (generated, not observed): it is for tests and goldens only, not a real sky. Constellation figures, named stars and deep-sky objects are real data with their own licences, listed per file."
   },
   "sources": [
     {
@@ -15,9 +16,148 @@
       "spdx": "CC0-1.0",
       "license": "CC0 1.0 Universal (generated data, no third-party content)",
       "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
-      "attribution": "Synthetic placeholder stars (not a real sky), skyview",
+      "attribution": "Synthetic test stars (not a real sky), skyview",
       "retrieved": "2026-12-16",
       "downloads": []
+    },
+    {
+      "id": "esa-hipparcos",
+      "name": "The Hipparcos Catalogue (ESA, 1997), CDS I/239",
+      "kind": "stars",
+      "url": "https://www.cosmos.esa.int/web/hipparcos/catalogues",
+      "spdx": "CC-BY-NC-3.0-IGO",
+      "license": "Creative Commons Attribution-NonCommercial 3.0 IGO (ESA)",
+      "license_url": "https://creativecommons.org/licenses/by-nc/3.0/igo/",
+      "license_file": "licenses/LICENSE-DATA-stars-ESA.txt",
+      "separate_file": true,
+      "non_commercial": true,
+      "attribution": "Credit: ESA, the Hipparcos Catalogue (ESA SP-1200, 1997). CC BY-NC 3.0 IGO.",
+      "retrieved": "2026-12-16",
+      "terms_read": "cosmos.esa.int/web/hipparcos/catalogues, read 2026-12-16: 'The Hipparcos and Tycho Catalogues are distributed under the CC BY-NC 3.0 IGO licence and the Terms and Conditions for the use of these data require users to acknowledge ESA using \"Credit: ESA\".' CDS I/239 ReadMe: 'License: CC-BY-NC-3.0 IGO'. Not legal advice.",
+      "downloads": [
+        {
+          "file": "hip_main.dat",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/239/hip_main.dat",
+          "sha256": "58ceabb104d647160d9437ce6e513a02a036bb4ad9f8879a5a22fd52943616e0"
+        }
+      ]
+    },
+    {
+      "id": "esa-tycho2",
+      "name": "The Tycho-2 Catalogue (Hog et al. 2000), CDS I/259",
+      "kind": "stars",
+      "url": "https://www.cosmos.esa.int/web/hipparcos/tycho-2",
+      "spdx": "CC-BY-NC-3.0-IGO",
+      "license": "Creative Commons Attribution-NonCommercial 3.0 IGO (ESA, as stated by the CDS catalogue page)",
+      "license_url": "https://creativecommons.org/licenses/by-nc/3.0/igo/",
+      "license_file": "licenses/LICENSE-DATA-stars-ESA.txt",
+      "separate_file": true,
+      "non_commercial": true,
+      "attribution": "Credit: ESA, the Tycho-2 Catalogue (Hog et al. 2000, A&A 355, L27). CC BY-NC 3.0 IGO.",
+      "retrieved": "2026-12-16",
+      "terms_read": "CDS I/259 ReadMe (read on the CfA VizieR mirror 2026-12-16): 'License: CC-BY-NC-3.0 IGO'. The ESA Tycho-2 page states no licence; a 2015 grant by the lead author (Debian copyright file) is more permissive; the stricter reading is followed. Not legal advice.",
+      "downloads": [
+        {
+          "file": "tyc2.dat.00.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.00.gz",
+          "sha256": "1b224570fc6eb151984ce106fdf797728649d1ea77aaf3effd2d3444cfac6df6"
+        },
+        {
+          "file": "tyc2.dat.01.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.01.gz",
+          "sha256": "36221f4a5cdd9c5009d64299d2e6409f8d4cdf924321768780165bd3e2a2a99a"
+        },
+        {
+          "file": "tyc2.dat.02.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.02.gz",
+          "sha256": "e2ea4eeb7d204dde70ac54d172b1c429540c0d23d62ec0d7500561adc44cc57b"
+        },
+        {
+          "file": "tyc2.dat.03.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.03.gz",
+          "sha256": "29e0cb57cba7e1651455efcb528276b0c28e1fe83f47f8ebe963e48d8b180afb"
+        },
+        {
+          "file": "tyc2.dat.04.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.04.gz",
+          "sha256": "d04868329b470aa320f0fe5e9c525be619a7a228b364433e5f114f2178946d9b"
+        },
+        {
+          "file": "tyc2.dat.05.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.05.gz",
+          "sha256": "51f08772197dcf0cd26ff098c866036340b797f71ee04be22712517c10c73c4e"
+        },
+        {
+          "file": "tyc2.dat.06.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.06.gz",
+          "sha256": "f55503a66abce0e11d1a4ccbcde1f4c97a6e3e769de85e005f57ba963086ab03"
+        },
+        {
+          "file": "tyc2.dat.07.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.07.gz",
+          "sha256": "bc15b5b1f6308477360fbb93f6a98d9029601cab68973202be0f8764c127f524"
+        },
+        {
+          "file": "tyc2.dat.08.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.08.gz",
+          "sha256": "315ac34c678bc2e0f568b43b6b2d7c3d7c9cf9c089b51115d18b872864e50426"
+        },
+        {
+          "file": "tyc2.dat.09.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.09.gz",
+          "sha256": "d66c671fa29aad10bc5fd697f68c918bb774c1ffc3c7db9c20234895268390d5"
+        },
+        {
+          "file": "tyc2.dat.10.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.10.gz",
+          "sha256": "d86529df819ebdf3f4b8892510973ee10e1db06930814e014dd467193e740d52"
+        },
+        {
+          "file": "tyc2.dat.11.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.11.gz",
+          "sha256": "fc0c3203b3d2787da54c43d9963e363c8a3926576c383b101a15350a7ca23e9c"
+        },
+        {
+          "file": "tyc2.dat.12.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.12.gz",
+          "sha256": "68fd9d7e7353d52dea0de043cc62b45c04d234104eb05c063dc23ea7b6759576"
+        },
+        {
+          "file": "tyc2.dat.13.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.13.gz",
+          "sha256": "a08ecc092e6d134742c0f594c56c5c2e02b8fd5e76cffb1779877f2fcefac3fc"
+        },
+        {
+          "file": "tyc2.dat.14.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.14.gz",
+          "sha256": "2846e8cc489795a4d8160d2d5b64ff0e9a00598adba35a52a4f8ccf4c5e38b3e"
+        },
+        {
+          "file": "tyc2.dat.15.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.15.gz",
+          "sha256": "74784a3656382090a70d778820335f4a781509dbe3fcb9e92d18cf96b2c46c72"
+        },
+        {
+          "file": "tyc2.dat.16.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.16.gz",
+          "sha256": "320560e3d551cc40fa1f54ef7133709bf4bd45efa6688f808be7c09be5544a4d"
+        },
+        {
+          "file": "tyc2.dat.17.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.17.gz",
+          "sha256": "a8154e940aa0a0e8f31d91b4bd9fd56e6849da42cddb13c7dda772439b06991a"
+        },
+        {
+          "file": "tyc2.dat.18.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.18.gz",
+          "sha256": "5e951a1a51df7956f205b83cbfa5501d357c843640a253c1e6d3917bebe7d928"
+        },
+        {
+          "file": "tyc2.dat.19.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/I/259/tyc2.dat.19.gz",
+          "sha256": "f59605a38116f517a31a7dbdee3469c077658f2f40b8afe5da2aeb832eaee3dd"
+        }
+      ]
     },
     {
       "id": "iau-wgsn",
@@ -107,39 +247,25 @@
   ],
   "excluded": [
     {
-      "id": "hipparcos-tycho",
-      "name": "Hipparcos and Tycho Catalogues (ESA)",
-      "spdx": "CC-BY-NC-3.0-IGO",
-      "reason": "ESA states 'distributed under the CC BY-NC 3.0 IGO licence' (cosmos.esa.int/web/hipparcos/catalogues, read 2026-12-16): non-commercial, incompatible with an MIT component that may be used commercially",
-      "decision": "excluded"
-    },
-    {
       "id": "gaia-dr3",
       "name": "Gaia DR3 (ESA)",
       "spdx": "CC-BY-NC-3.0-IGO",
-      "reason": "ESA's Gaia data licence page says 'Gaia data are distributed under the CC BY-NC 3.0 IGO license' (cosmos.esa.int/web/gaia-users/license, read 2026-12-16); the plan's note of CC BY-SA 3.0 IGO does not match. Under verification by the owner's side.",
-      "decision": "excluded"
+      "reason": "ESA's Gaia licence page says 'Gaia data are distributed under the CC BY-NC 3.0 IGO license' (cosmos.esa.int/web/gaia-users/license, read 2026-12-16), credit 'ESA/Gaia/DPAC'. Same terms as the base star files; kept for a later optional deeper layer, not in the base pack.",
+      "decision": "later (optional deep layers, same non-commercial terms)"
     },
     {
       "id": "hyg",
       "name": "HYG database",
       "spdx": "CC-BY-SA-4.0",
-      "reason": "merges Hipparcos (ESA, non-commercial terms): the share-alike label cannot clear the upstream terms; and a star field under share-alike would reach the stars file",
+      "reason": "share-alike on top of Hipparcos/Tycho-2 terms it cannot relicense; the ESA files are used directly instead",
       "decision": "excluded"
     },
     {
       "id": "xhip-d3-stars",
       "name": "d3-celestial stars.*.json (from XHIP V/137D)",
       "spdx": "unclear",
-      "reason": "derived from the Hipparcos compilation; origin terms above",
+      "reason": "derived from the Hipparcos compilation; the ESA catalogues are used directly instead",
       "decision": "excluded"
-    },
-    {
-      "id": "tycho-2",
-      "name": "Tycho-2 (Hog et al. 2000)",
-      "spdx": "unclear",
-      "reason": "ESA's Tycho-2 page states no licence; NASA's data.gov record lists 'US government works' for a copy, which does not bind the producers (Copenhagen University Observatory, ESA funding); CDS says commercial use depends on the origin. Not decided: owner question.",
-      "decision": "excluded (pending)"
     },
     {
       "id": "yale-bsc5",

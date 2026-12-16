@@ -1,0 +1,25 @@
+base ae8ad2d88c277e8a
+imagery on ae8ad2d88c277e8a off ae8ad2d88c277e8a
+stars on 27e045a80635d60a off ae8ad2d88c277e8a
+star_labels on 08af596241137fac off 27e045a80635d60a
+constellation_lines on 4161b7f2c8a95118 off ae8ad2d88c277e8a
+constellation_names on 301fbfb306676892 off ae8ad2d88c277e8a
+constellation_boundaries on 02d36825ab8df750 off ae8ad2d88c277e8a
+deep_sky_objects on f3039b3403e178f5 off ae8ad2d88c277e8a
+deep_sky_labels on 1417d4f22e9139f2 off f3039b3403e178f5
+planets on e097b34fd1b3a8a1 off ae8ad2d88c277e8a
+satellites on ae8ad2d88c277e8a off ae8ad2d88c277e8a
+comets on ae8ad2d88c277e8a off ae8ad2d88c277e8a
+milky_way on ae8ad2d88c277e8a off ae8ad2d88c277e8a
+meridian on 97b1a57cc6aba724 off ae8ad2d88c277e8a
+equator on e84080a9440a378e off ae8ad2d88c277e8a
+ecliptic on 0e0693851753a7d5 off ae8ad2d88c277e8a
+grid_equatorial on e29c2dbe35ddda3c off ae8ad2d88c277e8a
+grid_altaz on dfb1729220278aa4 off ae8ad2d88c277e8a
+horizon on c45363673efeb8ec off ae8ad2d88c277e8a
+horizon_fill on eb8f6ed5b442e5c8 off ae8ad2d88c277e8a
+cardinals on 3248e70d74ec53b2 off ae8ad2d88c277e8a
+fov on e60da7b35753cb58 off ae8ad2d88c277e8a
+fov_compass on 75e0d75e9fad66ae off e60da7b35753cb58
+mount_crosshair on d1cbe2d9414ae07a off ae8ad2d88c277e8a
+selection on 00328a98945948d6 off f3039b3403e178f5

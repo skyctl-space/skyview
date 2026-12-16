@@ -1,7 +1,7 @@
 // The skyview demo: plain TypeScript over the <sky-view> element. State goes in through attributes and properties, events
 // come out; everything astronomical that is not drawing (time, sidereal time, altitude) is the HOST's job, so it is here.
 import '../../examples/pkg/sky-view.js';
-import type { SkyInfo, SkyPackInfo, SkySearchHit, SkyViewElement } from '../../examples/pkg/sky-view';
+import type { SkyLayerDef, SkyLayers, SkyInfo, SkyPackInfo, SkySearchHit, SkyViewElement } from '../../examples/pkg/sky-view';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const sky = $<SkyViewElement>('sky');
@@ -16,7 +16,6 @@ const PRESETS = [
   { name: 'ASI585 (11.2 x 6.3 mm) + 2000 mm', w: 11.2, h: 6.3, f: 2000 },
   { name: 'Small sensor (5.6 x 3.2 mm) + 3000 mm', w: 5.6, h: 3.2, f: 3000 },
 ];
-const LAYERS: [string, string, boolean][] = [['stars', 'Stars', true], ['constellations', 'Figures', true], ['boundaries', 'Boundaries', false], ['objects', 'Deep-sky objects', true], ['labels', 'Labels', true], ['grid', 'Grid', false], ['horizon', 'Horizon', true]];
 
 // ---- state of the host ----
 const S = {
@@ -26,7 +25,9 @@ const S = {
   tab: null as string | null,
   pack: null as SkyPackInfo | null,
   online: navigator.onLine,
+  view: null as { ra_deg: number; dec_deg: number; fov_deg: number } | null,
 };
+sky.addEventListener('sky-view', (e) => { S.view = e.detail; });
 
 // ---- formatting and astronomy that belongs to the host ----
 const hms = (ra: number) => { const t = ((ra / 15) % 24 + 24) % 24, h = Math.floor(t), m = Math.floor((t - h) * 60), s = Math.round(((t - h) * 60 - m) * 60); return `${String(h).padStart(2, '0')}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`; };
@@ -53,14 +54,16 @@ function applySite() {
 
 // ---- the info card ----
 function nameOf(i: SkyInfo) { return i.names.find((n) => n.startsWith('M ')) ?? i.names[0] ?? ''; }
+// the pack's star ids: a Hipparcos number below 200,000, a Tycho-2 star from 600,000 (ids of synthetic stars: 200,000 and up)
+const starDesignation = (id: number) => (id < 200000 ? `HIP ${id}` : id >= 600000 ? 'Tycho-2 star' : 'Star');
 function renderCard() {
   const i = S.selected, facts = $('c-facts');
   facts.replaceChildren();
   $<HTMLAnchorElement>('c-astrobin').toggleAttribute('hidden', !i);
   for (const id of ['c-centre', 'c-mount']) $(id).toggleAttribute('disabled', !i);
   if (!i) { $('c-name').textContent = 'Nothing selected'; $('c-sub').textContent = 'Tap an object on the map or search for one.'; renderAstrobin(); renderAltitude(); return; }
-  $('c-name').textContent = nameOf(i) || (i.kind === 'star' ? 'Star (synthetic placeholder)' : 'Unnamed');
-  $('c-sub').textContent = i.names.filter((n) => n !== nameOf(i)).slice(0, 4).join(' · ') || (i.kind === 'star' && !i.names.length ? 'This star belongs to the synthetic demo field' : '');
+  $('c-name').textContent = nameOf(i) || (i.kind === 'star' ? starDesignation(i.id) : 'Unnamed');
+  $('c-sub').textContent = i.names.filter((n) => n !== nameOf(i)).slice(0, 4).join(' · ') || '';
   const add = (k: string, v: string) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; facts.append(dt, dd); };
   add('Kind', i.kind === 'object' ? TYPES[i.type_code ?? 0] ?? 'Other' : i.kind === 'star' ? 'Star' : 'Constellation');
   if (i.mag != null && i.mag < 90) add('Magnitude', i.mag.toFixed(1));
@@ -81,7 +84,7 @@ function renderAstrobin() {
   a.tabIndex = off ? -1 : 0;
   const why = $('c-astrobin-why');
   why.hidden = !(S.selected && off);
-  why.textContent = !S.online ? 'You are offline: AstroBin opens only with a connection.' : 'This synthetic star has no name to search for.';
+  why.textContent = !S.online ? 'You are offline: AstroBin opens only with a connection.' : 'This star has no common name to search for.';
 }
 function renderAltitude() {
   const c = $<HTMLCanvasElement>('curve'), g = c.getContext('2d')!, i = S.selected, css = getComputedStyle(document.body);
@@ -131,14 +134,28 @@ q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const h = sky.se
 sky.addEventListener('sky-tap', (e) => { const d = e.detail; if (d.id != null) select(d.id); });
 
 // ---- tabs ----
+const TABS = ['object', 'field', 'mount', 'site', 'display'], PANELS = [...TABS, 'credits', 'layers'];
+// the map shrinks to the free area above the open panel, so what is selected is never hidden behind it
+function updateDock() {
+  const bar = document.querySelector('nav.tabs') as HTMLElement;
+  document.documentElement.style.setProperty('--bar', `${bar.offsetHeight}px`);
+  const p = S.tab ? $(`panel-${S.tab}`) : null;
+  document.documentElement.style.setProperty('--dock', `calc(var(--bar) + var(--safe-b) + ${p ? p.offsetHeight : 0}px)`);
+}
+new ResizeObserver(updateDock).observe(document.body);
+new ResizeObserver(updateDock).observe(document.querySelector('nav.tabs')!);
 function showTab(name: string | null) {
   S.tab = name;
-  for (const n of ['object', 'field', 'mount', 'site', 'display']) {
+  requestAnimationFrame(updateDock);
+  for (const n of PANELS) {
     $(`panel-${n}`).hidden = n !== name;
-    $(`tab-${n}`).setAttribute('aria-selected', String(n === name));
+    document.getElementById(`tab-${n}`)?.setAttribute('aria-selected', String(n === name));
   }
+  layersBtn.setAttribute('aria-expanded', String(name === 'layers'));
+  updateDock();
 }
-for (const n of ['object', 'field', 'mount', 'site', 'display']) $(`tab-${n}`).onclick = () => showTab(S.tab === n ? null : n);
+for (const n of PANELS) new ResizeObserver(updateDock).observe($(`panel-${n}`));
+for (const n of TABS) $(`tab-${n}`).onclick = () => showTab(S.tab === n ? null : n);
 
 // ---- field of view ----
 const fp = $<HTMLSelectElement>('f-preset');
@@ -166,16 +183,59 @@ $('m-goto').onclick = () => {
   o.textContent = `Go to RA ${hms(ra)}  Dec ${dms(dec)}  (J2000: ${ra.toFixed(4)}°, ${dec.toFixed(4)}°). Shown only: no mount is connected.`;
 };
 $('c-mount').onclick = () => { if (S.selected) setMount(S.selected.ra_deg, S.selected.dec_deg); };
-$('c-centre').onclick = () => { if (S.selected) sky.setView(S.selected.ra_deg, S.selected.dec_deg, sky.fovDeg); };
+$('c-centre').onclick = () => { if (S.selected) sky.setView(S.selected.ra_deg, S.selected.dec_deg, sky.getView().fov_deg); };
 
 // ---- site ----
 for (const id of ['s-lat', 's-lon', 's-time']) $(id).addEventListener('input', applySite);
 $('s-now').onclick = () => { $<HTMLInputElement>('s-time').value = new Date().toISOString().slice(0, 16); applySite(); };
 
+// ---- layers ----
+// The component keeps no state outside the page: THIS demo remembers the choice in localStorage; the component never stores anything.
+const STORE = 'skyview-demo-layers';
+const GROUPS: Record<string, string> = { sky: 'Sky', lines: 'Lines', overlays: 'Overlays' };
+const LABELS: Record<string, string> = { imagery: 'Imagery', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
+let defs: SkyLayerDef[] = [];
+function loadLayers(): SkyLayers {
+  try { const o = JSON.parse(localStorage.getItem(STORE) ?? '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
+}
+function saveLayers() { try { localStorage.setItem(STORE, JSON.stringify(sky.layers)); } catch { /* private mode: nothing to remember */ } }
+function syncLayerUI() {
+  const st = sky.layers as Record<string, boolean | number | null>;
+  document.querySelectorAll<HTMLInputElement>('#l-groups input[data-layer]').forEach((c) => { c.checked = st[c.dataset.layer!] === true; });
+  const auto = st.mag_limit == null;
+  $<HTMLInputElement>('l-mag-auto').checked = auto;
+  const r = $<HTMLInputElement>('l-mag'); r.disabled = auto; if (!auto) r.value = String(st.mag_limit);
+  $('l-mag-out').textContent = auto ? 'auto' : `${st.mag_limit}`;
+}
+function setLayers(o: SkyLayers) { sky.layers = o; saveLayers(); syncLayerUI(); }
+function buildLayerUI() {
+  defs = sky.layerDefs;
+  const box = $('l-groups');
+  box.replaceChildren(...Object.entries(GROUPS).map(([g, title]) => {
+    const f = document.createElement('div'); f.className = 'group'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', title); f.dataset.group = g;
+    const h = document.createElement('h3'); h.textContent = title; f.append(h);
+    for (const d of defs.filter((x) => x.group === g)) {
+      const l = document.createElement('label'), c = document.createElement('input'), t = document.createElement('span');
+      l.className = 'sw'; l.dataset.later = String(d.later); c.type = 'checkbox'; c.dataset.layer = d.id; c.disabled = d.later; c.setAttribute('aria-label', LABELS[d.id] ?? d.id);
+      t.textContent = LABELS[d.id] ?? d.id; l.append(c, t);
+      if (d.later) { const w = document.createElement('span'); w.className = 'why'; w.textContent = 'later'; l.append(w); l.title = d.doc; }
+      c.onchange = () => setLayers({ [d.id]: c.checked });
+      f.append(l);
+    }
+    return f;
+  }));
+  syncLayerUI();
+}
+$('l-all').onclick = () => setLayers(Object.fromEntries(defs.filter((d) => !d.later).map((d) => [d.id, true])));
+$('l-defaults').onclick = () => setLayers({ ...Object.fromEntries(defs.map((d) => [d.id, d.default])), mag_limit: null });
+$('l-mag-auto').onchange = () => setLayers({ mag_limit: $<HTMLInputElement>('l-mag-auto').checked ? null : num('l-mag') });
+$('l-mag').addEventListener('input', () => setLayers({ mag_limit: num('l-mag') }));
+const layersBtn = $('layers-open');
+layersBtn.onclick = () => showTab(S.tab === 'layers' ? null : 'layers');
+$('l-close').onclick = () => showTab(null);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && (S.tab === 'layers' || S.tab === 'credits')) { showTab(null); layersBtn.focus(); } });
+
 // ---- display ----
-const layerBox = document.getElementById('d-layers')!;
-for (const [k, label, on] of LAYERS) { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.checked = on; c.dataset.layer = k; c.onchange = applyLayers; l.append(c, label); layerBox.append(l); }
-function applyLayers() { const o: Record<string, boolean> = {}; layerBox.querySelectorAll<HTMLInputElement>('input').forEach((c) => { o[c.dataset.layer!] = c.checked; }); sky.setAttribute('layers', JSON.stringify(o)); }
 const themeSel = $<HTMLSelectElement>('d-theme');
 function applyTheme() { document.body.dataset.theme = themeSel.value; sky.theme = THEMES[themeSel.value] ?? 'default'; renderAltitude(); }
 themeSel.onchange = applyTheme;
@@ -186,10 +246,21 @@ sky.addEventListener('sky-pack', (e) => {
   const n = $('notice');
   n.hidden = !e.detail.synthetic;
   n.textContent = 'Demo stars are synthetic: not a real sky';
-  n.title = e.detail.notice;
-  $('d-sources').textContent = e.detail.sources.map((s) => `${s.name} (${s.spdx})`).join('; ');
+  renderCredits(e.detail);
   document.body.dataset.pack = 'ready';
 });
+// credits: everything comes from the pack's manifest, so a swapped pack shows its own credits with no code change
+function renderCredits(p: SkyPackInfo) {
+  const nc = p.sources.filter((x) => x.non_commercial);
+  $('legal-text').textContent = nc.length ? 'Code: MIT. Star data: ESA, CC BY-NC 3.0 IGO: non-commercial use; see Credits' : 'Code: MIT. Data: own licences per file; see Credits';
+  $('cr-notice').textContent = p.notice || 'The data files carry their own licences, listed below.';
+  $('cr-sources').replaceChildren(...p.sources.map((x) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.name; li.append(`${x.attribution} [${x.spdx}${x.non_commercial ? ', non-commercial' : ''}] `, a); return li; }));
+  const lic = p.files.filter((f) => f.role === 'license');
+  $('cr-files').replaceChildren('Licence texts: ', ...lic.flatMap((f, k) => { const a = document.createElement('a'); a.href = `pack/${f.path}`; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = f.path.replace('licenses/', ''); return k ? [', ', a] : [a]; }));
+}
+$('credits-open').onclick = () => showTab('credits');
+$('d-credits').onclick = () => showTab('credits');
+$('cr-close').onclick = () => showTab(null);
 sky.addEventListener('sky-pack-error', (e) => { $('notice').hidden = false; $('notice').textContent = `The sky data could not be loaded: ${e.detail.message}`; document.body.dataset.pack = 'error'; });
 
 // ---- online state (the AstroBin link is the only thing that needs a connection) ----
@@ -197,14 +268,15 @@ const setOnline = () => { S.online = navigator.onLine; renderAstrobin(); };
 addEventListener('online', setOnline); addEventListener('offline', setOnline);
 
 // ---- start ----
-applyTheme(); applyLayers(); applyField(); applySite(); setMount(S.mount.ra, S.mount.dec); renderCard();
-sky.ready.then(() => { applySite(); });
+applyTheme(); applyField(); applySite(); setMount(S.mount.ra, S.mount.dec); renderCard();
+sky.ready.then(() => { sky.layers = { ...Object.fromEntries(sky.layerDefs.map((d) => [d.id, d.default])), horizon_fill: false, ...loadLayers() }; buildLayerUI(); applySite(); });
 
 // the state export tests read: what the host knows, not pixels
 (window as unknown as { demoState: () => unknown }).demoState = () => ({
   selected: S.selected && { id: S.selected.id, name: nameOf(S.selected), kind: S.selected.kind, ra: S.selected.ra_deg, dec: S.selected.dec_deg },
   mount: S.mount, goto: S.goto, tab: S.tab, theme: themeSel.value, online: S.online,
-  fov: sky.fovDeg, pack: S.pack && { synthetic: S.pack.synthetic, stars: S.pack.stars, objects: S.pack.objects, constellations: S.pack.constellations },
+  fov: sky.getView().fov_deg, view: sky.getView(), pack: S.pack && { synthetic: S.pack.synthetic, stars: S.pack.stars, objects: S.pack.objects, constellations: S.pack.constellations },
   site: { lat: num('s-lat'), lon: num('s-lon'), time: $<HTMLInputElement>('s-time').value },
+  layers: sky.layers,
   sky: sky.getState(),
 });

@@ -149,6 +149,16 @@ impl GlRenderer {
         for g in &dl.grid {
             draw(&flat(g), GL::LINE_STRIP, t.grid, 0.8);
         }
+        for (v, c) in [
+            (&dl.altaz, t.altaz_grid),
+            (&dl.equator, t.equator),
+            (&dl.ecliptic, t.ecliptic),
+            (&dl.meridian, t.meridian),
+        ] {
+            for g in v {
+                draw(&flat(g), GL::LINE_STRIP, c, 0.9);
+            }
+        }
         for piece in &dl.horizon {
             draw(&flat(piece), GL::LINE_STRIP, t.horizon, 1.0);
         }
@@ -225,6 +235,13 @@ impl GlRenderer {
                 c.fill();
             }
         }
+        c.set_fill_style_str(&format!(
+            "rgba({},{},{},0.6)",
+            t.ground[0], t.ground[1], t.ground[2]
+        ));
+        for r in &dl.ground {
+            c.fill_rect(r[0], r[1], r[2], r[3]);
+        }
         c.set_stroke_style_str(&rgb(t.object));
         c.set_line_width(d);
         for o in &dl.objects {
@@ -244,6 +261,30 @@ impl GlRenderer {
         c.set_fill_style_str(&rgb(t.label));
         for l in &dl.labels {
             let _ = c.fill_text(&l.text, l.x, l.y);
+        }
+        c.set_fill_style_str(&rgb(t.cardinal));
+        for cd in &dl.cardinals {
+            let _ = c.fill_text(
+                &cd.text,
+                cd.x - t.font_px * d * 0.3,
+                cd.y - t.font_px * d * 1.2,
+            );
+        }
+        if let Some(cp) = &dl.compass {
+            c.set_stroke_style_str(&rgb(t.fov));
+            c.set_fill_style_str(&rgb(t.fov));
+            c.set_line_width(d);
+            c.begin_path();
+            for (e, txt) in [(cp.n, &cp.n_text), (cp.e, &cp.e_text)] {
+                c.move_to(cp.o[0], cp.o[1]);
+                c.line_to(cp.o[0] + e[0], cp.o[1] + e[1]);
+                let _ = c.fill_text(
+                    txt,
+                    cp.o[0] + e[0] * 1.25 - t.font_px * d * 0.3,
+                    cp.o[1] + e[1] * 1.25 - t.font_px * d * 0.5,
+                );
+            }
+            c.stroke();
         }
         if let Some([x, y]) = dl.crosshair {
             c.set_stroke_style_str(&rgb(t.crosshair));

@@ -119,8 +119,25 @@ impl CpuRenderer {
             t.background[2],
             255,
         ));
+        for r in &dl.ground {
+            if let Some(rect) =
+                tiny_skia::Rect::from_xywh(r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32)
+            {
+                pm.fill_rect(rect, &paint(t.ground, 0.6), Transform::identity(), None);
+            }
+        }
         for g in &dl.grid {
             Self::polyline(&mut pm, g, false, t.grid, 0.8, 1.0);
+        }
+        for (v, c) in [
+            (&dl.altaz, t.altaz_grid),
+            (&dl.equator, t.equator),
+            (&dl.ecliptic, t.ecliptic),
+            (&dl.meridian, t.meridian),
+        ] {
+            for g in v {
+                Self::polyline(&mut pm, g, false, c, 0.9, 1.0 * d);
+            }
         }
         for piece in &dl.horizon {
             Self::polyline(&mut pm, piece, false, t.horizon, 1.0, 1.5 * d);
@@ -213,6 +230,36 @@ impl CpuRenderer {
         let px = t.font_px * d;
         for l in &dl.labels {
             self.text(&mut pm, &l.text, l.x, l.y, px, t.label);
+        }
+        for c in &dl.cardinals {
+            self.text(
+                &mut pm,
+                &c.text,
+                c.x - px * 0.3,
+                c.y - px * 1.2,
+                px,
+                t.cardinal,
+            );
+        }
+        if let Some(c) = &dl.compass {
+            for (e, txt) in [(c.n, &c.n_text), (c.e, &c.e_text)] {
+                Self::polyline(
+                    &mut pm,
+                    &[c.o, [c.o[0] + e[0], c.o[1] + e[1]]],
+                    false,
+                    t.fov,
+                    1.0,
+                    1.0 * d,
+                );
+                self.text(
+                    &mut pm,
+                    txt,
+                    c.o[0] + e[0] * 1.25 - px * 0.3,
+                    c.o[1] + e[1] * 1.25 - px * 0.5,
+                    px,
+                    t.fov,
+                );
+            }
         }
         if let Some([x, y]) = dl.crosshair {
             for (a, b, c, e) in [

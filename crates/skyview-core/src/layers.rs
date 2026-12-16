@@ -1,0 +1,121 @@
+//! The layers of the view: one boolean per layer, a stable id string, a default and a group. The ids are a CONTRACT
+//! (docs/layers.md, ADR 0010): they are only ever added, never renamed or removed once released. Unknown ids are ignored,
+//! so a host written for a newer component still works with an older one.
+
+pub struct LayerDef {
+    pub id: &'static str,
+    pub default: bool,
+    /// "sky", "lines" or "overlays"
+    pub group: &'static str,
+    /// true when the layer draws nothing yet (it needs data or a feature that is not in the pack/component yet)
+    pub later: bool,
+    pub doc: &'static str,
+}
+
+macro_rules! layers {
+    ($( $f:ident : $def:expr, $group:expr, $later:expr, $doc:expr; )*) => {
+        #[derive(Clone, Debug, PartialEq)]
+        pub struct Layers { $(pub $f: bool,)* }
+        impl Default for Layers {
+            fn default() -> Self { Layers { $($f: $def,)* } }
+        }
+        /// Every layer, in display order.
+        pub const LAYER_DEFS: &[LayerDef] = &[ $( LayerDef { id: stringify!($f), default: $def, group: $group, later: $later, doc: $doc }, )* ];
+        impl Layers {
+            pub fn get(&self, id: &str) -> Option<bool> {
+                match id { $(stringify!($f) => Some(self.$f),)* _ => None }
+            }
+            fn set_exact(&mut self, id: &str, v: bool) -> bool {
+                match id { $(stringify!($f) => { self.$f = v; true })* _ => false }
+            }
+        }
+    };
+}
+
+layers! {
+    imagery: false, "sky", true, "survey and cutout images (needs an imagery source: not in the component yet)";
+    stars: true, "sky", false, "the stars";
+    star_labels: true, "sky", false, "proper names of stars";
+    constellation_lines: true, "sky", false, "constellation figures";
+    constellation_names: true, "sky", false, "constellation names (shown when the view is wide)";
+    constellation_boundaries: false, "sky", false, "the IAU constellation boundaries";
+    deep_sky_objects: true, "sky", false, "deep-sky objects as ellipses at their size and position angle";
+    deep_sky_labels: true, "sky", false, "names of deep-sky objects (Messier, bright or large ones)";
+    planets: true, "sky", false, "the Sun, Moon and planets given by the host, and their names";
+    satellites: false, "sky", true, "artificial satellites (later)";
+    comets: false, "sky", true, "comets (later)";
+    milky_way: false, "sky", true, "the Milky Way background (later, with imagery)";
+    meridian: false, "lines", false, "the local meridian (needs the site: lat and sidereal time)";
+    equator: false, "lines", false, "the celestial equator";
+    ecliptic: false, "lines", false, "the ecliptic";
+    grid_equatorial: false, "lines", false, "the RA and Dec grid";
+    grid_altaz: false, "lines", false, "the altitude and azimuth grid (needs the site)";
+    horizon: true, "lines", false, "the horizon line (needs the site)";
+    horizon_fill: false, "lines", false, "the ground below the horizon, filled (needs the site)";
+    cardinals: false, "lines", false, "N, E, S, W on the horizon (needs the site)";
+    fov: true, "overlays", false, "the field-of-view rectangle around the mount";
+    fov_compass: false, "overlays", false, "north and east arrows at the rectangle";
+    mount_crosshair: true, "overlays", false, "the mount crosshair";
+    selection: true, "overlays", false, "the ring around the selected object";
+}
+
+/// Old ids, accepted on input only; each stands for the layers it used to switch.
+const ALIASES: &[(&str, &[&str])] = &[
+    ("constellations", &["constellation_lines"]),
+    ("boundaries", &["constellation_boundaries"]),
+    ("objects", &["deep_sky_objects"]),
+    ("bodies", &["planets"]),
+    ("grid", &["grid_equatorial"]),
+    ("crosshair", &["mount_crosshair"]),
+    (
+        "labels",
+        &["star_labels", "deep_sky_labels", "constellation_names"],
+    ),
+];
+
+impl Layers {
+    /// Set one layer. Returns false (and changes nothing) for an unknown id.
+    pub fn set(&mut self, id: &str, v: bool) -> bool {
+        if self.set_exact(id, v) {
+            return true;
+        }
+        match ALIASES.iter().find(|a| a.0 == id) {
+            Some((_, to)) => {
+                for t in *to {
+                    self.set_exact(t, v);
+                }
+                true
+            }
+            None => false,
+        }
+    }
+    /// `{"id": bool, ...}` applied on top of the current state: unknown ids and non-boolean values are ignored.
+    pub fn merge_json(&mut self, json: &str) -> Result<(), String> {
+        let v: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
+        let o = v.as_object().ok_or("layers must be a JSON object")?;
+        for (k, val) in o {
+            if let Some(b) = val.as_bool() {
+                self.set(k, b);
+            }
+        }
+        Ok(())
+    }
+    /// The defaults with `json` applied.
+    pub fn from_json(json: &str) -> Result<Layers, String> {
+        let mut l = Layers::default();
+        l.merge_json(json)?;
+        Ok(l)
+    }
+    /// The whole state as a JSON object in display order.
+    pub fn to_json(&self) -> String {
+        let mut s = String::from("{");
+        for (i, d) in LAYER_DEFS.iter().enumerate() {
+            if i > 0 {
+                s.push(',');
+            }
+            s.push_str(&format!("\"{}\":{}", d.id, self.get(d.id).unwrap_or(false)));
+        }
+        s.push('}');
+        s
+    }
+}

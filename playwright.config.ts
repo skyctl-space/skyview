@@ -6,7 +6,11 @@ export default defineConfig({
   workers: 1,
   reporter: [['list']],
   use: { baseURL: 'http://127.0.0.1:18411', locale: 'en-US' },
-  webServer: { command: 'python3 scripts/serve.py 18411', url: 'http://127.0.0.1:18411/ping', reuseExistingServer: false, timeout: 20_000 },
+  webServer: [
+    { command: 'python3 scripts/serve.py 18411', url: 'http://127.0.0.1:18411/ping', reuseExistingServer: false, timeout: 20_000 },
+    // the packaged demo (scripts/package-demo.sh), served as plain static files, exactly as a Pi or GitHub Pages would
+    { command: 'python3 -m http.server 18412 --bind 127.0.0.1 --directory demo-dist', url: 'http://127.0.0.1:18412/index.html', reuseExistingServer: false, timeout: 20_000 },
+  ],
   projects: [
     // phone-sized touch viewport on Chromium (pinch is simulated through the DevTools protocol); software GL so it runs anywhere
     { name: 'chromium-phone', use: { ...devices['Pixel 7'], launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } } },

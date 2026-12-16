@@ -1,17 +1,19 @@
 //! skyview-core: pure. A scene from a `Pack`, a stereographic `View`, culling, label placement, hit-testing, gestures and
 //! themes, producing a `DrawList` that any backend (CPU raster, WebGL2) draws without knowing any astronomy.
+use packfmt::objects::ObjectRec;
+use packfmt::SkyData;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::fmt::Write as _;
-use packfmt::objects::ObjectRec;
-use packfmt::SkyData;
 
 pub mod gesture;
+pub mod layers;
 pub mod pack;
 pub mod packfmt;
 pub mod search;
 pub mod theme;
+pub use layers::{LayerDef, Layers, LAYER_DEFS};
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
 pub use theme::Theme;
 
@@ -108,15 +110,85 @@ impl Scene {
         let rad = |p: &(f64, f64)| (p.0.to_radians(), p.1.to_radians());
         sc.objects = sky.objects.clone();
         for c in &sky.constellations {
-            sc.polylines.extend(c.lines.iter().map(|l| l.iter().map(rad).collect()));
-            sc.boundaries.extend(c.bounds.iter().map(|l| l.iter().map(rad).collect()));
+            sc.polylines
+                .extend(c.lines.iter().map(|l| l.iter().map(rad).collect()));
+            sc.boundaries
+                .extend(c.bounds.iter().map(|l| l.iter().map(rad).collect()));
             let (ra, dec) = rad(&c.label);
-            sc.con_labels.push(ConLabel { abbr: c.abbr.clone(), name: c.name.clone(), ra, dec });
+            sc.con_labels.push(ConLabel {
+                abbr: c.abbr.clone(),
+                name: c.name.clone(),
+                ra,
+                dec,
+            });
         }
         sc
     }
     pub fn synthetic() -> Scene {
         Scene::from_pack(&SyntheticPack::default())
+    }
+    /// The synthetic scene with something for every layer to draw (made-up objects, a polyline, a boundary, a constellation name,
+    /// a planet, a site): the fixture of the layer tests and goldens. The site is latitude 40 degrees, sidereal time 100 degrees.
+    pub fn synthetic_rich() -> Scene {
+        let mut s = Scene::synthetic();
+        let (lat, lst) = (40f64.to_radians(), 100f64.to_radians());
+        // the view of `fixture_view`: looking south, 30 degrees up
+        let (cra, cdec) = altaz_to_eq(30f64.to_radians(), PI, lat, lst);
+        let (cd, cr) = (cdec.to_degrees(), cra.to_degrees());
+        for k in 0..6 {
+            s.objects.push(ObjectRec {
+                ra_deg: cr + (k as f64 - 3.0) * 6.0,
+                dec_deg: cd + (k as f64 - 2.0) * 3.0,
+                mag: Some(5.0 + k as f64),
+                major_arcmin: Some(600.0),
+                minor_arcmin: Some(300.0),
+                pa_deg: Some(30.0 * k as f64),
+                kind: 1,
+                constellation: None,
+                names: vec![format!("M {}", k + 1)],
+            });
+        }
+        let p = |dr: f64, dd: f64| ((cr + dr).to_radians(), (cd + dd).to_radians());
+        s.polylines
+            .push(vec![p(-8.0, -4.0), p(-2.0, 3.0), p(6.0, -1.0)]);
+        s.boundaries.push(vec![
+            p(-15.0, -10.0),
+            p(15.0, -10.0),
+            p(15.0, 10.0),
+            p(-15.0, 10.0),
+        ]);
+        s.con_labels.push(ConLabel {
+            abbr: "Tst".into(),
+            name: "Test".into(),
+            ra: cr.to_radians(),
+            dec: cd.to_radians(),
+        });
+        s.bodies = vec![Body {
+            id: 1,
+            name: "Jupiter".into(),
+            kind: "planet".into(),
+            ra_deg: cr + 4.0,
+            dec_deg: cd + 2.0,
+            size_deg: 0.5,
+            phase: 1.0,
+        }];
+        s.lat = lat;
+        s.lst = lst;
+        s
+    }
+    /// The view of `synthetic_rich`: 100 degrees wide, mount, field rectangle and a selected object in the middle.
+    pub fn fixture_view(&self) -> View {
+        let mut v = View::new(320.0, 240.0);
+        let (ra, dec) = altaz_to_eq(30f64.to_radians(), PI, self.lat, self.lst);
+        v.ra0 = ra;
+        v.dec0 = dec;
+        v.set_fov_deg(100.0);
+        v.mag_limit = Some(7.0);
+        v.mount = Some((ra, dec));
+        v.fov_w_deg = 8.0;
+        v.fov_h_deg = 5.0;
+        v.selected = Some(DSO_ID_BASE + 2);
+        v
     }
     pub fn index_of(&self, id: u32) -> Option<usize> {
         self.id_index.get(&id).copied()
@@ -126,37 +198,6 @@ impl Scene {
     }
     pub fn is_empty(&self) -> bool {
         self.ra.is_empty()
-    }
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize)]
-#[serde(default)]
-pub struct Layers {
-    pub stars: bool,
-    pub constellations: bool,
-    pub labels: bool,
-    pub grid: bool,
-    pub horizon: bool,
-    pub fov: bool,
-    pub crosshair: bool,
-    pub bodies: bool,
-    pub objects: bool,
-    pub boundaries: bool,
-}
-impl Default for Layers {
-    fn default() -> Self {
-        Layers {
-            stars: true,
-            constellations: true,
-            labels: true,
-            grid: false,
-            horizon: true,
-            fov: true,
-            crosshair: true,
-            bodies: true,
-            objects: true,
-            boundaries: false,
-        }
     }
 }
 
@@ -176,6 +217,8 @@ pub struct View {
     /// the mount position (radians), None hides the crosshair and anchors the FOV rectangle to nothing
     pub mount: Option<(f64, f64)>,
     pub selected: Option<u32>,
+    /// the four cardinal letters (N, E, S, W) and the compass letters come from the host: the component holds no literal text of its own
+    pub cardinals: [String; 4],
 }
 
 impl View {
@@ -193,6 +236,7 @@ impl View {
             layers: Layers::default(),
             mount: Some((1.0, 0.3)),
             selected: None,
+            cardinals: ["N".into(), "E".into(), "S".into(), "W".into()],
         };
         v.set_fov_deg(60.0);
         v
@@ -342,6 +386,22 @@ pub struct BodyDraw {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct TextDraw {
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+}
+/// North and east arrows: the origin and the end points of the two arrows, and the letters at their ends.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Compass {
+    pub o: [f64; 2],
+    pub n: [f64; 2],
+    pub e: [f64; 2],
+    pub n_text: String,
+    pub e_text: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct ObjDraw {
     pub id: u32,
     pub x: f64,
@@ -370,6 +430,14 @@ pub struct DrawList {
     pub bodies: Vec<BodyDraw>,
     pub objects: Vec<ObjDraw>,
     pub boundaries: Vec<Vec<[f64; 2]>>,
+    pub meridian: Vec<Vec<[f64; 2]>>,
+    pub equator: Vec<Vec<[f64; 2]>>,
+    pub ecliptic: Vec<Vec<[f64; 2]>>,
+    pub altaz: Vec<Vec<[f64; 2]>>,
+    /// x, y, w, h of the ground below the horizon
+    pub ground: Vec<[f64; 4]>,
+    pub cardinals: Vec<TextDraw>,
+    pub compass: Option<Compass>,
     /// x, y, radius of the selection ring
     pub selection: Option<[f64; 3]>,
     pub culled: usize,
@@ -411,6 +479,15 @@ fn polyline_break(
     if cur.len() > 1 {
         out.push(cur);
     }
+}
+
+/// The sky position (ra, dec, radians) of an altitude and azimuth (north through east) for a latitude and local sidereal time.
+pub fn altaz_to_eq(alt: f64, az: f64, lat: f64, lst: f64) -> (f64, f64) {
+    let (sa, ca) = alt.sin_cos();
+    let (sp, cp) = lat.sin_cos();
+    let dec = (sa * sp + ca * cp * az.cos()).clamp(-1.0, 1.0).asin();
+    let hh = (-ca * az.sin()).atan2(sa * cp - ca * sp * az.cos());
+    ((lst - hh).rem_euclid(2.0 * PI), dec)
 }
 
 pub fn build_draw_list(
@@ -457,7 +534,7 @@ pub fn build_draw_list(
             }
         }
     }
-    if view.layers.constellations {
+    if view.layers.constellation_lines {
         let inside = |p: (f64, f64)| {
             p.0 > -view.w && p.0 < 2.0 * view.w && p.1 > -view.h && p.1 < 2.0 * view.h
         };
@@ -472,18 +549,24 @@ pub fn build_draw_list(
             }
         }
     }
-    if view.layers.constellations {
+    if view.layers.constellation_lines {
         for pl in &scene.polylines {
             for w in pl.windows(2) {
-                if let (Some(a), Some(b)) = (view.project(w[0].0, w[0].1), view.project(w[1].0, w[1].1)) {
-                    if a.0.abs() < 20.0 * view.w && a.1.abs() < 20.0 * view.h && b.0.abs() < 20.0 * view.w && b.1.abs() < 20.0 * view.h {
+                if let (Some(a), Some(b)) =
+                    (view.project(w[0].0, w[0].1), view.project(w[1].0, w[1].1))
+                {
+                    if a.0.abs() < 20.0 * view.w
+                        && a.1.abs() < 20.0 * view.h
+                        && b.0.abs() < 20.0 * view.w
+                        && b.1.abs() < 20.0 * view.h
+                    {
                         dl.lines.push([q(a.0), q(a.1), q(b.0), q(b.1)]);
                     }
                 }
             }
         }
     }
-    if view.layers.boundaries {
+    if view.layers.constellation_boundaries {
         for poly in &scene.boundaries {
             let n = poly.len();
             polyline_break(
@@ -493,7 +576,7 @@ pub fn build_draw_list(
             );
         }
     }
-    if view.layers.grid {
+    if view.layers.grid_equatorial {
         for h in 0..24 {
             let ra = h as f64 * 15f64.to_radians();
             polyline_break(
@@ -514,7 +597,7 @@ pub fn build_draw_list(
         }
     }
     // bodies
-    if view.layers.bodies {
+    if view.layers.planets {
         for b in &scene.bodies {
             let (ra, dec) = (b.ra_deg.to_radians(), b.dec_deg.to_radians());
             if let Some((x, y, k)) = view.project_sc(ra, dec.sin(), dec.cos()) {
@@ -534,24 +617,39 @@ pub fn build_draw_list(
         }
     }
     // deep-sky objects: an ellipse of the catalogued size (at least 3 px), brightest first, at most 600
-    if view.layers.objects {
+    if view.layers.deep_sky_objects {
         let obj_lim = lim + 3.0;
         let mut n = 0;
         for (i, o) in scene.objects.iter().enumerate() {
             let mag = o.mag.unwrap_or(99.0);
             let (ra, dec) = (o.ra_deg.to_radians(), o.dec_deg.to_radians());
-            let Some((x, y, k)) = view.project_sc(ra, dec.sin(), dec.cos()) else { continue };
+            let Some((x, y, k)) = view.project_sc(ra, dec.sin(), dec.cos()) else {
+                continue;
+            };
             if x < -40.0 || y < -40.0 || x > view.w + 40.0 || y > view.h + 40.0 {
                 continue;
             }
             let major = (o.major_arcmin.unwrap_or(0.0) / 60.0).to_radians() / 2.0 * view.scale * k;
-            let minor = o.minor_arcmin.map_or(major, |m| (m / 60.0).to_radians() / 2.0 * view.scale * k);
+            let minor = o
+                .minor_arcmin
+                .map_or(major, |m| (m / 60.0).to_radians() / 2.0 * view.scale * k);
             if mag > obj_lim && major < 6.0 {
                 continue;
             }
-            let (rx, ry) = (major.max(3.0 * dens), minor.max(3.0 * dens * 0.6).min(major.max(3.0 * dens)));
+            let (rx, ry) = (
+                major.max(3.0 * dens),
+                minor.max(3.0 * dens * 0.6).min(major.max(3.0 * dens)),
+            );
             let pa = o.pa_deg.unwrap_or(0.0).to_radians();
-            dl.objects.push(ObjDraw { id: DSO_ID_BASE + i as u32, x: q(x), y: q(y), rx: q(rx), ry: q(ry), rot: (-pa.cos()).atan2(-pa.sin()), kind: o.kind });
+            dl.objects.push(ObjDraw {
+                id: DSO_ID_BASE + i as u32,
+                x: q(x),
+                y: q(y),
+                rx: q(rx),
+                ry: q(ry),
+                rot: (-pa.cos()).atan2(-pa.sin()),
+                kind: o.kind,
+            });
             n += 1;
             if n >= 600 {
                 break;
@@ -559,14 +657,14 @@ pub fn build_draw_list(
         }
     }
     // labels: bodies first, then the named stars brightest first; four places around the object, first free one wins
-    if view.layers.labels {
+    {
         let mut placed: Vec<(f64, f64, f64, f64)> = Vec::new();
         let mut cands: Vec<(u32, String, f64, f64, f64)> = dl
             .bodies
             .iter()
             .map(|b| (b.id, b.name.clone(), b.x, b.y, b.r))
             .collect();
-        for &i in &scene.label_stars {
+        for &i in scene.label_stars.iter().filter(|_| view.layers.star_labels) {
             if let (Some((x, y)), Some(n)) = (pos[i], &scene.names[i]) {
                 cands.push((
                     scene.ids[i],
@@ -577,7 +675,7 @@ pub fn build_draw_list(
                 ));
             }
         }
-        if view.layers.objects {
+        if view.layers.deep_sky_objects && view.layers.deep_sky_labels {
             for o in &dl.objects {
                 let i = (o.id - DSO_ID_BASE) as usize;
                 let ob = &scene.objects[i];
@@ -587,7 +685,7 @@ pub fn build_draw_list(
                 }
             }
         }
-        if view.fov_deg() >= 12.0 {
+        if view.fov_deg() >= 12.0 && view.layers.constellation_names {
             for (i, c) in scene.con_labels.iter().enumerate() {
                 if let Some((x, y)) = view.project(c.ra, c.dec) {
                     cands.push((CON_ID_BASE + i as u32, c.name.clone(), x, y, 0.0));
@@ -647,7 +745,7 @@ pub fn build_draw_list(
                 }
             }
         }
-        if view.layers.crosshair {
+        if view.layers.mount_crosshair {
             if let Some((x, y)) = view.project(m.0, m.1) {
                 dl.crosshair = Some([q(x), q(y)]);
             }
@@ -666,13 +764,149 @@ pub fn build_draw_list(
             &mut dl.horizon,
         );
     }
-    if let Some(id) = view.selected {
+    let site = (scene.lat, scene.lst);
+    if view.layers.equator {
+        polyline_break(
+            (0..=180).map(|k| view.project(k as f64 * 2f64.to_radians(), 0.0)),
+            view,
+            &mut dl.equator,
+        );
+    }
+    if view.layers.ecliptic {
+        let eps = 23.439_281f64.to_radians();
+        polyline_break(
+            (0..=180).map(|k| {
+                let l = k as f64 * 2f64.to_radians();
+                view.project(
+                    (l.sin() * eps.cos()).atan2(l.cos()).rem_euclid(2.0 * PI),
+                    (l.sin() * eps.sin()).asin(),
+                )
+            }),
+            view,
+            &mut dl.ecliptic,
+        );
+    }
+    if view.layers.meridian {
+        for half in [0.0, PI] {
+            polyline_break(
+                (-90..=90).step_by(3).map(|d| {
+                    view.project(
+                        (site.1 + half).rem_euclid(2.0 * PI),
+                        (d as f64).to_radians(),
+                    )
+                }),
+                view,
+                &mut dl.meridian,
+            );
+        }
+    }
+    if view.layers.grid_altaz {
+        for alt in [30.0f64, 60.0] {
+            polyline_break(
+                (0..=120).map(|k| {
+                    let (r, d) = altaz_to_eq(
+                        (alt).to_radians(),
+                        (k as f64 * 3.0).to_radians(),
+                        site.0,
+                        site.1,
+                    );
+                    view.project(r, d)
+                }),
+                view,
+                &mut dl.altaz,
+            );
+        }
+        for az in (0..360).step_by(30) {
+            polyline_break(
+                (0..=18).map(|k| {
+                    let (r, d) = altaz_to_eq(
+                        (k as f64 * 5.0).to_radians(),
+                        (az as f64).to_radians(),
+                        site.0,
+                        site.1,
+                    );
+                    view.project(r, d)
+                }),
+                view,
+                &mut dl.altaz,
+            );
+        }
+    }
+    if view.layers.horizon_fill {
+        // the ground: runs of 6 px cells whose centre is below the horizon
+        let step = 6.0;
+        let (sp, cp) = site.0.sin_cos();
+        let mut y = 0.0;
+        while y < view.h {
+            let mut run: Option<f64> = None;
+            let mut x = 0.0;
+            while x <= view.w + step {
+                let below = x < view.w && {
+                    let (ra, dec) = view.unproject(x + step / 2.0, y + step / 2.0);
+                    let hh = site.1 - ra;
+                    dec.sin() * sp + dec.cos() * cp * hh.cos() < 0.0
+                };
+                match (below, run) {
+                    (true, None) => run = Some(x),
+                    (false, Some(x0)) => {
+                        dl.ground.push([x0, y, x - x0, step]);
+                        run = None;
+                    }
+                    _ => {}
+                }
+                x += step;
+            }
+            y += step;
+        }
+    }
+    if view.layers.cardinals {
+        for (k, name) in view.cardinals.iter().enumerate() {
+            let (r, d) = altaz_to_eq(0.0, (k as f64 * 90.0).to_radians(), site.0, site.1);
+            if let Some((x, y)) = view.project(r, d) {
+                if x >= 0.0 && y >= 0.0 && x <= view.w && y <= view.h {
+                    dl.cardinals.push(TextDraw {
+                        text: name.clone(),
+                        x: q(x),
+                        y: q(y),
+                    });
+                }
+            }
+        }
+    }
+    if let (Some(m), true, true) = (view.mount, view.layers.fov, view.layers.fov_compass) {
+        let c = view.fov_corners_sky(m);
+        if let (Some(o), Some(p0), Some(pn), Some(pe)) = (
+            view.project(c[0].0, c[0].1),
+            view.project(m.0, m.1),
+            view.project(m.0, m.1 + 0.01),
+            view.project(m.0 + 0.01 / m.1.cos().max(0.01), m.1),
+        ) {
+            let unit = |a: (f64, f64)| {
+                let (dx, dy) = (a.0 - p0.0, a.1 - p0.1);
+                let n = dx.hypot(dy).max(1e-9);
+                [q(dx / n * 18.0 * dens), q(dy / n * 18.0 * dens)]
+            };
+            dl.compass = Some(Compass {
+                o: [q(o.0), q(o.1)],
+                n: unit(pn),
+                e: unit(pe),
+                n_text: view.cardinals[0].clone(),
+                e_text: view.cardinals[1].clone(),
+            });
+        }
+    }
+    if let Some(id) = view.selected.filter(|_| view.layers.selection) {
         let p = dl
             .bodies
             .iter()
             .find(|b| b.id == id)
             .map(|b| (b.x, b.y, b.r))
-            .or_else(|| dl.objects.iter().find(|o| o.id == id).map(|o| (o.x, o.y, o.rx)))
+            .or_else(|| {
+                dl.objects
+                    .iter()
+                    .find(|o| o.id == id)
+                    .map(|o| (o.x, o.y, o.rx))
+            })
             .or_else(|| {
                 dl.stars
                     .iter()
@@ -722,7 +956,11 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
         }
         // a star right under the finger wins over the object behind it
         best = match (star, obj) {
-            (Some(s), Some(o)) => Some(if s.0 < o.0 + 6.0 { (s.0, s.1, false) } else { (o.0, o.1, false) }),
+            (Some(s), Some(o)) => Some(if s.0 < o.0 + 6.0 {
+                (s.0, s.1, false)
+            } else {
+                (o.0, o.1, false)
+            }),
             (Some(s), None) => Some((s.0, s.1, false)),
             (None, Some(o)) => Some((o.0, o.1, false)),
             (None, None) => None,
@@ -741,7 +979,13 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
         } else {
             if id >= DSO_ID_BASE {
                 let o = scene.objects.get((id - DSO_ID_BASE) as usize)?;
-                return Some(Hit { id, is_body, ra: o.ra_deg.to_radians(), dec: o.dec_deg.to_radians(), dist_px: d });
+                return Some(Hit {
+                    id,
+                    is_body,
+                    ra: o.ra_deg.to_radians(),
+                    dec: o.dec_deg.to_radians(),
+                    dist_px: d,
+                });
             }
             let i = scene.index_of(id)?;
             Some(Hit {
@@ -830,9 +1074,40 @@ impl DrawList {
                 if i > 0 {
                     s.push(',');
                 }
-                let _ = write!(s, "[{},{:.2},{:.2},{:.2},{:.2}]", o.id, o.x, o.y, o.rx, o.ry);
+                let _ = write!(
+                    s,
+                    "[{},{:.2},{:.2},{:.2},{:.2}]",
+                    o.id, o.x, o.y, o.rx, o.ry
+                );
             }
             s.push(']');
+        }
+        for (k, v) in [
+            ("meridian", &self.meridian),
+            ("equator", &self.equator),
+            ("ecliptic", &self.ecliptic),
+            ("altaz", &self.altaz),
+        ] {
+            if !v.is_empty() {
+                let _ = write!(s, ",\"{k}_pieces\":{}", v.len());
+            }
+        }
+        if !self.ground.is_empty() {
+            let _ = write!(s, ",\"ground_cells\":{}", self.ground.len());
+        }
+        if !self.cardinals.is_empty() {
+            let _ = write!(
+                s,
+                ",\"cardinals\":[{}]",
+                self.cardinals
+                    .iter()
+                    .map(|c| format!("[\"{}\",{:.1},{:.1}]", c.text, c.x, c.y))
+                    .collect::<Vec<_>>()
+                    .join(",")
+            );
+        }
+        if let Some(c) = &self.compass {
+            let _ = write!(s, ",\"compass\":[{:.1},{:.1}]", c.o[0], c.o[1]);
         }
         if !self.boundaries.is_empty() {
             let _ = write!(s, ",\"boundary_pieces\":{}", self.boundaries.len());

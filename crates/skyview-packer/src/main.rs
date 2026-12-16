@@ -38,10 +38,18 @@ fn run() -> Res<()> {
             for (file, url, sha) in downloads(&doc) {
                 let p = cache.join(&file);
                 if !p.exists() {
-                    let st = Command::new("curl").args(["-fsSL", "--retry", "3", "-A", "skyview-packer", "-o"]).arg(&p).arg(&url).status().map_err(|e| e.to_string())?;
+                    // the mirror answers 504 now and then under load: retry (also on HTTP errors) and write a partial file first
+                    let part = cache.join(format!("{file}.part"));
+                    let st = Command::new("curl")
+                        .args(["-fsSL", "--retry", "8", "--retry-all-errors", "--retry-delay", "10", "--connect-timeout", "30", "-A", "skyview-packer", "-o"])
+                        .arg(&part)
+                        .arg(&url)
+                        .status()
+                        .map_err(|e| e.to_string())?;
                     if !st.success() {
                         return Err(format!("download of {url} failed"));
                     }
+                    std::fs::rename(&part, &p).map_err(|e| e.to_string())?;
                 }
                 let got = sha256_hex(&std::fs::read(&p).map_err(|e| e.to_string())?);
                 if sha.is_empty() && record {
@@ -84,9 +92,10 @@ fn run() -> Res<()> {
                 (None, None) => None,
                 _ => return Err("--star-catalogue and --star-source go together".into()),
             };
-            let n: usize = arg(&a, "--synthetic-stars").map_or(Ok(130_000), |v| v.parse().map_err(|_| "bad --synthetic-stars".to_string()))?;
+            let synthetic = arg(&a, "--synthetic-stars");
+            let n: usize = synthetic.as_deref().map_or(Ok(130_000), |v| v.parse().map_err(|_| "bad --synthetic-stars".to_string()))?;
             let file = |name: &str| std::fs::read(cache.join(name)).map_err(|e| format!("{name}: {e}"));
-            let files = build(&Inputs { sources: &doc, file: &file, star_catalogue, synthetic_count: n })?;
+            let files = build(&Inputs { sources: &doc, file: &file, star_catalogue: star_catalogue.clone(), synthetic_count: n, esa_stars: synthetic.is_none() && star_catalogue.is_none(), allow_non_commercial: a.iter().any(|x| x == "--allow-non-commercial") })?;
             if out.exists() {
                 std::fs::remove_dir_all(&out).map_err(|e| e.to_string())?;
             }
@@ -98,7 +107,7 @@ fn run() -> Res<()> {
             }
             Ok(())
         }
-        _ => Err("usage: skyview-packer fetch [--record] | build --out DIR [--star-catalogue CSV --star-source ID] [--synthetic-stars N]  (--sources, --cache)".into()),
+        _ => Err("usage: skyview-packer fetch [--record] | build --out DIR --allow-non-commercial   (real ESA stars; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
     }
 }
 

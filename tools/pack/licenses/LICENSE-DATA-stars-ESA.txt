@@ -1,0 +1,39 @@
+SKYVIEW STAR PACK: DATA LICENCE AND CREDIT
+==========================================
+
+This file belongs to the star files of the skyview data pack (stars-L0.svs, stars-L1.svs, ...). It is NOT part of the MIT
+licence of the skyview code. The code is MIT. These data are not.
+
+Licence of the star data:  Creative Commons Attribution-NonCommercial 3.0 IGO (CC BY-NC 3.0 IGO)
+Full legal code:           https://creativecommons.org/licenses/by-nc/3.0/igo/legalcode.en
+Rights holder:             ESA (European Space Agency)
+
+What the licence allows: copying, redistributing and adapting these files for non-commercial purposes, with the credit below.
+Commercial use is not covered: ESA defines it as "any use or application that directly or indirectly generates a financial
+gain". Read the full legal code.
+
+CREDIT (keep it with the data, and show it where the data are shown)
+    Hipparcos stars:  Credit: ESA, the Hipparcos Catalogue (ESA SP-1200, 1997)
+    Tycho-2 stars:    Credit: ESA, the Tycho-2 Catalogue (Hog et al. 2000, A&A 355, L27)
+
+What the files contain: position (ICRS, epoch J2000.0; Hipparcos positions are moved from J1991.25 with the catalogue's proper
+motion), magnitude (Johnson V; for Tycho-2 stars made from the Tycho BT and VT magnitudes) and B-V colour of every Hipparcos
+star brighter than V = 9 and of every Tycho-2 star brighter than V = 9 that has no Hipparcos number, in the skyview pack
+format (docs/pack-format.md). Magnitudes and colours of Tycho-2 stars are derived, not catalogue values. The files are an
+adaptation of the ESA data.
+
+Where the terms were read (all on 2026-12-16; this is a note of what was read, not legal advice):
+  Hipparcos and Tycho Catalogues:  "The Hipparcos and Tycho Catalogues are distributed under the CC BY-NC 3.0 IGO licence and
+      the Terms and Conditions for the use of these data require users to acknowledge ESA using "Credit: ESA"."
+      https://www.cosmos.esa.int/web/hipparcos/catalogues
+  Tycho-2 (CDS I/259 ReadMe): "License: CC-BY-NC-3.0 IGO"   (file read on the CfA VizieR mirror, a byte copy of CDS)
+      https://vizier.cfa.harvard.edu/ftp/cats/I/259/ReadMe
+  Hipparcos (CDS I/239 ReadMe): "License: CC-BY-NC-3.0 IGO"
+      https://vizier.cfa.harvard.edu/ftp/cats/I/239/ReadMe
+  ESA archive terms: "Data hosted in the ESA Space Science Archives are distributed under the CC BY-NC 3.0 IGO licence."
+      https://www.cosmos.esa.int/web/esdc/terms-and-conditions
+The ESA Tycho-2 page itself states no licence, and a 2015 e-mail grant by Tycho-2's lead author (Debian's copyright file for
+its tycho2 package) is more permissive; skyview follows the stricter reading, the one on the CDS catalogue page.
+The NC statement is recent (Hipparcos page: first seen February 2025). Check the pages above for the current wording.
+
+THIS IS NOT LEGAL ADVICE. If it matters to you, read the licence and ask ESA or a lawyer.

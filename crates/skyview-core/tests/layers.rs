@@ -1,0 +1,192 @@
+//! Layers: every id draws or not as documented, an unknown id is ignored, and toggling a layer never changes what the OTHER layers'
+//! hit targets answer.
+use proptest::prelude::*;
+use skyview_core::*;
+
+fn tw(s: &str, px: f64) -> f64 {
+    0.6 * px * s.chars().count() as f64
+}
+fn none() -> Layers {
+    let mut l = Layers::default();
+    for d in LAYER_DEFS {
+        l.set(d.id, false);
+    }
+    l
+}
+fn dl_of(scene: &Scene, layers: Layers) -> DrawList {
+    let mut v = scene.fixture_view();
+    v.layers = layers;
+    build_draw_list(scene, &v, &Theme::default(), &tw)
+}
+/// A number that changes when the layer's own output changes: the JSON of the draw list plus the counts the JSON leaves out.
+fn sig(d: &DrawList) -> String {
+    format!(
+        "{}|{}|{}|{}|{}|{}",
+        d.to_json(),
+        d.lines.len(),
+        d.grid.len(),
+        d.boundaries.len(),
+        d.objects.len(),
+        d.ground.len()
+    )
+}
+
+#[test]
+fn the_catalogue_is_complete_and_ids_are_snake_case_and_unique() {
+    let mut seen = std::collections::HashSet::new();
+    for d in LAYER_DEFS {
+        assert!(seen.insert(d.id), "duplicate {}", d.id);
+        assert!(d.id.chars().all(|c| c.is_ascii_lowercase() || c == '_'));
+        assert!(["sky", "lines", "overlays"].contains(&d.group));
+        assert_eq!(Layers::default().get(d.id), Some(d.default));
+    }
+    // the ids of the contract (docs/layers.md): this list only ever grows
+    for id in [
+        "imagery",
+        "stars",
+        "star_labels",
+        "constellation_lines",
+        "constellation_names",
+        "constellation_boundaries",
+        "deep_sky_objects",
+        "deep_sky_labels",
+        "planets",
+        "satellites",
+        "comets",
+        "milky_way",
+        "meridian",
+        "equator",
+        "ecliptic",
+        "grid_equatorial",
+        "grid_altaz",
+        "horizon",
+        "horizon_fill",
+        "cardinals",
+        "fov",
+        "fov_compass",
+        "mount_crosshair",
+        "selection",
+    ] {
+        assert!(seen.contains(id), "released id {id} is gone");
+    }
+}
+
+#[test]
+fn unknown_ids_are_ignored_and_old_ids_still_work() {
+    let l = Layers::from_json(r#"{"stars": false, "no_such_layer": true, "grid": true, "labels": false, "horizon": "yes"}"#).unwrap();
+    assert!(
+        !l.stars && l.grid_equatorial && l.horizon,
+        "a non-boolean value is ignored too"
+    );
+    assert!(
+        !l.star_labels && !l.deep_sky_labels && !l.constellation_names,
+        "the old `labels` switches the three label layers"
+    );
+    assert!(Layers::from_json("[1]").is_err());
+    let json = Layers::default().to_json();
+    assert_eq!(
+        Layers::from_json(&json).unwrap(),
+        Layers::default(),
+        "the JSON round-trips"
+    );
+}
+
+#[test]
+fn every_layer_draws_when_on_and_disappears_when_off() {
+    let scene = Scene::synthetic_rich();
+    let base = sig(&dl_of(&scene, none()));
+    for d in LAYER_DEFS {
+        let mut l = none();
+        l.set(d.id, true);
+        // labels and selection need their parent layers
+        match d.id {
+            "star_labels" => l.stars = true,
+            "deep_sky_labels" | "selection" => l.deep_sky_objects = true,
+            "fov_compass" => l.fov = true,
+            _ => {}
+        }
+        let on = sig(&dl_of(&scene, l.clone()));
+        if d.later {
+            assert_eq!(on, base, "{} draws nothing yet", d.id);
+            continue;
+        }
+        assert_ne!(on, base, "{} draws nothing", d.id);
+        // off again: the same picture as the base (plus the parent layer, which is checked on its own)
+        let mut off = l.clone();
+        off.set(d.id, false);
+        let mut parents_only = none();
+        parents_only.stars = off.stars;
+        parents_only.deep_sky_objects = off.deep_sky_objects;
+        parents_only.fov = off.fov;
+        assert_eq!(
+            sig(&dl_of(&scene, off)),
+            sig(&dl_of(&scene, parents_only)),
+            "{} stays after it is switched off",
+            d.id
+        );
+    }
+}
+
+/// which hit targets a layer owns
+fn kind_of(layer: &str) -> Option<&'static str> {
+    match layer {
+        "stars" => Some("star"),
+        "planets" => Some("body"),
+        "deep_sky_objects" => Some("object"),
+        _ => None,
+    }
+}
+fn kind_of_hit(h: &Hit) -> &'static str {
+    if h.is_body {
+        "body"
+    } else if h.id >= DSO_ID_BASE {
+        "object"
+    } else {
+        "star"
+    }
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(48))]
+    /// Toggling a layer never changes the answer of hit-testing when that answer belongs to another layer.
+    #[test]
+    fn toggling_a_layer_never_changes_the_hit_of_the_others(mask in 0u32..(1 << 24), which in 0usize..24, px in 0.0f64..320.0, py in 0.0f64..240.0) {
+        let scene = Scene::synthetic_rich();
+        let mut l = none();
+        for (i, d) in LAYER_DEFS.iter().enumerate() {
+            l.set(d.id, mask >> i & 1 == 1);
+        }
+        let id = LAYER_DEFS[which].id;
+        let mut a = l.clone();
+        a.set(id, true);
+        let mut b = l;
+        b.set(id, false);
+        let (da, db) = (dl_of(&scene, a), dl_of(&scene, b));
+        let (ha, hb) = (hit_test(&scene, &da, px, py, 22.0), hit_test(&scene, &db, px, py, 22.0));
+        if let Some(h) = &ha {
+            if Some(kind_of_hit(h)) != kind_of(id) {
+                prop_assert_eq!(hb.as_ref().map(|x| x.id), Some(h.id), "layer {} changed another layer's hit", id);
+            }
+        }
+        if let Some(h) = &hb {
+            if Some(kind_of_hit(h)) != kind_of(id) {
+                prop_assert_eq!(ha.as_ref().map(|x| x.id), Some(h.id), "layer {} changed another layer's hit", id);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_reference_documents_every_layer() {
+    let doc = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../docs/layers.md"))
+        .unwrap();
+    for d in LAYER_DEFS {
+        let row = format!(
+            "| `{}` | {} | {} |",
+            d.id,
+            d.group,
+            if d.default { "on" } else { "off" }
+        );
+        assert!(doc.contains(&row), "docs/layers.md has no row `{row}`");
+    }
+}
