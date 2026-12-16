@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 
 pub mod gesture;
 pub mod pack;
+pub mod packfmt;
 pub mod theme;
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
 pub use theme::Theme;
