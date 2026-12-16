@@ -7,11 +7,13 @@ cd "$(dirname "$0")/.."
 OUT="${1:-demo-dist}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 CACHE="${SKYVIEW_PACK_CACHE:-.cache/skyview-pack}"
+CUTOUTS="${SKYVIEW_CUTOUTS:-.cache/skyview-dss}"   # the DSS2 red cutouts (slow to fetch once: one polite request at a time)
 [ -f examples/pkg/skyview_wasm_bg.wasm ] || { TEST=1 scripts/build-wasm.sh && scripts/assemble.sh; }
 cargo build --release -p skyview-packer
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch --cache "$CACHE"
+"$CARGO_TARGET_DIR/release/skyview-packer" fetch-images --cache "$CACHE" --cutouts "$CUTOUTS"
 rm -rf "$OUT"; mkdir -p "$OUT/pkg"
-"$CARGO_TARGET_DIR/release/skyview-packer" build --cache "$CACHE" --out "$OUT/pack" --allow-non-commercial > /dev/null
+"$CARGO_TARGET_DIR/release/skyview-packer" build --cache "$CACHE" --cutouts "$CUTOUTS" --out "$OUT/pack" --allow-non-commercial > /dev/null
 cp examples/pkg/skyview_wasm_bg.wasm examples/pkg/skyview_wasm.js examples/pkg/sky-view.js examples/pkg/DejaVuSansMono.ttf examples/pkg/DejaVu-LICENSE.txt "$OUT/pkg/"
 cp LICENSE THIRD_PARTY_LICENSES.md "$OUT/"
 cp demo/index.html demo/demo.css "$OUT/"

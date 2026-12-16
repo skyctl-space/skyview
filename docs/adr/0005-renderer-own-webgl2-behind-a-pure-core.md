@@ -21,7 +21,7 @@ Evidence from the spike:
 | frame rate, headless WebKit (typical, stress) | about 60 fps, 60 fps | 60 fps, 60 fps |
 | wasm CPU per frame in WebKit, mean (typical, stress) | 0.25 ms, 0.52 ms | 2.4 ms, 4.4 ms (one run each) |
 
-The renderer is about 120 lines. A size budget in CI keeps the wasm at most 150,000 bytes gzip and the glue at most 12,000.
+The renderer is about 120 lines. A size budget in CI keeps the wasm at most 150,000 bytes gzip (raised to 160,000, then with imagery to 170,000 (ADR 0011), then with the typed-coordinates core to 175,000 (about 3 KB for the parser and formatters; accepted by the owner 2026-12-16)) and the glue at most 12,000.
 
 ## Alternatives considered
 

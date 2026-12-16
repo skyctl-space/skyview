@@ -1,6 +1,7 @@
 //! The reader interface the host feeds. The core never fetches: the host (the wasm page, a native test, a server) fetches the
 //! manifest, hands its bytes to `feed_manifest`, fetches the files it is told about and hands each to `feed_file`. Every file is
 //! checked against the manifest's size and sha256 before it is parsed. A file that fails is an `Err` and changes nothing.
+use super::images::ImageRec;
 use super::lines::Constellation;
 use super::manifest::Manifest;
 use super::objects::ObjectRec;
@@ -24,6 +25,7 @@ pub struct SkyData {
     pub names: HashMap<u32, String>,
     pub objects: Vec<ObjectRec>,
     pub constellations: Vec<Constellation>,
+    pub images: Vec<ImageRec>,
 }
 
 impl Pack for SkyData {
@@ -45,7 +47,7 @@ impl Pack for SkyData {
     }
 }
 
-const ROLES: [&str; 4] = ["stars", "objects", "names", "lines"];
+const ROLES: [&str; 5] = ["stars", "objects", "names", "lines", "images"];
 
 #[derive(Default)]
 pub struct PackReader {
@@ -117,6 +119,7 @@ impl PackReader {
             }
             "objects" => self.data.objects.extend(objects::parse(bytes)?),
             "lines" => self.data.constellations = lines::parse(bytes)?,
+            "images" => self.data.images.extend(images::parse(bytes)?),
             _ => return Ok(()),
         }
         self.loaded.insert(path.to_string());

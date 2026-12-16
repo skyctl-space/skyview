@@ -9,8 +9,8 @@ import { createHash } from 'node:crypto';
 
 // SPDX ids allowed for DATA (not code: code is checked by cargo-deny and license-checker). CC-BY-SA is allowed only as its own file.
 const NON_COMMERCIAL = /-NC-/;
-export const DATA_ALLOW = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0', 'CC-BY-SA-3.0', 'ODbL-1.0', 'CC-BY-NC-3.0-IGO', 'BSD-3-Clause', 'BSD-2-Clause', 'MIT', 'Apache-2.0', 'LicenseRef-ESA-public-use', 'LicenseRef-Public-Domain'];
-const SHARE_ALIKE = /^CC-BY-SA-|^ODbL/;
+export const DATA_ALLOW = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0', 'CC-BY-SA-3.0', 'ODbL-1.0', 'CC-BY-NC-3.0-IGO', 'CC-BY-NC-SA-4.0', 'BSD-3-Clause', 'BSD-2-Clause', 'MIT', 'Apache-2.0', 'LicenseRef-ESA-public-use', 'LicenseRef-Public-Domain'];
+const SHARE_ALIKE = /-SA-|^ODbL/;
 const REQUIRED_TEXTS = ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'DejaVu-LICENSE.txt'];
 let bad = 0;
 const fail = (m) => { console.error(m); bad++; };
@@ -26,6 +26,19 @@ for (const f of tracked) {
 // 2. sources.json
 for (const f of tracked.filter((x) => x.endsWith('sources.json'))) {
   const j = JSON.parse(readFileSync(f, 'utf8'));
+  // the mirror release (ADR 0015): a named release, and every mirrored file pinned by a sha256 and covered by a licence entry
+  if (j.mirror) {
+    if (!/^[\w.-]+\/[\w.-]+$/.test(j.mirror.repo ?? '')) fail(`${f}: mirror.repo is not owner/name`);
+    if (!/^data-sources-\d{4}-\d{2}$/.test(j.mirror.tag ?? '')) fail(`${f}: mirror.tag must look like data-sources-YYYY-MM`);
+    const names = new Set();
+    for (const s of j.sources ?? []) for (const d of s.downloads ?? []) {
+      if (!s.license || !s.spdx) fail(`${f}: ${d.file} is mirrored but source ${s.id} has no licence entry`);
+      if (!/^[0-9a-f]{64}$/.test(d.sha256 ?? '')) fail(`${f}: ${d.file} is mirrored and needs its pinned sha256`);
+      if (names.has(d.file) || /[\/]/.test(d.file)) fail(`${f}: mirrored file name ${d.file} is duplicated or has a path`);
+      names.add(d.file);
+      if (s.license_file && NON_COMMERCIAL.test(s.spdx) && !existsSync(f.replace(/[^/]*$/, '') + s.license_file)) fail(`${f}: licence file ${s.license_file} of source ${s.id} is missing`);
+    }
+  }
   for (const s of j.sources ?? []) {
     const id = s.id ?? '(no id)';
     if (!s.license || !s.spdx || !s.license_url) fail(`${f}: source ${id} needs license, spdx and license_url`);

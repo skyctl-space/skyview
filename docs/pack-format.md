@@ -15,6 +15,7 @@ pack/
   names.svn              proper names of stars
   lines.svl              constellation figures, boundaries, names
   objects.svo            deep-sky objects (its own licence)
+  images-dss2-red.svi    small pictures of objects with their WCS (its own licence; optional)
   licenses/              one text file per licence in the pack
 ```
 
@@ -53,7 +54,7 @@ File names are chosen by the manifest; the names above are the convention. Binar
 ```
 
 - `generated` is a date taken from the packer's source manifest, **not from the clock**, so two builds give the same bytes.
-- `files[].role`: `stars`, `names`, `objects`, `lines` (a reader ignores other roles) and `license` (a text file to show).
+- `files[].role`: `stars`, `names`, `objects`, `lines`, `images` (a reader ignores other roles) and `license` (a text file to show).
 - `files[].sources` names entries of `sources`; `files[].spdx` is the licence of the file as a whole (the most restrictive of its sources).
 - `optional: true` marks layers a client may skip (deeper stars). `synthetic: true` marks generated, not observed, data: a host must say so on screen, and the manifest `notice` carries the sentence. A source with `non_commercial: true` (for example CC BY-NC) is shown as such in a host's credits.
 - `sha256` and `bytes` are of the file as stored. A reader checks both before parsing and refuses a mismatch (a damaged file is a message, not a crash).
@@ -111,7 +112,38 @@ strings            UTF-8; a record's string is its identifiers and names joined 
 - Search matches any string of the record ("NGC 224", "M 31", "Andromeda Galaxy"). Identifier spelling: catalogue, a space, the number ("NGC 224", "M 13", "IC 1396").
 - Objects are not tiled: tens of thousands of records are a few hundred kilobytes. Tiling them is a possible version 2.
 
-## 8. Licences: how a pack stays honest
+## 8. Images (`SVIM`)
+
+Small cutouts of the sky, one per object, each with the world coordinate system (WCS) that places it at its true position, size and orientation. For framing: the field rectangle sits over the picture at its real scale. The pictures have their own source and licence, so they are a file of their own (`images-dss2-red.svi`, role `images`, `optional: true`).
+
+```
+header, 16 bytes   "SVIM" u16 version u16 flags | u32 count | u32 strings_len
+records            count x 36 bytes:
+                   u32 ra_q | u32 dec_q            sky position of the image centre (section 2)
+                   u32 scale_uas                   scale at the centre, micro-arc-seconds per pixel
+                   i32 rot_e4                      rotation, 1e-4 degrees
+                   u16 width | u16 height          pixels
+                   u32 data_off | u32 data_len     the encoded image, an offset into the data area
+                   u32 str_off | u16 str_len       names, TAB separated, primary first (like objects)
+                   u8 format (1 = WebP) | u8 band (0 red, 1 blue, 2 infrared, 3 other)
+strings            UTF-8
+data               the encoded images, one after the other
+```
+
+**The WCS.** The reference point is the **centre of the image** (`width / 2`, `height / 2` in pixel-edge coordinates: x to the right, y downwards, the top-left corner is `(0, 0)`). The projection is gnomonic (TAN), east to the left when the rotation is 0 (the sky as seen from inside, like every chart). With `dx = x - width/2` (right), `dy = height/2 - y` (up), `s` the scale in degrees and `r` the rotation, the tangent-plane offsets in degrees (`xi` east, `eta` north) are
+
+```
+xi  = -s (cos r * dx + sin r * dy)
+eta =  s (cos r * dy - sin r * dx)
+```
+
+then the usual inverse gnomonic projection gives RA and Dec. A positive rotation turns north counter-clockwise from the top of the picture. This is the FITS `CD` matrix `R(r) * diag(-s, s)`: a cutout's header converts to it exactly (a mirrored image, east to the right, is not carried). `skyview_core::packfmt::images::Wcs` has the maths (`pixel_to_sky`, `sky_to_pixel`), with a round-trip property test.
+
+**Limits a reader enforces** (a file that breaks one is an error, never drawn): at most 50,000 images; width and height 1 to 4096 and at most 8.4 million pixels; scale 0.05 to 600 arc-seconds per pixel; rotation within -180 to 180 degrees; no side longer than 10 degrees on the sky; one data blob at most 8 MiB; every number finite; a name for each image; and the encoded image must be a WebP (lossy, lossless or extended) whose header says the stated width and height. The reader never decodes the picture (the host does, with the platform's decoder); it only checks the header.
+
+**The DSS2 red set** (`skyview-packer`): the Messier and Caldwell objects (OpenNGC identifiers `M n` and `C n`, 248 objects with the planetary nebulae) and the 30 brightest planetary nebulae that are neither (by V magnitude, ties by name). Each is a cutout of the STScI DSS2 red survey, **centred on the object, the side twice its major axis, at least 6 and at most 60 arc-minutes** (the service's limit; 6 when OpenNGC has no size). The cutout is cropped square around the reference pixel, reduced to **256 x 256** by exact area averaging, stretched (black at the 1st percentile, white at the 99.8th, then the soft curve `y = (1 + k) x / (1 + k x)`, `k = 12`), saved as grey, lossy **WebP at quality 75** (libwebp, fixed by `Cargo.lock`), and its WCS is the cutout's own TAN header (centre, scale from the `CD` matrix times the reduction, rotation, usually about 1 degree for POSS-II plates). The stretch uses only `+ - * /`, so two runs give the same bytes on any machine. The quality trade-off is in [data sources](data-sources.md).
+
+## 9. Licences: how a pack stays honest
 
 Each source has its own terms; the manifest records them per source and per file, and the packer's `sources.json` records them at the source with the date they were read (see [data sources](data-sources.md)).
 
@@ -123,15 +155,17 @@ Each source has its own terms; the manifest records them per source and per file
 4. A host that ships the pack shows the attribution of every source it uses (the manifest has the credit lines), and ships the licence texts next to the files.
 5. A user who wants a pack without share-alike data simply leaves out the objects file: the format works without it.
 
+**Non-commercial data** (the ESA stars, CC BY-NC 3.0 IGO; the DSS2 pictures, CC BY-NC-SA 4.0) are separate files, marked `non_commercial` in the manifest, with their own licence text and credit line, and the packer builds them only with `--allow-non-commercial`. The DSS pictures are also share-alike: the file is an adaptation and stays CC BY-NC-SA 4.0 as a whole. Neither is merged with another source.
+
 This is the maintainers' reading, not legal advice.
 
-## 9. Compatibility
+## 10. Compatibility
 
 - `format_version` 1 is this document. A reader accepts exactly the versions it knows and says so otherwise.
 - New optional manifest keys and new file roles can appear in 1.x; readers ignore what they do not know. A change of a binary layout is a new file version (and a new magic if the structure changes).
 - `pack_version` is the data's own version; a newer pack replaces files whose sha256 changed.
 
-## 10. The reader and the host interface
+## 11. The reader and the host interface
 
 The core never fetches. The host does, and feeds the bytes (`skyview_core::packfmt::PackReader`):
 
@@ -144,6 +178,6 @@ For a partial load: fetch `stars::prefix_len(order)` bytes of a layer, `stars::p
 
 **Safety rules for a reader** (the reference reader and its tests follow them): never index without a bounds check; compare every count with the bytes that remain before allocating; refuse unknown versions; verify sha256 before parsing when a manifest is present; drop non-finite or out-of-range values (the fixed-point encoding makes them impossible for coordinates); cap string lengths; skip a record that has no usable name or magnitude rather than invent one. `crates/skyview-core/tests/packfmt.rs` runs property tests with arbitrary and mutated bytes.
 
-## 11. Reproducible builds
+## 12. Reproducible builds
 
 The packer writes only what is in its inputs: no timestamps, sorted rows, fixed number formatting. `generated` comes from the sources manifest. Two runs on the same downloads give the same sha256 for every file.

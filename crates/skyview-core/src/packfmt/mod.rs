@@ -6,6 +6,7 @@
 use std::fmt;
 
 pub mod healpix;
+pub mod images;
 pub mod lines;
 pub mod manifest;
 pub mod names;

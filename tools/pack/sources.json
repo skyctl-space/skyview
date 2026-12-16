@@ -4,7 +4,14 @@
     "pack_version": "2026.12.1",
     "generated": "2026-12-16",
     "notice": "The skyview code is MIT. The sky data packs carry their own licences, listed per file, and you must follow them; the star data is ESA CC BY-NC 3.0 IGO.",
-    "notice_synthetic": "The star field of this pack is SYNTHETIC (generated, not observed): it is for tests and goldens only, not a real sky. Constellation figures, named stars and deep-sky objects are real data with their own licences, listed per file."
+    "notice_synthetic": "The star field of this pack is SYNTHETIC (generated, not observed): it is for tests and goldens only, not a real sky. Constellation figures, named stars and deep-sky objects are real data with their own licences, listed per file.",
+    "notice_images": "The sky pictures are DSS2, CC BY-NC-SA 4.0."
+  },
+  "mirror": {
+    "repo": "skyctl-space/skyview",
+    "tag": "data-sources-2026-12",
+    "readme": "README-data-sources.md",
+    "note": "The source files exactly as fetched, pinned by the sha256 here; the packer asks this release first and the upstream URL only when the release has no such file (docs/data-sources.md, ADR 0015)."
   },
   "sources": [
     {
@@ -243,6 +250,32 @@
           "sha256": "cde7883b9050a1104f4ac19a1572aafd6e5d7323b68351aaf51fbf4beba54966"
         }
       ]
+    },
+    {
+      "id": "dss2-red",
+      "name": "Digitized Sky Survey 2, red (POSS-II F, UKSTU R): cutouts from the STScI service",
+      "kind": "images",
+      "url": "https://archive.stsci.edu/dss/",
+      "spdx": "CC-BY-NC-SA-4.0",
+      "license": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International",
+      "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "license_file": "licenses/LICENSE-DATA-images-DSS2.txt",
+      "non_commercial": true,
+      "separate_file": true,
+      "attribution": "Credit: Digitized Sky Survey (DSS2 red), STScI/NASA. Plates: POSS-II (c) California Institute of Technology and UK Schmidt (c) Anglo-Australian Observatory Board / UK SERC/PPARC, distributed by agreement. CC BY-NC-SA 4.0. Cutouts resampled and re-encoded by skyview.",
+      "retrieved": "2026-12-16",
+      "terms_read": "https://archive.stsci.edu/publishing/data-use, section GSC & DSS: \"may be used freely for all scientific, educational, and non-profit purposes including publication of scientific articles, textbooks, software applications, and websites. The use of these images and catalogs are covered under the Creative Commons Attribution-NonCommercial-ShareAlike license (CC BY-NC-SA 4.0); note that this license (among other stipulations) forbids the for-profit use of this data.\" The full section is in the licence file.",
+      "service": {
+        "url": "https://archive.stsci.edu/cgi-bin/dss_search",
+        "survey": "poss2ukstu_red",
+        "format": "fits, gzip",
+        "field_max_arcmin": 60,
+        "pause_ms": 1500,
+        "user_agent": "skyview-packer (github.com/skyctl-space/skyview)",
+        "usage": "the service page and its help state a 60 arcminute maximum and no rate limit; the packer is polite anyway: one request at a time, a pause between requests, a user agent with no personal details, results kept in the cache"
+      },
+      "cutouts": "tools/pack/dss2-red-cutouts.json",
+      "downloads": []
     }
   ],
   "excluded": [

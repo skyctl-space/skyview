@@ -1,0 +1,34 @@
+SKYVIEW IMAGE PACK: DATA LICENCE AND CREDIT
+===========================================
+
+This file belongs to the picture file of the skyview data pack (images-dss2-red.svi). It is NOT part of the MIT licence of the
+skyview code. The code is MIT. These data are not.
+
+Licence of the pictures:  Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (CC BY-NC-SA 4.0)
+Full legal code:          https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+Rights holders:           the plate holders named below; the digitised images are distributed by STScI by agreement
+
+What the licence allows: copying, redistributing and adapting these files for NON-COMMERCIAL purposes, with the credit below,
+and only under the same licence (share-alike). The pictures are an adaptation of the DSS data (a small cutout, resampled to
+256 x 256 pixels, stretched to grey, re-encoded as lossy WebP), so the file is licensed CC BY-NC-SA 4.0 as a whole.
+
+CREDIT (keep it with the data, and show it where the data are shown)
+    Credit: Digitized Sky Survey (DSS2 red), STScI/NASA. Plates: POSS-II (c) California Institute of Technology and
+    UK Schmidt (c) Anglo-Australian Observatory Board / UK SERC/PPARC, distributed by agreement. CC BY-NC-SA 4.0.
+    Cutouts resampled and re-encoded by skyview.
+
+What the file contains: for each Messier and Caldwell object and for the 30 brightest planetary nebulae of OpenNGC, one cutout of
+the DSS2 red survey (the STScI service, survey "poss2ukstu_red"), centred on the object, the side twice the object's major axis
+(at least 6 and at most 60 arc-minutes), with its WCS (centre, scale and rotation from the FITS header of the cutout). The
+format is in docs/pack-format.md, the build in docs/data-sources.md.
+
+Where the terms were read (2026-12-16; a note of what was read, not legal advice). STScI/MAST, "Data use", section "GSC & DSS",
+https://archive.stsci.edu/publishing/data-use (the page that https://archive.stsci.edu/dss/copyright.html now leads to):
+  "GSC & DSS The following collections are the products of a multi-institution collaboration, and are not in the public domain: Digitized Sky Survey (see DSS copyright holders below) Guide Star Catalogs (GSC) versions 1 and 2, which are derived from DSS images According to the original agreement between the observatories, NASA, and STScI/AURA, these data and derived products may be used freely for all scientific , educational , and non-profit purposes including publication of scientific articles, textbooks, software applications, and websites. The use of these images and catalogs are covered under the Creative Commons Attribution-NonCommercial-ShareAlike license ( CC BY-NC-SA 4.0 ); note that this license (among other stipulations) forbids the for-profit use of this data. DSS Copyright Holders The DSS data rights are held by the following institutions, depending on the survey plate material used. Southern Hemisphere Surveys observed prior to 1993 Southern Hemisphere Surveys were made with the UK Schmidt Telescope at the Anglo-Australian Observatory. Plates from these surveys have been digitized and compressed by the STScI. The digitized images are copyright (c) 1976-1993, jointly by the UK SERC/PPARC (formerly Science and Engineering Research Council/Particle Physics and Astronomy Research Council, and currently the Science and Technology Facilities Council), and are distributed herein by agreement. All Rights Reserved. Represented by the Wide Field Astronomy Unit at the Royal Observatory Edinburgh (ROE). Southern Hemisphere Surveys observed since 1993 The "Second Epoch Survey" of the southern sky was made by the Anglo-Australian Observatory (AAO) with the UK Schmidt Telescope. Plates from this survey have been digitized and compressed by the STScI. The digitized images are copyright (c) 1993-2004 by the Anglo-Australian Observatory Board, and are distributed herein by agreement. POSS-II Northern Hemisphere Surveys The compressed files of the "Palomar Observatory - Space Telescope Science Institute Digital Sky Survey" of the northern sky, based on scans of the Second Palomar Sky Survey are copyright (c) 1993-2003 by the California Institute of Technology and are distributed herein by agreement. POSS-I/Quick-V Northern Hemisphere Surveys All material not subject to one of the above copyright provisions is copyright (c) 1984-2004 by the Association of Universities for Research in Astronomy, Inc. Color DSS Images These derived images retain the data rights of all the original plates used to create them. GSC v1 and v2 Copyright These derived catalogs are copyright (c) 1984-2005 by the Association of Universities for Research in Astronomy, Inc. on behalf of all institutions involved in their construction. "
+The DSS service's own page (https://archive.stsci.edu/cgi-bin/dss_form) adds: "The Digitized Sky Survey copyright (c) 1994,
+Association of Universities for Research in Astronomy, Inc. All use subject to copyright notices given in the copyright summary.
+Copyright information specific to individual plates is provided in the downloaded FITS headers. Scientific citations of this data
+must include information given in the acknowledgements." STScI's separate acknowledgements page (https://archive.stsci.edu/dss/
+acknowledging.html) leads to the same Data use page now, and the acknowledgement text itself could not be retrieved on that date.
+
+THIS IS NOT LEGAL ADVICE. If it matters to you, read the licence and ask STScI or a lawyer.

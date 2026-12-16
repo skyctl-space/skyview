@@ -6,8 +6,8 @@ Layers, bottom to top: `skyview-core` (pure Rust) -> `skyview-render` (CPU raste
 
 Attributes (declarative state): `theme` (built-in name, JSON object, or `css`), `ra`, `dec`, `fov` (degrees; fov is the width of the element), `layers` (JSON, [layers reference](layers.md)), `cardinals` (`N,E,S,W` in the host's language), `mount-draggable`, `pack-base`, `fov-rect="w,h,rotation"` (degrees), `mount="ra,dec"` (absent: no crosshair, no rectangle), `selected` (object id), `pack` (URL of an SVP1 pack), `density`, `list-label` (the accessible list's name: the component contains no literal text).
 
-Properties and methods: `theme`, `refreshCssTheme()`, `bodies` (Moon, planets, Sun), `setView(ra, dec, fov)`, `fovDeg`, `getState()` (what is drawn, parsed JSON), `ready` (promise). Static helpers `SkyViewElement.coordsReady()`, `parseCoord(kind, text)` and `formatCoord(kind, deg, decimals)`: typed coordinates, see [coordinates](coordinates.md).
-
+<<<<<<< HEAD
+Properties and methods: `theme`, `refreshCssTheme()`, `bodies` (Moon, planets, Sun), `setView(ra, dec, fov)`, `setViewAltAz(alt, az, fov)`, `viewMode` (`'sky'` or `'horizon'`, see [layers](layers.md)), `fovDeg`, `getState()` (what is drawn, parsed JSON), `ready` (promise). Static helpers `SkyViewElement.coordsReady()`, `parseCoord(kind, text)` and `formatCoord(kind, deg, decimals)`: typed coordinates, see [coordinates](coordinates.md).
 Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-view` (`detail: SkyViewChange`, at most once per frame).
 
 `SkyPick = { id: number | null, is_body, ra_deg, dec_deg, x, y, dist_px }`. `id` is a star id from the pack, `1_000_000 + id` for a body, `null` for empty sky (then `ra_deg`/`dec_deg` are the sky point under the finger). This is the Go to payload.
@@ -15,6 +15,7 @@ Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-
 Types: `crates/skyview-wasm/js/sky-view.d.ts`.
 
 Landscape: property `landscape` (`{north_offset_deg, level_deg, tilt_deg, tilt_az_deg, opacity, brightness, pano}`, merged), `setLandscapeImage(bitmap, {vspanDeg})`, `clearLandscapeImage()`, event `sky-landscape`. See [layers](layers.md#landscape) and [landscapes](landscapes.md).
+Imagery: property `imagery` (`{opacity, brightness, contrast, framing_only}`, merged), read-only `images` (`{total, ready, drawn}`), `imageAt(x, y)`, event `sky-image` (a picture's texture is ready), attribute `no-images`. See [layers](layers.md#imagery).
 
 ## The wasm class `SkyView` (what the element calls)
 

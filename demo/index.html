@@ -103,6 +103,11 @@
     <input type="range" id="l-mag" min="3" max="12" step="0.5" value="8" aria-label="Star magnitude limit" data-testid="mag-limit" disabled>
     <output id="l-mag-out" class="muted"></output>
   </div>
+  <div class="viewmode" data-testid="view-controls">
+    <h3>View</h3>
+    <label class="sw"><input type="checkbox" id="v-skyfixed" data-testid="view-skyfixed"> Sky-fixed (north up, like a chart)</label>
+    <p class="muted" id="v-note" data-testid="view-note" role="status"></p>
+  </div>
   <div class="landscape" data-testid="landscape-controls">
     <h3>Landscape</h3>
     <label>Picture

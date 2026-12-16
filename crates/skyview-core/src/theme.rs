@@ -35,6 +35,8 @@ pub struct Theme {
     /// the landscape: with `landscape_mono` its luminance is multiplied by this colour (red only at night), else its own colours show
     pub landscape_tint: Rgb,
     pub landscape_mono: bool,
+    /// the picture colour of a cutout's brightest value (a grey picture is multiplied by it): white by day, red only at night
+    pub image_tint: Rgb,
     /// the label font (the host loads it; the CPU raster uses the pinned font file)
     pub font_family: String,
     /// label size in CSS px before `density`
@@ -83,6 +85,7 @@ impl Default for Theme {
             cardinal: h("#c8a078"),
             landscape_tint: [255, 255, 255],
             landscape_mono: false,
+            image_tint: [255, 255, 255],
             font_family: "SkyviewMono".into(),
             font_px: 9.0,
             density: 1.0,
@@ -117,6 +120,7 @@ impl Theme {
             cardinal: r(170),
             landscape_tint: [255, 0, 0],
             landscape_mono: true,
+            image_tint: [255, 0, 0],
             ..Theme::default()
         }
     }
@@ -229,6 +233,7 @@ impl Theme {
             self.ground,
             self.cardinal,
             self.landscape_tint,
+            self.image_tint,
         ];
         v.extend(self.star_spectral);
         v
