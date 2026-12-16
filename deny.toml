@@ -1,0 +1,34 @@
+# cargo-deny: licences, advisories, bans and sources for the Rust dependencies (CI: .github/workflows/licences.yml).
+[graph]
+targets = ["x86_64-unknown-linux-gnu", "wasm32-unknown-unknown", "aarch64-apple-darwin"]
+
+[licenses]
+# Everything not listed is denied (GPL, AGPL, LGPL, SSPL, unknown, unlicensed).
+allow = [
+  "MIT",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "ISC",
+  "Unicode-3.0",
+  # Zlib: needed by foldhash (hashbrown, used by fontdue), which is in the CPU-raster test build only; permissive
+  "Zlib",
+]
+confidence-threshold = 0.93
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+allow-wildcard-paths = true   # the workspace crates depend on each other by path
+
+[advisories]
+yanked = "deny"
+# a vulnerability is always an error; unmaintained crates are reported, not fatal
+unmaintained = "workspace"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

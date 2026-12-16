@@ -25,6 +25,8 @@ jobs:
           mkdir -p "skyview-$v" && cp examples/pkg/* "skyview-$v/"
           tar czf "skyview-$v.tgz" "skyview-$v"
           sha256sum "skyview-$v.tgz" > "skyview-$v.tgz.sha256"
+      - name: the tarball carries the licence texts
+        run: node scripts/check-licences.mjs --tarball "skyview-${GITHUB_REF_NAME#v}.tgz"
       - name: attach to the GitHub release (the only place it goes)
         env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release create "$GITHUB_REF_NAME" skyview-*.tgz skyview-*.tgz.sha256 --title "skyview ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag

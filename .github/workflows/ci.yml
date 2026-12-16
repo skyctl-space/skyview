@@ -55,6 +55,8 @@ jobs:
           w=$(gzip -9 -c examples/pkg/skyview_wasm_bg.wasm | wc -c); j=$(gzip -9 -c examples/pkg/skyview_wasm.js | wc -c)
           echo "wasm gzip $w (budget 150000), js gzip $j (budget 12000)"
           test "$w" -le 150000 && test "$j" -le 12000
+      - name: the package carries the licence texts
+        run: node scripts/check-licences.mjs --package examples/pkg
       - run: node scripts/wasm-hash.cjs
       - run: npx playwright install --with-deps chromium webkit
       - run: npx playwright test
