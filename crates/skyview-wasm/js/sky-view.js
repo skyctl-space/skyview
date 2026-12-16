@@ -26,7 +26,7 @@ export class SkyViewElement extends HTMLElement {
   dataSource = null;
   /** summary of the loaded pack (notice, synthetic, counts, sources) */
   packInfo = null;
-  #glCanvas = null; #pendingLandscape = null; #panoTex = null;
+  #glCanvas = null; #viewMode = null; #pendingLandscape = null; #panoTex = null;
   #pendingLayers = null; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
@@ -63,6 +63,7 @@ export class SkyViewElement extends HTMLElement {
     if (this.#bodies.length) this.#sv.set_bodies(JSON.stringify(this.#bodies));
     this.#applyTheme();
     if (this.#site) this.#sv.set_site(...this.#site);
+    if (this.#viewMode) this.#sv.set_view_mode(this.#viewMode);
     if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
     const loop = (t) => { if (!this.isConnected) return; this.#sv.tick(t); if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); } this.#raf = requestAnimationFrame(loop); };
@@ -174,6 +175,11 @@ export class SkyViewElement extends HTMLElement {
   /** the info of a star, object or constellation id (null if unknown) */
   info(id) { return this.#sv ? JSON.parse(this.#sv.info(id)) : null; }
   /** site for the horizon: latitude and local sidereal time, degrees */
+  /** 'horizon' (the zenith is up, the ground stays level; a drag turns the azimuth and changes the altitude) or 'sky' (the chart, north up; the default). The same place stays in view. A horizon view needs setSite. */
+  get viewMode() { return this.#sv ? this.#sv.view_mode() : (this.#viewMode ?? 'sky'); }
+  set viewMode(m) { this.#viewMode = m; if (this.#sv) this.#sv.set_view_mode(m); }
+  /** look at an altitude and azimuth (degrees) of the site */
+  setViewAltAz(altDeg, azDeg, fovDeg) { this.#sv.set_view_altaz(altDeg, azDeg, fovDeg); }
   setSite(latDeg, lstDeg) { this.#site = [latDeg, lstDeg]; this.#sv?.set_site(latDeg, lstDeg); }
   #setViewFromAttrs() { const g = (a, d) => (this.hasAttribute(a) ? +this.getAttribute(a) : d); this.#sv.set_view(g('ra', 60), g('dec', 20), g('fov', 60)); }
 

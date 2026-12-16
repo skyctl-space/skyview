@@ -162,7 +162,7 @@ test('the choice is remembered across reloads (by the demo, not the component), 
   expect(r).not.toHaveProperty('a_layer_from_the_future');
   expect(r.meridian).toBe(true);
   // the component itself stores nothing: only the demo's key exists
-  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['skyview-demo-layers']);
+  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['skyview-demo-layers'])  /* the view choice is written only when it is changed */;
 });
 
 test('keyboard: the switches are reachable with Tab and toggle with Space', async ({ page }) => {

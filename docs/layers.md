@@ -63,6 +63,10 @@ The `landscape` layer draws the ground and the skyline around the horizon; it ne
 - **State export.** `getState().landscape` has `textured`, `triangles`, `ground_triangles`, `opacity`, `brightness`; absent when nothing is drawn.
 - **Privacy.** The component never fetches or stores a landscape: the host gives it a decoded bitmap. A user's own photo stays on the device, see [landscapes](landscapes.md).
 
+## The view: horizon or sky-fixed
+
+`element.viewMode = 'horizon'` makes the view the one from the ground ([ADR 0013](adr/0013-horizon-view-the-ground-stays-level.md)): the zenith is up, the horizon is level, a horizontal drag turns the azimuth and a vertical drag changes the altitude, which is held between -10 and 89.99 degrees (no roll, no upside-down; at the zenith the azimuth keeps turning). `'sky'` (the default) is the chart, north up. It needs `setSite`; the same place stays in view when the mode changes. `setViewAltAz(alt, az, fov)` looks at a place of the local sky. `getView()` and the `sky-view` event carry `mode`, `az_deg`, `alt_deg` and `roll_deg` (how far the zenith is turned from up at the centre: always 0 in a horizon view). The demo switches to the horizon view when the Landscape layer is on and offers "Sky-fixed (north up)" to go back; it remembers the choice, the component does not.
+
 ## Tests
 
 `crates/skyview-core/tests/layers.rs` (every layer draws when on and leaves nothing when off, the id list, unknown ids, a property test that toggling a layer never changes the hit of the others), `crates/skyview-render/tests/layers.rs` (a CPU-raster golden hash per layer on and off, in `tests/golden/layers.txt`) and `tests/e2e/layers.spec.ts` (the demo's panel and the state export, on a phone and an iPhone viewport).

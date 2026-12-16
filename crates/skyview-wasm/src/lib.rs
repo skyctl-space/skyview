@@ -71,8 +71,10 @@ impl SkyView {
         Ok(())
     }
     pub fn set_view(&mut self, ra_deg: f64, dec_deg: f64, fov_deg: f64) {
-        self.view.ra0 = ra_deg.to_radians().rem_euclid(std::f64::consts::TAU);
-        self.view.dec0 = dec_deg.to_radians().clamp(-1.55, 1.55);
+        self.view.set_centre_eq(
+            ra_deg.to_radians().rem_euclid(std::f64::consts::TAU),
+            dec_deg.to_radians().clamp(-1.55, 1.55),
+        );
         self.view.set_fov_deg(fov_deg.clamp(0.2, 170.0));
         self.dirty = true;
     }
@@ -223,19 +225,61 @@ impl SkyView {
             "files": m.files.iter().map(|f| serde_json::json!({"path": f.path, "role": f.role, "bytes": f.bytes, "spdx": f.spdx, "synthetic": f.synthetic})).collect::<Vec<_>>()
         }).to_string())
     }
-    /// The centre and size of the view: JSON `{ra_deg, dec_deg, fov_deg}`.
+    /// The centre and size of the view: JSON `{ra_deg, dec_deg, fov_deg, mode, az_deg, alt_deg, roll_deg}`. `mode` is "horizon" or
+    /// "sky"; `roll_deg` is how far the zenith is turned from straight up at the centre (always 0 in a horizon view).
     pub fn view_json(&self) -> String {
+        let (ra, dec) = self.view.centre_eq();
+        let (alt, az) = self.view.centre_altaz(self.scene.lat, self.scene.lst);
         format!(
-            "{{\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"fov_deg\":{:.5}}}",
-            self.view.ra0.to_degrees().rem_euclid(360.0),
-            self.view.dec0.to_degrees(),
-            self.view.fov_deg()
+            "{{\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"fov_deg\":{:.5},\"mode\":\"{}\",\"az_deg\":{:.5},\"alt_deg\":{:.5},\"roll_deg\":{:.6}}}",
+            ra.to_degrees().rem_euclid(360.0),
+            dec.to_degrees(),
+            self.view.fov_deg(),
+            self.view_mode(),
+            az.to_degrees(),
+            alt.to_degrees(),
+            self.view.roll_deg(self.scene.lat, self.scene.lst)
         )
+    }
+    /// "horizon" (the zenith is up, the ground stays level: a drag turns the azimuth and changes the altitude) or "sky" (the chart:
+    /// north is up). Looks at the same place after the change.
+    pub fn view_mode(&self) -> String {
+        match self.view.frame {
+            skyview_core::Frame::Horizon { .. } => "horizon".into(),
+            _ => "sky".into(),
+        }
+    }
+    pub fn set_view_mode(&mut self, mode: &str) -> Result<(), JsValue> {
+        let f = match mode {
+            "horizon" => skyview_core::Frame::Horizon {
+                lat: self.scene.lat,
+                lst: self.scene.lst,
+            },
+            "sky" => skyview_core::Frame::Equatorial,
+            _ => return Err(JsValue::from_str("mode is horizon or sky")),
+        };
+        self.view.set_frame(f);
+        self.dirty = true;
+        self.view_changed = true;
+        Ok(())
+    }
+    /// Look at an altitude and azimuth of the site, degrees (the altitude is held between -10 and just under 90 in a horizon view).
+    pub fn set_view_altaz(&mut self, alt_deg: f64, az_deg: f64, fov_deg: f64) {
+        self.view.set_centre_altaz(
+            alt_deg.to_radians(),
+            az_deg.to_radians(),
+            self.scene.lat,
+            self.scene.lst,
+        );
+        self.view.set_fov_deg(fov_deg.clamp(0.2, 170.0));
+        self.dirty = true;
+        self.view_changed = true;
     }
     /// Site for the horizon: latitude and local sidereal time, degrees.
     pub fn set_site(&mut self, lat_deg: f64, lst_deg: f64) {
         self.scene.lat = lat_deg.clamp(-90.0, 90.0).to_radians();
         self.scene.lst = lst_deg.to_radians().rem_euclid(std::f64::consts::TAU);
+        self.view.set_site(self.scene.lat, self.scene.lst);
         self.dirty = true;
     }
     /// Search by name or identifier: JSON `[{id, kind, matched, label, ra_deg, dec_deg}]`.
@@ -328,10 +372,13 @@ impl SkyView {
             emit(
                 &self.on_event,
                 format!(
-                    "{{\"type\":\"view\",\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"fov_deg\":{:.4}}}",
-                    self.view.ra0.to_degrees(),
-                    self.view.dec0.to_degrees(),
-                    self.view.fov_deg()
+                    "{{\"type\":\"view\",\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"fov_deg\":{:.4},\"mode\":\"{}\",\"az_deg\":{:.5},\"alt_deg\":{:.5}}}",
+                    self.view.centre_eq().0.to_degrees(),
+                    self.view.centre_eq().1.to_degrees(),
+                    self.view.fov_deg(),
+                    self.view_mode(),
+                    self.view.centre_altaz(self.scene.lat, self.scene.lst).1.to_degrees(),
+                    self.view.centre_altaz(self.scene.lat, self.scene.lst).0.to_degrees()
                 ),
             );
         }

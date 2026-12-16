@@ -207,7 +207,17 @@ function syncLayerUI() {
   const r = $<HTMLInputElement>('l-mag'); r.disabled = auto; if (!auto) r.value = String(st.mag_limit);
   $('l-mag-out').textContent = auto ? 'auto' : `${st.mag_limit}`;
 }
-function setLayers(o: SkyLayers) { sky.layers = o; saveLayers(); syncLayerUI(); }
+function setLayers(o: SkyLayers) { sky.layers = o; saveLayers(); syncLayerUI(); applyViewMode(); }
+// ---- the view: with the landscape on the ground stays level (horizon view); "sky-fixed" is the chart, north up. Remembered by the demo only ----
+const VIEW_KEY = 'skyview-demo-view';
+const VIEW = { skyFixed: (() => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}').skyFixed === true; } catch { return false; } })() };
+function applyViewMode() {
+  const want = !VIEW.skyFixed && sky.layers.landscape ? 'horizon' : 'sky';
+  if (sky.viewMode !== want) sky.viewMode = want;
+  $<HTMLInputElement>('v-skyfixed').checked = VIEW.skyFixed;
+  $('v-note').textContent = want === 'horizon' ? 'Horizon view: the ground stays level; drag to turn and tilt.' : VIEW.skyFixed ? 'Sky-fixed: north is up.' : 'Sky-fixed: north is up (the landscape layer is off).';
+}
+$('v-skyfixed').onchange = () => { VIEW.skyFixed = $<HTMLInputElement>('v-skyfixed').checked; try { localStorage.setItem(VIEW_KEY, JSON.stringify(VIEW)); } catch { /* nothing to remember */ } applyViewMode(); };
 function buildLayerUI() {
   defs = sky.layerDefs;
   const box = $('l-groups');
@@ -323,7 +333,7 @@ addEventListener('online', setOnline); addEventListener('offline', setOnline);
 // ---- start ----
 applyTheme(); applyField(); applySite(); setMount(S.mount.ra, S.mount.dec); renderCard();
 void loadLandscapes();
-sky.ready.then(() => { sky.layers = { ...Object.fromEntries(sky.layerDefs.map((d) => [d.id, d.default])), horizon_fill: false, ...loadLayers() }; buildLayerUI(); applySite(); });
+sky.ready.then(() => { sky.layers = { ...Object.fromEntries(sky.layerDefs.map((d) => [d.id, d.default])), horizon_fill: false, ...loadLayers() }; buildLayerUI(); applySite(); applyViewMode(); });
 
 // the state export tests read: what the host knows, not pixels
 (window as unknown as { demoState: () => unknown }).demoState = () => ({
@@ -332,6 +342,7 @@ sky.ready.then(() => { sky.layers = { ...Object.fromEntries(sky.layerDefs.map((d
   fov: sky.getView().fov_deg, view: sky.getView(), pack: S.pack && { synthetic: S.pack.synthetic, stars: S.pack.stars, objects: S.pack.objects, constellations: S.pack.constellations },
   site: { lat: num('s-lat'), lon: num('s-lon'), time: $<HTMLInputElement>('s-time').value },
   layers: sky.layers,
+  viewMode: { mode: sky.viewMode, skyFixed: VIEW.skyFixed },
   landscape: { choice: LS.choice, note: LS.note, loaded: LS.loaded, ...sky.landscape },
   sky: sky.getState(),
 });
