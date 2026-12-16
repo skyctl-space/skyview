@@ -26,6 +26,8 @@ skyview itself is MIT (see `LICENSE`). It bundles one font and links these Rust 
 
 The CPU raster (tiny-skia, fontdue, the font) is compiled into the test build only; the release package contains the WebGL2 renderer and the core.
 
+The pack builder (`skyview-packer`, a tool: not in the package) also uses flate2 (MIT OR Apache-2.0) and `webp` (MIT OR Apache-2.0) with `libwebp-sys` (MIT), which compiles Google's libwebp (BSD-3-Clause) to encode the pictures; the tests use `image-webp` (MIT OR Apache-2.0) to make small test images.
+
 ## npm packages (development and tests only; none ships in the package)
 
 React 18 and React DOM (MIT, used by the example), esbuild (MIT), TypeScript (Apache-2.0), binaryen (Apache-2.0, the `wasm-opt` tool), Playwright (Apache-2.0), pngjs (MIT).
@@ -34,4 +36,4 @@ React 18 and React DOM (MIT, used by the example), esbuild (MIT), TypeScript (Ap
 
 Not part of the code or of the release package. Each source, its licence as read, and the sources refused are in [docs/data-sources.md](docs/data-sources.md) and `tools/pack/sources.json`; `scripts/check-licences.mjs` fails the build if a source has no explicit licence on the allow-list. Share-alike data (OpenNGC, CC BY-SA 4.0) is a file of its own with its own licence text.
 
-**The code is MIT; the data packs are not.** Each data file keeps its own licence (listed per file in `manifest.json`): stars from ESA's Hipparcos and Tycho-2 catalogues are CC BY-NC 3.0 IGO, credit "ESA" (`LICENSE-DATA-stars-ESA.txt`); objects are OpenNGC, CC BY-SA 4.0; star names are the IAU's, CC BY; constellation figures are d3-celestial, BSD-3-Clause. [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). Not legal advice.
+**The code is MIT; the data packs are not.** Each data file keeps its own licence (listed per file in `manifest.json`): stars from ESA's Hipparcos and Tycho-2 catalogues are CC BY-NC 3.0 IGO, credit "ESA" (`LICENSE-DATA-stars-ESA.txt`); the sky pictures are cutouts of the Digitized Sky Survey (STScI), CC BY-NC-SA 4.0 (`LICENSE-DATA-images-DSS2.txt`); objects are OpenNGC, CC BY-SA 4.0; star names are the IAU's, CC BY; constellation figures are d3-celestial, BSD-3-Clause. [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). Not legal advice.
