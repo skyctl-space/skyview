@@ -1,0 +1,1493 @@
+{
+  "survey": "poss2ukstu_red",
+  "cutouts": [
+    {
+      "file": "dss2r-C14.fits.gz",
+      "name": "C 14",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=35.17500&d=+57.13750&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5a4356c2f44bea71ce8009b45bbfe085bde918a4662bc8d678d26b9bfc27e37e"
+    },
+    {
+      "file": "dss2r-C41.fits.gz",
+      "name": "C 41",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=66.72500&d=+15.86667&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "3ba658958b3e23c383fb4dc8d18acd3add5add6fe68d901f497ebf0ea049d43a"
+    },
+    {
+      "file": "dss2r-C9.fits.gz",
+      "name": "C 9",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=344.47500&d=+62.51833&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "2e8e48ffb4023be717010ce4ac30f79c95e05cec667733aba773516a8d1f4dd3"
+    },
+    {
+      "file": "dss2r-C99.fits.gz",
+      "name": "C 99",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=187.82917&d=-63.74333&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "a3355b42dc3dd5926b41f346fc6728957c8dfde970b0fdae449aa7034a7fb83f"
+    },
+    {
+      "file": "dss2r-IC1297.fits.gz",
+      "name": "IC 1297",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=289.34750&d=-39.61306&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "feb2f2d617c0df693621826a01c3136f549be630bf74b98b025cdaf6ce2942a7"
+    },
+    {
+      "file": "dss2r-IC1613.fits.gz",
+      "name": "IC 1613",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=16.19912&d=+2.11778&e=J2000&h=36.6&w=36.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5045f6c13d4ccdfc12522bf53ca67e7a40773aac7885ba1dab65bfb4fcd8f3e0"
+    },
+    {
+      "file": "dss2r-IC2149.fits.gz",
+      "name": "IC 2149",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=89.09954&d=+46.10478&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "aefe286b5459e9446f17e0fe92243191711ed44afcd743b188dd41e988cc9b93"
+    },
+    {
+      "file": "dss2r-IC2165.fits.gz",
+      "name": "IC 2165",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=95.42792&d=-12.98722&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "1245f2502299c0669127d75601f2883a6775ee5c1e0ce8f45e49d5683e9b5202"
+    },
+    {
+      "file": "dss2r-IC2391.fits.gz",
+      "name": "IC 2391",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=130.13283&d=-53.03547&e=J2000&h=58.2&w=58.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0e9d6bfae05f44e410dbbf8cf145263cc572dec61ac4e8469d7b686efc0b63d6"
+    },
+    {
+      "file": "dss2r-IC2448.fits.gz",
+      "name": "IC 2448",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=136.77608&d=-69.94183&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "110c4dc07349fb77e796de307b8f571854c8ebeb09afe11eaff1e769419d82fa"
+    },
+    {
+      "file": "dss2r-IC2501.fits.gz",
+      "name": "IC 2501",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=144.69658&d=-60.09186&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "52e16ea9474e6f14df6769f27995aca9aa56f18ea2ebeac0f2abc922eb1a9d82"
+    },
+    {
+      "file": "dss2r-IC2553.fits.gz",
+      "name": "IC 2553",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=152.33696&d=-62.61369&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "4ba29d25e0cb8baebf5d06608ad36b46510f9d9b38da27b2e6efe070079dc887"
+    },
+    {
+      "file": "dss2r-IC2602.fits.gz",
+      "name": "IC 2602",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=160.73946&d=-64.39419&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "fb34cbd68f581730dc241d55ebf6f252ccd3b6172cfec97845e3369687e1a4ea"
+    },
+    {
+      "file": "dss2r-IC2944.fits.gz",
+      "name": "IC 2944",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=173.94554&d=-63.01983&e=J2000&h=14.4&w=14.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "603e6a11669d442ca6b308d2dc852121c8a803b2061d97e06bb8bcf58876ca24"
+    },
+    {
+      "file": "dss2r-IC342.fits.gz",
+      "name": "IC 342",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=56.70208&d=+68.09636&e=J2000&h=39.5&w=39.5&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "1b80b8a239b0e8db05e1a297f11c21bcd1a4e2a8701afc29ab5e66e90733a6e8"
+    },
+    {
+      "file": "dss2r-IC3568.fits.gz",
+      "name": "IC 3568",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=188.27825&d=+82.56392&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "1a86e0ce9fc532391bbdf7d30d3e6f855c6a7833e83c36e98624332f6551a7cd"
+    },
+    {
+      "file": "dss2r-IC405.fits.gz",
+      "name": "IC 405",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=79.12283&d=+34.35617&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "a7709340ba9669a26f6bfe888cf633917adb17f1b769d09a85094d773bd4edf9"
+    },
+    {
+      "file": "dss2r-IC418.fits.gz",
+      "name": "IC 418",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=81.86746&d=-12.69728&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "45c3e1a4cea259265b34914443e6b56c5b6664957bd468f46a000827703325b0"
+    },
+    {
+      "file": "dss2r-IC4191.fits.gz",
+      "name": "IC 4191",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=197.19679&d=-67.64375&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "ca29a8d10ac575e59983fc2b08008ebc6b84f2b5fb9a08c29e02131875c678e9"
+    },
+    {
+      "file": "dss2r-IC4406.fits.gz",
+      "name": "IC 4406",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=215.61033&d=-44.15019&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5cccbda270ee88d56aed3650330efee81cbb9f231adbfc0cf3fac8ae14ccaf31"
+    },
+    {
+      "file": "dss2r-IC4593.fits.gz",
+      "name": "IC 4593",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=242.93542&d=+12.07139&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8a4900f81305e32d2712df94026f2cb3af16f039c16465b563f579981760594f"
+    },
+    {
+      "file": "dss2r-IC4715.fits.gz",
+      "name": "IC 4715",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=274.23383&d=-18.51456&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "faa838cfc8bb076c1c1d576c3c0ef8baef903a5d5366b1ed0f9b076536efea69"
+    },
+    {
+      "file": "dss2r-IC4725.fits.gz",
+      "name": "IC 4725",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=277.94488&d=-19.11494&e=J2000&h=28.2&w=28.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "af60cd2d9f98efb3dea3d30f056486010668012c340e3fc1a75c2f99dae5d7de"
+    },
+    {
+      "file": "dss2r-IC4776.fits.gz",
+      "name": "IC 4776",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=281.46125&d=-33.34306&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "f26badbd3d96d275dab5fcc07b86d8cc9e17c5376e4d95097634ace0ed5fa845"
+    },
+    {
+      "file": "dss2r-IC4997.fits.gz",
+      "name": "IC 4997",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=305.03667&d=+16.73167&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "b4457f1810288d9fb5c0b92dc735d895a2ee22aba1c70600ed0523096d73d919"
+    },
+    {
+      "file": "dss2r-IC5146.fits.gz",
+      "name": "IC 5146",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=328.36983&d=+47.26692&e=J2000&h=20.0&w=20.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "b1bd4181c759a38e1b2c414404f437104a9181433e0b15d17e8a725391ed887a"
+    },
+    {
+      "file": "dss2r-M40.fits.gz",
+      "name": "M 40",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=185.56708&d=+58.08444&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5ec7fd08a0c09dc84cf0f98c22a2c9af34725a42ab67793158b21653b336183d"
+    },
+    {
+      "file": "dss2r-Mel22.fits.gz",
+      "name": "Mel 22",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=56.86917&d=+24.10528&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "96188c44bc53b3cbaca2818208e7bada83634cbb9e7e03a2987578f8a3456e4c"
+    },
+    {
+      "file": "dss2r-NGC1039.fits.gz",
+      "name": "NGC 1039",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=40.53083&d=+42.74614&e=J2000&h=45.0&w=45.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "2b2f93e142e2462bdb047a769ba48c3b59ebe4b3f1b9a657b2bd7468354bf83b"
+    },
+    {
+      "file": "dss2r-NGC104.fits.gz",
+      "name": "NGC 104",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=6.02233&d=-72.08144&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "78e45675eeb2468c847bd5abf2fad3f1d653ee3f31d2bd94974238abeff5b8c6"
+    },
+    {
+      "file": "dss2r-NGC1068.fits.gz",
+      "name": "NGC 1068",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=40.66963&d=-0.01328&e=J2000&h=12.2&w=12.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "564553af15edebf82b5a53049d3ed8bc8640f492a627996cdc47b8194f86be52"
+    },
+    {
+      "file": "dss2r-NGC1097.fits.gz",
+      "name": "NGC 1097",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=41.57937&d=-30.27489&e=J2000&h=21.1&w=21.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "d01a80ed5f1ba550a517e9c29cbd33fd32249f6d32098f04f776d7d65ef045ed"
+    },
+    {
+      "file": "dss2r-NGC1261.fits.gz",
+      "name": "NGC 1261",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=48.06392&d=-55.21681&e=J2000&h=10.2&w=10.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8e3ea3eb4f7617a50fcb815ec47b814d2b5d781e1950588df373b43d124710b2"
+    },
+    {
+      "file": "dss2r-NGC1275.fits.gz",
+      "name": "NGC 1275",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=49.95067&d=+41.51169&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "ee7c0b825f5f4f26527d5c4145faa6e986984a1da48f2af2670978a1df7fb0fe"
+    },
+    {
+      "file": "dss2r-NGC1360.fits.gz",
+      "name": "NGC 1360",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=53.31104&d=-25.87172&e=J2000&h=12.8&w=12.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "694e04f28e4e081d4945507c50cf317bb91606fa6d5cc66e079cf4713fdc0519"
+    },
+    {
+      "file": "dss2r-NGC147.fits.gz",
+      "name": "NGC 147",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=8.30050&d=+48.50875&e=J2000&h=18.8&w=18.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "dea5ffc3e7c3ac40bc0271c913e163d385d48f8cdb7cb3daf8850f0b986719a6"
+    },
+    {
+      "file": "dss2r-NGC1514.fits.gz",
+      "name": "NGC 1514",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=62.32063&d=+30.77592&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "9c6258dd186f0be81aaba016d78e19cb00477873e8f93d2dfd74ce8c3f8159bb"
+    },
+    {
+      "file": "dss2r-NGC1535.fits.gz",
+      "name": "NGC 1535",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=63.56571&d=-12.73939&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "7e76deff52b69b7ff771274bd4daaf28aedd8467d38d1925f258fa105811d62c"
+    },
+    {
+      "file": "dss2r-NGC185.fits.gz",
+      "name": "NGC 185",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=9.74154&d=+48.33739&e=J2000&h=25.9&w=25.9&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "7e6f7c52bb3dc6e11f6de13873bcdc2e0ee212d923eb2993e7992f2595dd8dc3"
+    },
+    {
+      "file": "dss2r-NGC1851.fits.gz",
+      "name": "NGC 1851",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=78.52804&d=-40.04661&e=J2000&h=18.0&w=18.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "02d123b2facdeedff433eb495e6ad772acb0e2f3eb8be86c965593f4fbc08812"
+    },
+    {
+      "file": "dss2r-NGC188.fits.gz",
+      "name": "NGC 188",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=11.86471&d=+85.26964&e=J2000&h=35.4&w=35.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "a24d43a835e8a0d69a8fb9a1120a5e74a1af43083b4349434deb7fbd180ac4a1"
+    },
+    {
+      "file": "dss2r-NGC1904.fits.gz",
+      "name": "NGC 1904",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=81.04413&d=-24.52422&e=J2000&h=14.4&w=14.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8d99faf9377afe5442d712288f1134606b13f5ed66953c9f33a3737b424054b2"
+    },
+    {
+      "file": "dss2r-NGC1912.fits.gz",
+      "name": "NGC 1912",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=82.17704&d=+35.85492&e=J2000&h=19.2&w=19.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "a3d79789accb4e828512dd5550b6d3807a71da3dca79ae59bdcb2481861768c5"
+    },
+    {
+      "file": "dss2r-NGC1952.fits.gz",
+      "name": "NGC 1952",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=83.63321&d=+22.01447&e=J2000&h=16.0&w=16.0&f=fits&c=gz&fov=NONE&v3=",
+      "missing": "invalid gzip header"
+    },
+    {
+      "file": "dss2r-NGC1960.fits.gz",
+      "name": "NGC 1960",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=84.07392&d=+34.14075&e=J2000&h=14.4&w=14.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "b322f8005f3b4cb678c8aeb07c041f666aabc2f0f9c821378804e062ea01cee6"
+    },
+    {
+      "file": "dss2r-NGC1976.fits.gz",
+      "name": "NGC 1976",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=83.81867&d=-5.38967&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "cb630ca00386f2290ba763edf01514183c1b6aca7d78036e1a77bcdf7327e703"
+    },
+    {
+      "file": "dss2r-NGC1982.fits.gz",
+      "name": "NGC 1982",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=83.88075&d=-5.26747&e=J2000&h=40.0&w=40.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "3e6ea19c504c0322c86cc018e47c475a78768ee7024b1d7a8c47c40514e3f53d"
+    },
+    {
+      "file": "dss2r-NGC205.fits.gz",
+      "name": "NGC 205",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=10.09200&d=+41.68531&e=J2000&h=32.4&w=32.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "9794f386fd6717b46b23e7f7f01773bec15eba16f49b35e9af8acd822d22ded1"
+    },
+    {
+      "file": "dss2r-NGC2068.fits.gz",
+      "name": "NGC 2068",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=86.69092&d=+0.07931&e=J2000&h=9.0&w=9.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "bc0a782a61317060a38c30586067aebb857fcdfed1de8602bd5adeb2abfc5da6"
+    },
+    {
+      "file": "dss2r-NGC2070.fits.gz",
+      "name": "NGC 2070",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=84.67650&d=-69.10089&e=J2000&h=32.0&w=32.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "6023c7b41957b04db53339bdb5f9e326b8a674a9f8ba0d868874ad8b3a9bfd22"
+    },
+    {
+      "file": "dss2r-NGC2099.fits.gz",
+      "name": "NGC 2099",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=88.07646&d=+32.55300&e=J2000&h=22.8&w=22.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "69fd058db0866b3849411763f11907cfa7a2d53a4c0775a8f31ab65f365ee3ab"
+    },
+    {
+      "file": "dss2r-NGC2168.fits.gz",
+      "name": "NGC 2168",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=92.27108&d=+24.33864&e=J2000&h=48.0&w=48.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "f995f1401e661e6eeece7d0c98f5f7cf1b107c27789e587931530923795d9185"
+    },
+    {
+      "file": "dss2r-NGC221.fits.gz",
+      "name": "NGC 221",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=10.67429&d=+40.86528&e=J2000&h=15.5&w=15.5&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "abc8f41805ccd8c1f19e76ddbc8c72b1ece4fae27447f5f23483438269a1098e"
+    },
+    {
+      "file": "dss2r-NGC2238.fits.gz",
+      "name": "NGC 2238",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=97.66821&d=+5.01306&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "4ea14cdbc8af812b7d007c291fb27fba64e2c443a325e2331736098c400c031e"
+    },
+    {
+      "file": "dss2r-NGC2239.fits.gz",
+      "name": "NGC 2239",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=97.98150&d=+4.94294&e=J2000&h=18.6&w=18.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "f438c023d93507498b7f1765bf52167d75eed887e3940a67bdd12a48f960b943"
+    },
+    {
+      "file": "dss2r-NGC224.fits.gz",
+      "name": "NGC 224",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=10.68479&d=+41.26906&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "37c0bf40105a458885029832b2519c20038333094454435dfb35e7631954b9f6"
+    },
+    {
+      "file": "dss2r-NGC2261.fits.gz",
+      "name": "NGC 2261",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=99.78963&d=+8.74433&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "63e1489357bdd35eb76bac9bb43a564b216aa724ce385c93850f189ed143a0c7"
+    },
+    {
+      "file": "dss2r-NGC2287.fits.gz",
+      "name": "NGC 2287",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=101.49975&d=-20.75422&e=J2000&h=24.0&w=24.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "4303a408cfde64c0e4049865dba8c482f8c0e301255100c3fdf2ab977627489d"
+    },
+    {
+      "file": "dss2r-NGC2323.fits.gz",
+      "name": "NGC 2323",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=105.66863&d=-8.36403&e=J2000&h=28.2&w=28.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "ab6cfa3bffb2af3a3def19c6fada9aebd07d4cb6b3fd668557f959f37dbacdbc"
+    },
+    {
+      "file": "dss2r-NGC2360.fits.gz",
+      "name": "NGC 2360",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=109.42967&d=-15.64131&e=J2000&h=18.0&w=18.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0c169c9a50303853c1ce50e6f7aa0f0ff235a7f506d2c950ce59c5dbed0f04ee"
+    },
+    {
+      "file": "dss2r-NGC2362.fits.gz",
+      "name": "NGC 2362",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=109.67279&d=-24.95419&e=J2000&h=14.4&w=14.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "d1b03b210da91d90606af7047fded258eb81c4b0cc6f6e6226c2989d0a1576f3"
+    },
+    {
+      "file": "dss2r-NGC2392.fits.gz",
+      "name": "NGC 2392",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=112.29483&d=+20.91183&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "ae1b2d21b654932f2039eae33d4ed4ca9f77539d0025e6da8467c7a212711339"
+    },
+    {
+      "file": "dss2r-NGC2403.fits.gz",
+      "name": "NGC 2403",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=114.21417&d=+65.60256&e=J2000&h=39.9&w=39.9&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "c5675d7eab7c3f409622ad1cff351adadbd71a3bd754c899de72245f7616ed9d"
+    },
+    {
+      "file": "dss2r-NGC2419.fits.gz",
+      "name": "NGC 2419",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=114.53312&d=+38.87997&e=J2000&h=9.0&w=9.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "00f373986214af0fa3b795b989cb16063faf5af0ebe2e187df0fe632c9982318"
+    },
+    {
+      "file": "dss2r-NGC2422.fits.gz",
+      "name": "NGC 2422",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=114.14592&d=-14.48261&e=J2000&h=39.6&w=39.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "10d8c6c98d9197396a0e1a90359e9c7f14b780559dc14e4c3c334dbd02787ac0"
+    },
+    {
+      "file": "dss2r-NGC2437.fits.gz",
+      "name": "NGC 2437",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=115.44508&d=-14.81000&e=J2000&h=42.0&w=42.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "a28d91da83cdb08edda1b9b61cd9fc3dbee701c5bf4d563da5580b1dbbb6a6a8"
+    },
+    {
+      "file": "dss2r-NGC2440.fits.gz",
+      "name": "NGC 2440",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=115.48067&d=-18.20847&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "317365ecbd409197f4eea13f81c7765cb74be994067dac9bd41c18483a471642"
+    },
+    {
+      "file": "dss2r-NGC2447.fits.gz",
+      "name": "NGC 2447",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=116.12179&d=-23.85308&e=J2000&h=30.0&w=30.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "f08d35d5e4b97bddc0eadffb9e9e1db9c7733228583d8d40bdaed0652559dbf6"
+    },
+    {
+      "file": "dss2r-NGC246.fits.gz",
+      "name": "NGC 246",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=11.76400&d=-11.87194&e=J2000&h=8.2&w=8.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "cfe610f29cc1718aee36a8348ab307491e28e8828ffae18fd010825adce5a31b"
+    },
+    {
+      "file": "dss2r-NGC247.fits.gz",
+      "name": "NGC 247",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=11.78562&d=-20.76039&e=J2000&h=39.4&w=39.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "7c9d4d5ded989114248cd2218997c39e691d3cdf21a6f7f943cca1e8e2273a7a"
+    },
+    {
+      "file": "dss2r-NGC2477.fits.gz",
+      "name": "NGC 2477",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=118.04075&d=-38.53325&e=J2000&h=37.2&w=37.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "08bda824f3fa5756d98a76a82ff40981f69882fdbed80c7cc5085e636f9d61b4"
+    },
+    {
+      "file": "dss2r-NGC2506.fits.gz",
+      "name": "NGC 2506",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=120.00742&d=-10.76964&e=J2000&h=21.6&w=21.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "a38ad890b115c65027f3a5ad6dc312a14bafc795ef45324dd195c48ccf0d589e"
+    },
+    {
+      "file": "dss2r-NGC2516.fits.gz",
+      "name": "NGC 2516",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=119.52942&d=-60.75347&e=J2000&h=48.6&w=48.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "cb414d628ebd8d00f09ccc4d3daa839cc40b7d1c46615c035513eb4961059adf"
+    },
+    {
+      "file": "dss2r-NGC253.fits.gz",
+      "name": "NGC 253",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=11.88800&d=-25.28822&e=J2000&h=53.6&w=53.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "b18928f30e02084439663fb5f586070ea06db9358fe142e35a7b35f2f464d04e"
+    },
+    {
+      "file": "dss2r-NGC2548.fits.gz",
+      "name": "NGC 2548",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=123.42992&d=-5.75044&e=J2000&h=56.4&w=56.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "ae661279d8e982aa6eb80de948436120f7955ecf6da0ff3b75a32a7e101ddd35"
+    },
+    {
+      "file": "dss2r-NGC2632.fits.gz",
+      "name": "NGC 2632",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=130.09250&d=+19.67206&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "3d70b357c5904c64178bc8765aaa821aec8d188cabeede683e74118453b42172"
+    },
+    {
+      "file": "dss2r-NGC2682.fits.gz",
+      "name": "NGC 2682",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=132.83388&d=+11.81194&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "303a8defa766f1455b18be0e7bc261bb92de14792d07c3262f0d8804adffcb6f"
+    },
+    {
+      "file": "dss2r-NGC2775.fits.gz",
+      "name": "NGC 2775",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=137.58383&d=+7.03794&e=J2000&h=8.5&w=8.5&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0fb0b5543f3af541172bc1306e073ef2537c758dfcf51d72d879eb6c3ffde7c0"
+    },
+    {
+      "file": "dss2r-NGC2867.fits.gz",
+      "name": "NGC 2867",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=140.35404&d=-58.31167&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8598d7fe7fe51b41a8044cabbe94ea1c32c6edcb8976ca2942bd95236837316d"
+    },
+    {
+      "file": "dss2r-NGC300.fits.gz",
+      "name": "NGC 300",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=13.72283&d=-37.68439&e=J2000&h=38.8&w=38.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "7dad5d5546112a00457751a8fe5c84603b6fb90e99976c436a7ca5679227ee5b"
+    },
+    {
+      "file": "dss2r-NGC3031.fits.gz",
+      "name": "NGC 3031",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=148.88821&d=+69.06531&e=J2000&h=43.3&w=43.3&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8891241e68616f6da2c6e942b1bc0f60c06be4f7b28d0326da312294864c1ea0"
+    },
+    {
+      "file": "dss2r-NGC3034.fits.gz",
+      "name": "NGC 3034",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=148.96971&d=+69.67939&e=J2000&h=22.0&w=22.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "58ad14968e39009836746f0c65f4669b7e76759c1b17af3a1078546fb4dfa1cd"
+    },
+    {
+      "file": "dss2r-NGC3115.fits.gz",
+      "name": "NGC 3115",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=151.30825&d=-7.71858&e=J2000&h=14.2&w=14.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "02391da6dd73c5c3c3826ab8ecd223319b89c7aef412d5b97d0df677b355c61b"
+    },
+    {
+      "file": "dss2r-NGC3132.fits.gz",
+      "name": "NGC 3132",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=151.75721&d=-40.43658&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "3a2063b048eab6db042a96a82630909b2e0d375ae4a56d5c363ecec8b609a606"
+    },
+    {
+      "file": "dss2r-NGC3195.fits.gz",
+      "name": "NGC 3195",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=152.33742&d=-80.85858&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "6a25265d9f12b67aad6c43a9661b2bbac2074e86e3dbe198cf653f1078ab78a5"
+    },
+    {
+      "file": "dss2r-NGC3201.fits.gz",
+      "name": "NGC 3201",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=154.40317&d=-46.41122&e=J2000&h=19.2&w=19.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "236ac3c2821bf9d69bf560ae924df99be950910b8d468b6ea9269a3d816a98b8"
+    },
+    {
+      "file": "dss2r-NGC3211.fits.gz",
+      "name": "NGC 3211",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=154.46046&d=-62.67006&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0be8a368238107a55832612991f644216afc66df4a21eb26be2dd3df79b19094"
+    },
+    {
+      "file": "dss2r-NGC3242.fits.gz",
+      "name": "NGC 3242",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=156.19200&d=-18.64222&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "80f5e66b4260c45b56ff93480d002cf4cc83956fbeeadd9a2dfa2124484fe3ba"
+    },
+    {
+      "file": "dss2r-NGC3351.fits.gz",
+      "name": "NGC 3351",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=160.99042&d=+11.70381&e=J2000&h=14.5&w=14.5&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "3ace1784a0ed666e4ab0808821e1a1419fa70b215cbbb6556f22592763c763ca"
+    },
+    {
+      "file": "dss2r-NGC3368.fits.gz",
+      "name": "NGC 3368",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=161.69058&d=+11.81994&e=J2000&h=16.5&w=16.5&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "63e6d1178fe41a07b86576e625456f313245c20131d7c22d07d501006412a0b0"
+    },
+    {
+      "file": "dss2r-NGC3372.fits.gz",
+      "name": "NGC 3372",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=161.28554&d=-59.86669&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "30ec37543cdfaab93e24ae12c06514701f8bd320166fc568cf3e8734bcd2dcaf"
+    },
+    {
+      "file": "dss2r-NGC3379.fits.gz",
+      "name": "NGC 3379",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=161.95663&d=+12.58161&e=J2000&h=9.8&w=9.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "2704c2c3925b9a2d214a8a0cc535579b4e2de52f6b9f6b273947af260cb24bf4"
+    },
+    {
+      "file": "dss2r-NGC3532.fits.gz",
+      "name": "NGC 3532",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=166.44925&d=-58.77050&e=J2000&h=24.0&w=24.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "c70fe486f0c8b4d0597359c7fb91701b812bba8fa47e73b61452672c86136db8"
+    },
+    {
+      "file": "dss2r-NGC3556.fits.gz",
+      "name": "NGC 3556",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=167.87904&d=+55.67411&e=J2000&h=8.0&w=8.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "836ac6c962eb742d8037efa777ecdbeb17574e6ca6ead8b703babccf42b78962"
+    },
+    {
+      "file": "dss2r-NGC3587.fits.gz",
+      "name": "NGC 3587",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=168.69879&d=+55.01903&e=J2000&h=7.2&w=7.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "abbc863b239d3a54c05af3643395d9f86a6f0880996e6fc6bc054662eca2a57b"
+    },
+    {
+      "file": "dss2r-NGC362.fits.gz",
+      "name": "NGC 362",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=15.80929&d=-70.84822&e=J2000&h=17.4&w=17.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "dab24fe13c975ddcaf244a4a85a36360c0390423efa30322354dc018a43868f5"
+    },
+    {
+      "file": "dss2r-NGC3623.fits.gz",
+      "name": "NGC 3623",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=169.73300&d=+13.09236&e=J2000&h=15.3&w=15.3&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "71a62acd2c4a23b383c274094e57053292ed01749bc47470c867c30681a9c4d6"
+    },
+    {
+      "file": "dss2r-NGC3626.fits.gz",
+      "name": "NGC 3626",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=170.01587&d=+18.35683&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "bc434bc186a45fed8c5f408da9c4b365040dcb06e07acc69c358c224d42a0637"
+    },
+    {
+      "file": "dss2r-NGC3627.fits.gz",
+      "name": "NGC 3627",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=170.06233&d=+12.99153&e=J2000&h=20.6&w=20.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "bb918b98830987d2d4ae77d2f4d5676670cce3deb661da8c73a4e444596dfcee"
+    },
+    {
+      "file": "dss2r-NGC3766.fits.gz",
+      "name": "NGC 3766",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=174.05996&d=-61.60517&e=J2000&h=13.8&w=13.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "452e490633ee3ffeb1f747b7552431de73d291feb68e7ab75991ca343f54531f"
+    },
+    {
+      "file": "dss2r-NGC3918.fits.gz",
+      "name": "NGC 3918",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=177.57479&d=-57.18233&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "b22ef13ee94514bfcc9ad7c795ba30620364560ad732bd80c217e90397c9fa69"
+    },
+    {
+      "file": "dss2r-NGC3992.fits.gz",
+      "name": "NGC 3992",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=179.39992&d=+53.37453&e=J2000&h=16.1&w=16.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "ce63789e8221fb0e10b92225478929b13f2f2825b1170693632bd2a546670941"
+    },
+    {
+      "file": "dss2r-NGC40.fits.gz",
+      "name": "NGC 40",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=3.25429&d=+72.52194&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8fe0f461d8d0fb9ff28beacdc3060fd713766a8d5ef205ff932d33783048e674"
+    },
+    {
+      "file": "dss2r-NGC4038.fits.gz",
+      "name": "NGC 4038",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=180.47088&d=-18.86761&e=J2000&h=10.8&w=10.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "fa9322d727972ac2e91f20a3817b061e9078e3f9a808796c359734ee2028eef5"
+    },
+    {
+      "file": "dss2r-NGC4039.fits.gz",
+      "name": "NGC 4039",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=180.47296&d=-18.88619&e=J2000&h=10.7&w=10.7&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "11e68f3a117a4cff3d65f089e180a9cad150862d03c7519b812d68b738d89fe4"
+    },
+    {
+      "file": "dss2r-NGC4192.fits.gz",
+      "name": "NGC 4192",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=183.45121&d=+14.90033&e=J2000&h=22.1&w=22.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "a037084a81cc7c1c4a01dbf865553423a75562dc2380973df60d8eca59b7bfdf"
+    },
+    {
+      "file": "dss2r-NGC4236.fits.gz",
+      "name": "NGC 4236",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=184.17550&d=+69.46258&e=J2000&h=47.0&w=47.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "160d8e4fbfeadbbe4a77225f5631c1f7b6bc30368af9174697de4e3e0074b2ed"
+    },
+    {
+      "file": "dss2r-NGC4244.fits.gz",
+      "name": "NGC 4244",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=184.37358&d=+37.80711&e=J2000&h=32.4&w=32.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "515669082b4e676c2dd0614b59ace6870f1ef7f46d1aef8d3cb7f25ce1be619a"
+    },
+    {
+      "file": "dss2r-NGC4254.fits.gz",
+      "name": "NGC 4254",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=184.70667&d=+14.41650&e=J2000&h=10.1&w=10.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "556c80ae3ebd3c63211261c39ead4e1cb14c4b0b52fce7e823097d5af47d86a6"
+    },
+    {
+      "file": "dss2r-NGC4258.fits.gz",
+      "name": "NGC 4258",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=184.73958&d=+47.30397&e=J2000&h=34.0&w=34.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "118b811b68c00866c37e6e37206a4b4532a1fddcbdb5977f55a9752ce4cf5fee"
+    },
+    {
+      "file": "dss2r-NGC4303.fits.gz",
+      "name": "NGC 4303",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=185.47875&d=+4.47364&e=J2000&h=13.8&w=13.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "c4daf1c7b0f605845fb38769e13c46c06d1cca5a95fd1ef2d5829107a6dcaa0c"
+    },
+    {
+      "file": "dss2r-NGC4321.fits.gz",
+      "name": "NGC 4321",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=185.72846&d=+15.82181&e=J2000&h=12.2&w=12.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "e6a9ba102513de8891540c82936ab91c6178b7d266b11a8522c2d3e8e22bca58"
+    },
+    {
+      "file": "dss2r-NGC4372.fits.gz",
+      "name": "NGC 4372",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=186.43908&d=-72.65908&e=J2000&h=24.0&w=24.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "494ff2c403d7e19b33cad452eaf84ca0d5f1278a30a026f19f387f098c0966df"
+    },
+    {
+      "file": "dss2r-NGC4374.fits.gz",
+      "name": "NGC 4374",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=186.26558&d=+12.88697&e=J2000&h=14.8&w=14.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "4b1b074a9c4757c53d8c29e6d1ae9a83ab9ff6ff03dad245cb2e6753258956a5"
+    },
+    {
+      "file": "dss2r-NGC4382.fits.gz",
+      "name": "NGC 4382",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=186.35046&d=+18.19150&e=J2000&h=13.9&w=13.9&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "330e293c889b559ee6da146ca28f3fb3832c0677fac5dba9301551ed0f3d6b6d"
+    },
+    {
+      "file": "dss2r-NGC4406.fits.gz",
+      "name": "NGC 4406",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=186.54892&d=+12.94622&e=J2000&h=23.1&w=23.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "87b06a9e0b2066e063bb11cdec6e7248a74fdb6651131925f05022034affca32"
+    },
+    {
+      "file": "dss2r-NGC4449.fits.gz",
+      "name": "NGC 4449",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=187.04625&d=+44.09364&e=J2000&h=9.3&w=9.3&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "a1710bdc33b6725a11f0f15ead8fd58de31ca8fa0beab921d633048d1c5c9e34"
+    },
+    {
+      "file": "dss2r-NGC4472.fits.gz",
+      "name": "NGC 4472",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=187.44483&d=+8.00047&e=J2000&h=20.4&w=20.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "250694f209c9459b45d810ae1b7e0392260b5874c21bfe6168ad69d781d2a13b"
+    },
+    {
+      "file": "dss2r-NGC4486.fits.gz",
+      "name": "NGC 4486",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=187.70592&d=+12.39111&e=J2000&h=14.2&w=14.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "3a70bf422fc64ff05fc4bb22611e4adfe9aa1a749e737e5cb4c1b194bf9d43be"
+    },
+    {
+      "file": "dss2r-NGC4501.fits.gz",
+      "name": "NGC 4501",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=187.99650&d=+14.42039&e=J2000&h=17.3&w=17.3&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "2f87eb707fc0e3649fcd5b8ff126dee586cf287f67358c759a12080c6a98d87b"
+    },
+    {
+      "file": "dss2r-NGC4548.fits.gz",
+      "name": "NGC 4548",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=188.86021&d=+14.49633&e=J2000&h=11.1&w=11.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5ce8660a0866d21a7b00d13d3307fbffdbd07345ef4b0d26ba375c33766888dd"
+    },
+    {
+      "file": "dss2r-NGC4552.fits.gz",
+      "name": "NGC 4552",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=188.91587&d=+12.55633&e=J2000&h=16.3&w=16.3&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "d7b12743592cca1b0ed7bf27cb8023f7c5dba322ee992de4a83e7603bef7473e"
+    },
+    {
+      "file": "dss2r-NGC4559.fits.gz",
+      "name": "NGC 4559",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=188.99021&d=+27.96000&e=J2000&h=21.1&w=21.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "50da0231b2668b4246203f02731fe617f9937dbe1c0b81d7b5c42c7e2b1677d1"
+    },
+    {
+      "file": "dss2r-NGC4565.fits.gz",
+      "name": "NGC 4565",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=189.08658&d=+25.98767&e=J2000&h=33.5&w=33.5&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "15769e9f7f18a336a22f55ea028534aee7474ea56801a9372981b1785e47480a"
+    },
+    {
+      "file": "dss2r-NGC4569.fits.gz",
+      "name": "NGC 4569",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=189.20746&d=+13.16294&e=J2000&h=18.2&w=18.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "af5b26707fc697ed2b3543857865057057a548add8c27581b45d8fc542b7d927"
+    },
+    {
+      "file": "dss2r-NGC457.fits.gz",
+      "name": "NGC 457",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=19.88604&d=+58.29069&e=J2000&h=15.6&w=15.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "215b965f4d1764573643ab6bad7e119570fa2d419e7640b73d5f2b52ba3c74f2"
+    },
+    {
+      "file": "dss2r-NGC4579.fits.gz",
+      "name": "NGC 4579",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=189.43133&d=+11.81819&e=J2000&h=10.0&w=10.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8147f509783e8d7ef0911751877b6c3d6427600362794e02640cc11fc53ce7df"
+    },
+    {
+      "file": "dss2r-NGC4590.fits.gz",
+      "name": "NGC 4590",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=189.86671&d=-26.74303&e=J2000&h=13.2&w=13.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "930d64ca2606d53ee7d9a4e470aa2b2bf7c4395a23e45037c56fd05301d62187"
+    },
+    {
+      "file": "dss2r-NGC4594.fits.gz",
+      "name": "NGC 4594",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=189.99762&d=-11.62306&e=J2000&h=16.9&w=16.9&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "eeae58888647487c467fe1db36e18dd2f3258cf052611129b16946def40c5670"
+    },
+    {
+      "file": "dss2r-NGC4609.fits.gz",
+      "name": "NGC 4609",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=190.57012&d=-62.99575&e=J2000&h=10.8&w=10.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "533465d505a254511572df3bdce106fe0805c843c30359490502459d927b1ffe"
+    },
+    {
+      "file": "dss2r-NGC4621.fits.gz",
+      "name": "NGC 4621",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=190.50933&d=+11.64703&e=J2000&h=9.1&w=9.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "31e290699739ad7b834389ada5f05e688e7b9695a5a91a7f076af3aae894b33d"
+    },
+    {
+      "file": "dss2r-NGC4631.fits.gz",
+      "name": "NGC 4631",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=190.53337&d=+32.54150&e=J2000&h=28.9&w=28.9&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "a58683c27eea4f35b96223dcd679d1d7d9c333bf344695228a37f1c656392780"
+    },
+    {
+      "file": "dss2r-NGC4649.fits.gz",
+      "name": "NGC 4649",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=190.91658&d=+11.55269&e=J2000&h=13.6&w=13.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "24d7adb2fd05da2bf8c33cae11cec0d2f5acc8377de46e786129d38b5e2c0c91"
+    },
+    {
+      "file": "dss2r-NGC4697.fits.gz",
+      "name": "NGC 4697",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=192.14950&d=-5.80075&e=J2000&h=14.3&w=14.3&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "19ebb94ffc23d82a9759af8da28ecb9e7c92ebf22c6e473052b4107fe6b2158b"
+    },
+    {
+      "file": "dss2r-NGC4736.fits.gz",
+      "name": "NGC 4736",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=192.72108&d=+41.12044&e=J2000&h=15.5&w=15.5&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5d2ecdff96250e284825f7805dd5f2cc5777bc6389b337d9752695952e614bb6"
+    },
+    {
+      "file": "dss2r-NGC4755.fits.gz",
+      "name": "NGC 4755",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=193.40450&d=-60.35631&e=J2000&h=15.6&w=15.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "d06e81460c9198c3350dd75e729a7a3bed67c231473eee2e6fcf7dac185a90f2"
+    },
+    {
+      "file": "dss2r-NGC4826.fits.gz",
+      "name": "NGC 4826",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=194.18183&d=+21.68297&e=J2000&h=21.0&w=21.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "75daceff7ae766c164bafb416870d226b10bb0aac64801c557d6e78265a9edf1"
+    },
+    {
+      "file": "dss2r-NGC4833.fits.gz",
+      "name": "NGC 4833",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=194.89558&d=-70.87458&e=J2000&h=16.8&w=16.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "ad04659f85dac0469fa80b47fa1cb865fe35904b494ad929351bc38473b399f7"
+    },
+    {
+      "file": "dss2r-NGC4889.fits.gz",
+      "name": "NGC 4889",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=195.03387&d=+27.97700&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "89fbd2fa8619207106f3e3024f0b6041f7bcd6bcb8c15f805ade3e90a7040a49"
+    },
+    {
+      "file": "dss2r-NGC4945.fits.gz",
+      "name": "NGC 4945",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=196.36450&d=-49.46822&e=J2000&h=46.7&w=46.7&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8bba23c854c75852561e337be28ef50bd5f353a3431e329bb0b68011ad6737d5"
+    },
+    {
+      "file": "dss2r-NGC5005.fits.gz",
+      "name": "NGC 5005",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=197.73429&d=+37.05919&e=J2000&h=9.6&w=9.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "78abf419ba085f4b1b20d9cfb4dabbc9a6a5135445368fcba90d246c2cd9035f"
+    },
+    {
+      "file": "dss2r-NGC5024.fits.gz",
+      "name": "NGC 5024",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=198.23012&d=+18.16911&e=J2000&h=18.0&w=18.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "de347abe90f8e08c8c9173c0edfd16e37a1658ec0ab284148322d3cc66971f0c"
+    },
+    {
+      "file": "dss2r-NGC5055.fits.gz",
+      "name": "NGC 5055",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=198.95554&d=+42.02928&e=J2000&h=23.7&w=23.7&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "de6447d48846e995308a2024f8a378e1ed76a4d522f117643e75254ca940e0e7"
+    },
+    {
+      "file": "dss2r-NGC5128.fits.gz",
+      "name": "NGC 5128",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=201.36508&d=-43.01911&e=J2000&h=51.8&w=51.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "75093056ee9c0475582a2d3e13dc9a8f88ddbc4399530319e4a6e39409f85ca6"
+    },
+    {
+      "file": "dss2r-NGC5139.fits.gz",
+      "name": "NGC 5139",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=201.69121&d=-47.47686&e=J2000&h=54.0&w=54.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "51e59e85bd2e14cd1ec4fbaa649f3de5b78902a74b1df1df30faa5107943cfac"
+    },
+    {
+      "file": "dss2r-NGC5189.fits.gz",
+      "name": "NGC 5189",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=203.38712&d=-65.97406&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "023ad0f926a0fa7963c53a9c32662c17a1e80377af53f49c80bcc468e8742272"
+    },
+    {
+      "file": "dss2r-NGC5194.fits.gz",
+      "name": "NGC 5194",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=202.46962&d=+47.19517&e=J2000&h=27.4&w=27.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "66f03be3bbd2ba68fe63489f077ce821a5f8ccd89c892766cd77e4299b21d83e"
+    },
+    {
+      "file": "dss2r-NGC5236.fits.gz",
+      "name": "NGC 5236",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=204.25396&d=-29.86542&e=J2000&h=27.2&w=27.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "2e7ef7f6e44e1a5b23cd9ddc9841ab673c0bdd8f3f1b0107de66925af1c4f1ce"
+    },
+    {
+      "file": "dss2r-NGC5248.fits.gz",
+      "name": "NGC 5248",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=204.38342&d=+8.88517&e=J2000&h=8.1&w=8.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "1ed47e821ad4c17defbbaf18a7f3fcbe9d7fbd7c08138d61b72d49d91a22d9ab"
+    },
+    {
+      "file": "dss2r-NGC5272.fits.gz",
+      "name": "NGC 5272",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=205.54679&d=+28.37544&e=J2000&h=32.4&w=32.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5a070b46e276f99824c29bd05c460abe1a3466b4a6e38b24519c50ddec5b1dd2"
+    },
+    {
+      "file": "dss2r-NGC5286.fits.gz",
+      "name": "NGC 5286",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=206.61075&d=-51.37347&e=J2000&h=13.2&w=13.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5cf627047d5e8898430391f0b320d3593e01cb82c066d0fc9f88b8fedc48a25a"
+    },
+    {
+      "file": "dss2r-NGC5315.fits.gz",
+      "name": "NGC 5315",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=208.48704&d=-66.51417&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "b9bce3a120a5a545edc51770fc69cf31ea3fdc238540d2a233e4d3ace116ea2f"
+    },
+    {
+      "file": "dss2r-NGC5457.fits.gz",
+      "name": "NGC 5457",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=210.80225&d=+54.34894&e=J2000&h=48.0&w=48.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "058348d19d08058954ccc4b6f3ad2ef3c4b8811c8d7f02504241b530ff93d6e4"
+    },
+    {
+      "file": "dss2r-NGC55.fits.gz",
+      "name": "NGC 55",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=3.72333&d=-39.19664&e=J2000&h=59.7&w=59.7&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "99f59ab21669494a93e3dc75f0aeaad92f1d17fdcb36123a9c769d9fde37bbea"
+    },
+    {
+      "file": "dss2r-NGC559.fits.gz",
+      "name": "NGC 559",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=22.38821&d=+63.30144&e=J2000&h=18.0&w=18.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "603c9406729164b124ff67a7dcf0026de821ff0e857b6f34cee1c5f34bc58e7d"
+    },
+    {
+      "file": "dss2r-NGC5694.fits.gz",
+      "name": "NGC 5694",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=219.90212&d=-26.53833&e=J2000&h=6.6&w=6.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0dc7055e875f8b00563df6b938577436d963e94a32bd9f077cfb74787ebcf345"
+    },
+    {
+      "file": "dss2r-NGC581.fits.gz",
+      "name": "NGC 581",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=23.34088&d=+60.65800&e=J2000&h=9.0&w=9.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "fbd2d7f186499e6d3bd3144535f3d9f4533eb265aa827d146b4a7bc79cc9a7d2"
+    },
+    {
+      "file": "dss2r-NGC5823.fits.gz",
+      "name": "NGC 5823",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=226.37763&d=-55.60375&e=J2000&h=7.8&w=7.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "c43fde0a8939377b7973493b7e2552718ea850f8f320a699e8c81c9913397001"
+    },
+    {
+      "file": "dss2r-NGC5882.fits.gz",
+      "name": "NGC 5882",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=229.20833&d=-45.64931&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "fc94699124fb97af8c2c54c86871639442aa1ad52ff9d7abe0370f960dd35afe"
+    },
+    {
+      "file": "dss2r-NGC5904.fits.gz",
+      "name": "NGC 5904",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=229.64063&d=+2.08269&e=J2000&h=30.0&w=30.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0d0d7bbe8a0cef7e1ee0ee7428e9c9fb6d361fb6d09c435caab7adf5f222342c"
+    },
+    {
+      "file": "dss2r-NGC598.fits.gz",
+      "name": "NGC 598",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=23.46204&d=+30.66022&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "08c83d906ab99beb6237b849d43fa62432d7da90293e79897394741863f20c6a"
+    },
+    {
+      "file": "dss2r-NGC6025.fits.gz",
+      "name": "NGC 6025",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=240.82413&d=-60.43136&e=J2000&h=22.8&w=22.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "543ebc87be9d3ec82f3a7d8227c3b2fcad43cbc9bbdc72d20a6f70edca3d3bbb"
+    },
+    {
+      "file": "dss2r-NGC6087.fits.gz",
+      "name": "NGC 6087",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=244.71075&d=-57.93458&e=J2000&h=20.4&w=20.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "699f4073d6551ae372239dfba5419971cbc050002cbc92045385b6bfc201358f"
+    },
+    {
+      "file": "dss2r-NGC6093.fits.gz",
+      "name": "NGC 6093",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=244.26046&d=-22.97511&e=J2000&h=11.4&w=11.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "485c9d9c53f43ebc136bab67179a15b9dd5f8ba4555c2c8b57c9a6a60952ae21"
+    },
+    {
+      "file": "dss2r-NGC6101.fits.gz",
+      "name": "NGC 6101",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=246.45238&d=-72.20156&e=J2000&h=9.0&w=9.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "794227518253674b01d6ba47c3fd3dcfdd609560b35ee12389f7a7f15df78c78"
+    },
+    {
+      "file": "dss2r-NGC6121.fits.gz",
+      "name": "NGC 6121",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=245.89750&d=-26.52553&e=J2000&h=56.4&w=56.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "f3a48bba68528b86f402f6a7d31509b37c7f4738378e6fc65413ec3ce393b9e2"
+    },
+    {
+      "file": "dss2r-NGC6124.fits.gz",
+      "name": "NGC 6124",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=246.33358&d=-40.65369&e=J2000&h=27.0&w=27.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0eb88eddf6450d2ac4633a214344af75b6975a7098207122278f634a6cf18bb9"
+    },
+    {
+      "file": "dss2r-NGC6171.fits.gz",
+      "name": "NGC 6171",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=248.13300&d=-13.05364&e=J2000&h=15.6&w=15.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "fdd04b4eab2c57f72ef8db8a62dd9b26c1a42c1976a0ec40373137792f056583"
+    },
+    {
+      "file": "dss2r-NGC6193.fits.gz",
+      "name": "NGC 6193",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=250.33429&d=-48.76253&e=J2000&h=16.2&w=16.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "b8a288bfbdab4d71e7beefd7bfc61a2103c2c36101c7e8b3ecec8031b0dda431"
+    },
+    {
+      "file": "dss2r-NGC6205.fits.gz",
+      "name": "NGC 6205",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=250.42346&d=+36.46131&e=J2000&h=33.0&w=33.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "6891714d8ca1985d2e264c10d3a752043fe4987fd012d3d00bff705d6135db35"
+    },
+    {
+      "file": "dss2r-NGC6210.fits.gz",
+      "name": "NGC 6210",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=251.12300&d=+23.79983&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "cd749b9487115d7c776b37f5ec0eb7c8d192156e0ac288ba39c2781c6945d822"
+    },
+    {
+      "file": "dss2r-NGC6218.fits.gz",
+      "name": "NGC 6218",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=251.81050&d=-1.94783&e=J2000&h=22.2&w=22.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "9298f0cbe2db67e8c20e77ead677814c3ae0efa4f22abe5a53db855a7d1b2945"
+    },
+    {
+      "file": "dss2r-NGC6231.fits.gz",
+      "name": "NGC 6231",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=253.54550&d=-41.82425&e=J2000&h=27.6&w=27.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0efd1f0cbfc5f2d3a31295d2225ef7506d469a214355cc5ae731e167829a17d9"
+    },
+    {
+      "file": "dss2r-NGC6254.fits.gz",
+      "name": "NGC 6254",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=254.28746&d=-4.09933&e=J2000&h=18.6&w=18.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "172110d359a77a7ff44549102e8b556462c6a88c2bfc2d0398c0a78cc80948b6"
+    },
+    {
+      "file": "dss2r-NGC6266.fits.gz",
+      "name": "NGC 6266",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=255.30250&d=-30.11236&e=J2000&h=15.6&w=15.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "3a6c608d013a941171e1bf8380eafa491656e92384afb75a5fd591040d34a397"
+    },
+    {
+      "file": "dss2r-NGC6273.fits.gz",
+      "name": "NGC 6273",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=255.65700&d=-26.26794&e=J2000&h=15.0&w=15.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "ba63f0eea3d2dd51b1627180815301a86cc993fb33fba058b1a37d425f8a4003"
+    },
+    {
+      "file": "dss2r-NGC628.fits.gz",
+      "name": "NGC 628",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=24.17396&d=+15.78367&e=J2000&h=19.8&w=19.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "03387de603a83c8a493249b29857c3c3527d7e0d494b94732ea3e17013d720c4"
+    },
+    {
+      "file": "dss2r-NGC6302.fits.gz",
+      "name": "NGC 6302",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=258.43596&d=-37.10314&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "6556da40a2dbba41e8c9c5d8ab065a41e3ff2a4a4b6e106ab9c86794e90ea905"
+    },
+    {
+      "file": "dss2r-NGC6333.fits.gz",
+      "name": "NGC 6333",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=259.79908&d=-18.51625&e=J2000&h=13.8&w=13.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "439f42a5ed01bba1ff47828bdafd4a42d765e2a2270af202a110c1238c730b6f"
+    },
+    {
+      "file": "dss2r-NGC6341.fits.gz",
+      "name": "NGC 6341",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=259.28029&d=+43.13653&e=J2000&h=28.8&w=28.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "2aab25891738dacaedb5e9a0b8f7466d311b0f413d712b929533d8bdeb64e9fa"
+    },
+    {
+      "file": "dss2r-NGC6352.fits.gz",
+      "name": "NGC 6352",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=261.37150&d=-48.42269&e=J2000&h=14.4&w=14.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "b80690be820782d016163b55020ceb3439ca8f0ca85c4b0e82e411c3ea342e64"
+    },
+    {
+      "file": "dss2r-NGC6397.fits.gz",
+      "name": "NGC 6397",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=265.17233&d=-53.67369&e=J2000&h=30.6&w=30.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "215738b59b9a59ae8ef35bb77363918956b57656b17c4297f1e4c7b8d0dd89c9"
+    },
+    {
+      "file": "dss2r-NGC6402.fits.gz",
+      "name": "NGC 6402",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=264.40067&d=-3.24592&e=J2000&h=19.8&w=19.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "4e458e829a877a8d04e1ba0fdd1d5b0269945a6a8f16fb1e2c5bd9b2ffb0aabd"
+    },
+    {
+      "file": "dss2r-NGC6405.fits.gz",
+      "name": "NGC 6405",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=265.08646&d=-32.25417&e=J2000&h=31.2&w=31.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "61e20498207314f7b7e057bfc2d9dffd09a4e19630db4fc133a7dbeb2d3081ad"
+    },
+    {
+      "file": "dss2r-NGC6475.fits.gz",
+      "name": "NGC 6475",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=268.46325&d=-34.79283&e=J2000&h=44.4&w=44.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "9004d4e417114629c05d8300d306ccfe89ecfe0cf317f10a5d656646ed3fc0a3"
+    },
+    {
+      "file": "dss2r-NGC6494.fits.gz",
+      "name": "NGC 6494",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=269.26988&d=-18.98533&e=J2000&h=33.6&w=33.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "6edce40a7045cfedba24cf816a2fdef84f3cc7c34266275c794ed773588a09d7"
+    },
+    {
+      "file": "dss2r-NGC650.fits.gz",
+      "name": "NGC 650",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=25.58204&d=+51.57547&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5415e45e78d754913e381a96b630dd5960c4f17cef930581374eaaa181c44397"
+    },
+    {
+      "file": "dss2r-NGC6514.fits.gz",
+      "name": "NGC 6514",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=270.67546&d=-22.97189&e=J2000&h=56.0&w=56.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "37154b978da9b8cdd8a7a48848312d54627c06686c530f37aeec7224e57b4d25"
+    },
+    {
+      "file": "dss2r-NGC6523.fits.gz",
+      "name": "NGC 6523",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=270.92196&d=-24.38017&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8335965803cde8566a24b09aa15f73c77f7daf19edf673578a328e1a27fe03b9"
+    },
+    {
+      "file": "dss2r-NGC6531.fits.gz",
+      "name": "NGC 6531",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=271.05604&d=-22.49006&e=J2000&h=12.0&w=12.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "08830502f5f5580a763215efd4ca8d9505f7cbe4e0d2f163c48ba92ae543c110"
+    },
+    {
+      "file": "dss2r-NGC6541.fits.gz",
+      "name": "NGC 6541",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=272.00971&d=-43.71589&e=J2000&h=15.0&w=15.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "627d398fa58e1d879f23a8050b7ad80e246cc681bc75046933d32debe08052da"
+    },
+    {
+      "file": "dss2r-NGC6543.fits.gz",
+      "name": "NGC 6543",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=269.63912&d=+66.63319&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0cb7e93696a338d5ccf84b9cd033bb8b33f1f2d8c4e7fd71bc6cf4f8cad4e8ec"
+    },
+    {
+      "file": "dss2r-NGC6572.fits.gz",
+      "name": "NGC 6572",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=273.02587&d=+6.85372&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "7a5c2881cd22618ef913e5bc6baf95af719b5abbee0558b475fa242e49be47df"
+    },
+    {
+      "file": "dss2r-NGC6611.fits.gz",
+      "name": "NGC 6611",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=274.70071&d=-13.80722&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "03cc906923b86601093f8f2ccadd252833e9e816d326c402d4149856d879cdb7"
+    },
+    {
+      "file": "dss2r-NGC6613.fits.gz",
+      "name": "NGC 6613",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=274.99371&d=-17.10197&e=J2000&h=12.0&w=12.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "f6029aed58fe308a6e0cf4e0370a0e0fe0a3cf3798b70cf42182da79aa407d62"
+    },
+    {
+      "file": "dss2r-NGC6618.fits.gz",
+      "name": "NGC 6618",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=275.19629&d=-16.17153&e=J2000&h=25.2&w=25.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "08017852c1113fb99cb6391eeb7f3979bd6667bcd9a0536bb0b0fae723e48ac6"
+    },
+    {
+      "file": "dss2r-NGC6626.fits.gz",
+      "name": "NGC 6626",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=276.13704&d=-24.86983&e=J2000&h=10.2&w=10.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "edf6cae52f586568fa7233c973ca2f1a1480394c85db4a29d24108919058942e"
+    },
+    {
+      "file": "dss2r-NGC663.fits.gz",
+      "name": "NGC 663",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=26.56687&d=+61.21819&e=J2000&h=12.0&w=12.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "d366f7c1a601f8a4d778f488ffa5ccbb0b306c415be988f62557c7b31c454529"
+    },
+    {
+      "file": "dss2r-NGC6637.fits.gz",
+      "name": "NGC 6637",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=277.84679&d=-32.34797&e=J2000&h=11.4&w=11.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "9c308f9dfe2d6f30706f29c2e0c5b7977536054bb4b41c0ebb53e80662190dde"
+    },
+    {
+      "file": "dss2r-NGC6644.fits.gz",
+      "name": "NGC 6644",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=278.14471&d=-25.12936&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "ecb8a5ccf5798c915efe14493d85e4d4c2673d27a16b359582794dc1ceaa102a"
+    },
+    {
+      "file": "dss2r-NGC6656.fits.gz",
+      "name": "NGC 6656",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=279.10083&d=-23.90342&e=J2000&h=25.2&w=25.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "1e45bf3f6e630fb6450f7219d97fa277414c667c5e4989cc286dcc10b7a3646a"
+    },
+    {
+      "file": "dss2r-NGC6681.fits.gz",
+      "name": "NGC 6681",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=280.80267&d=-32.29189&e=J2000&h=13.2&w=13.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "1121f1bc0444df23bab7d97b0337daa65cdf4ee9c104c5edec60ea902df80c52"
+    },
+    {
+      "file": "dss2r-NGC6694.fits.gz",
+      "name": "NGC 6694",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=281.32775&d=-9.38361&e=J2000&h=12.0&w=12.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "e15a6ee3d5334010f0242bfa90e663a7b164cce6d1777281a97828747d97e58f"
+    },
+    {
+      "file": "dss2r-NGC6705.fits.gz",
+      "name": "NGC 6705",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=282.77496&d=-6.27003&e=J2000&h=18.0&w=18.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "7b66fcaeb026216bc465f73f75c6bbab51e810c22ff99417c26e9f08a223f635"
+    },
+    {
+      "file": "dss2r-NGC6715.fits.gz",
+      "name": "NGC 6715",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=283.76363&d=-30.47850&e=J2000&h=10.2&w=10.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "9ef9b7bd06461dcaf90f14b3d8e13cf7ea25fb72b51f08dbd473ed870bbfe08e"
+    },
+    {
+      "file": "dss2r-NGC6720.fits.gz",
+      "name": "NGC 6720",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=283.39587&d=+33.02858&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5e5a8e92cea322940f741245d51624eba5b396e696f6b0244839e09afc0d60b3"
+    },
+    {
+      "file": "dss2r-NGC6729.fits.gz",
+      "name": "NGC 6729",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=285.48083&d=-36.95764&e=J2000&h=50.0&w=50.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0397bb03c4bea75e684591fe2d3d26cd48e780388a84aef0562c9fe81a7b4872"
+    },
+    {
+      "file": "dss2r-NGC6744.fits.gz",
+      "name": "NGC 6744",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=287.44208&d=-63.85753&e=J2000&h=31.3&w=31.3&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "d3a24e73efcb907bb002a1d1a2f74a62b900ec5821be5a117a56a17025111df1"
+    },
+    {
+      "file": "dss2r-NGC6752.fits.gz",
+      "name": "NGC 6752",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=287.71575&d=-59.98186&e=J2000&h=26.4&w=26.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5e1b4f52d997aec1e5584bbf8cd2e0ca210421c3185bdef4ddc4e253a5faa3bb"
+    },
+    {
+      "file": "dss2r-NGC6779.fits.gz",
+      "name": "NGC 6779",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=289.14796&d=+30.18450&e=J2000&h=11.6&w=11.6&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "e4e9379d16ea3ac2466dd93b8964911676d1f6add64b5a925fbe364c00bfcf8a"
+    },
+    {
+      "file": "dss2r-NGC6790.fits.gz",
+      "name": "NGC 6790",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=290.73708&d=+1.51333&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "29d6670a8a25369b53989bc7c29f5187ccdb44c05994fd6115b4483181c34aaa"
+    },
+    {
+      "file": "dss2r-NGC6809.fits.gz",
+      "name": "NGC 6809",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=294.99750&d=-30.96208&e=J2000&h=24.0&w=24.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "46a5af5bea3dded4d0459a2b9edeab39cc93de8dbfa080529d60328f987c91ae"
+    },
+    {
+      "file": "dss2r-NGC6818.fits.gz",
+      "name": "NGC 6818",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=295.99054&d=-14.15317&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "0c2b97ba216d4eaa5d4f07de42884deb89dd1d1b8f0c49767dd69d4f73c914b3"
+    },
+    {
+      "file": "dss2r-NGC6822.fits.gz",
+      "name": "NGC 6822",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=296.24058&d=-14.80344&e=J2000&h=34.8&w=34.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "9f08f71ef821379db78b3cddc6fc66e02f800e5eee4df4f72ea4119f4d9aefcc"
+    },
+    {
+      "file": "dss2r-NGC6826.fits.gz",
+      "name": "NGC 6826",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=296.20046&d=+50.52503&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "e6cce7282fb93ef4075129d2816c61a37f3bf5233660279a2470905d5c766ead"
+    },
+    {
+      "file": "dss2r-NGC6838.fits.gz",
+      "name": "NGC 6838",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=298.44212&d=+18.77839&e=J2000&h=13.8&w=13.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "337cfe7312f743743cdb8e3371b1359c4f81c60814a2c7d31af794f0887684ee"
+    },
+    {
+      "file": "dss2r-NGC6853.fits.gz",
+      "name": "NGC 6853",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=299.90158&d=+22.72103&e=J2000&h=13.4&w=13.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "9cc3bc71f5585dc31a9caae1809a49e1f612eaed23531d98ffb76b2ce04b0afa"
+    },
+    {
+      "file": "dss2r-NGC6864.fits.gz",
+      "name": "NGC 6864",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=301.52017&d=-21.92222&e=J2000&h=7.2&w=7.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5fd90e19cb59222e03ec0cfa1eddde26677fcdeb062e8ef8729ddba8431c3505"
+    },
+    {
+      "file": "dss2r-NGC6882.fits.gz",
+      "name": "NGC 6882",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=302.98275&d=+26.48881&e=J2000&h=15.0&w=15.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "e4c9db921e7b35898c25a89ac9b5139e42fc1a68b98c4263c9efa1ee19305a58"
+    },
+    {
+      "file": "dss2r-NGC6888.fits.gz",
+      "name": "NGC 6888",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=303.02729&d=+38.35494&e=J2000&h=40.0&w=40.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "e612855f2b241a7c81f261b933cae676727155283c2a874c1a39baef22f520b9"
+    },
+    {
+      "file": "dss2r-NGC6891.fits.gz",
+      "name": "NGC 6891",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=303.78683&d=+12.70436&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "495a6a9b4cd4f3d9018545792b18ea416f9f7bc73a17856c4feedacbada685f0"
+    },
+    {
+      "file": "dss2r-NGC6913.fits.gz",
+      "name": "NGC 6913",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=305.99071&d=+38.50767&e=J2000&h=7.2&w=7.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "1cf7166b18606d6472a58d71b7a9e4075af05da59bc1f908c0ef48d924d11613"
+    },
+    {
+      "file": "dss2r-NGC6934.fits.gz",
+      "name": "NGC 6934",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=308.54787&d=+7.40411&e=J2000&h=10.8&w=10.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "83aee2acb9980f00172ceeb880dd36a17e984e8a899d9fde753c20826b5d9782"
+    },
+    {
+      "file": "dss2r-NGC6946.fits.gz",
+      "name": "NGC 6946",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=308.71800&d=+60.15392&e=J2000&h=22.8&w=22.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "e35afba96038844c1eae956029e767c20e2f1cadd75c655677836ece76f4a890"
+    },
+    {
+      "file": "dss2r-NGC6960.fits.gz",
+      "name": "NGC 6960",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=311.49242&d=+30.59514&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "083e7e1f97e5cbcd65afa050596ec429c50420c61d94cf80099469a3165f29a7"
+    },
+    {
+      "file": "dss2r-NGC6981.fits.gz",
+      "name": "NGC 6981",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=313.36629&d=-12.53706&e=J2000&h=9.0&w=9.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "f1b8bbb599008d2e63ef3deb4a6320f2b7d5de03b647f9c816ad8a6b4d200ae1"
+    },
+    {
+      "file": "dss2r-NGC6992.fits.gz",
+      "name": "NGC 6992",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=314.07946&d=+31.74275&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "4334df6f1e17c7d2224c7973f9b22f4ba5b7c93f8d77a02f85a180ebf2665262"
+    },
+    {
+      "file": "dss2r-NGC6994.fits.gz",
+      "name": "NGC 6994",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=314.73321&d=-12.63550&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "dbb67e0d0bba0af0ab8c75cd66326b43f21bc553b8c08ae433afe60084f6e647"
+    },
+    {
+      "file": "dss2r-NGC7000.fits.gz",
+      "name": "NGC 7000",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=314.82142&d=+44.52878&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "8b8ccfca342c7df358210b3ef54db2011f4b14d0d01daa2d9ce21bb64bd6983d"
+    },
+    {
+      "file": "dss2r-NGC7006.fits.gz",
+      "name": "NGC 7006",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=315.37187&d=+16.18753&e=J2000&h=8.4&w=8.4&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "5e5462327e7d37b74530e97341525c9c2e06375e94fb0d04d1afdf2a580afb6c"
+    },
+    {
+      "file": "dss2r-NGC7008.fits.gz",
+      "name": "NGC 7008",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=315.13667&d=+54.54319&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "10fbeaf4c66a00fcb6ff1734d33474f6b6bf9a7d6c0ff4a5a71b2870a8494f9e"
+    },
+    {
+      "file": "dss2r-NGC7009.fits.gz",
+      "name": "NGC 7009",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=316.04496&d=-11.36325&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "88bc4d87c248b6c636a9e59d50bd7584d942f0fb6800cc230b87feac82dc53ce"
+    },
+    {
+      "file": "dss2r-NGC7023.fits.gz",
+      "name": "NGC 7023",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=315.39842&d=+68.16956&e=J2000&h=20.0&w=20.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "106fa24b4c0553e17bf41123101bd8cb076dbf9040cfd7325186fe606c45aad3"
+    },
+    {
+      "file": "dss2r-NGC7027.fits.gz",
+      "name": "NGC 7027",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=316.75637&d=+42.23653&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "41da0f961b793bd0cc40603f3b5f82249e672b7fe9613be5288df3ff15eee771"
+    },
+    {
+      "file": "dss2r-NGC7078.fits.gz",
+      "name": "NGC 7078",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=322.49325&d=+12.16683&e=J2000&h=22.2&w=22.2&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "1e1e34e167bc735fbd8dd282cf9c855d6ba07f46b64aa819edcf4e93380d13d9"
+    },
+    {
+      "file": "dss2r-NGC7089.fits.gz",
+      "name": "NGC 7089",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=323.36254&d=-0.82331&e=J2000&h=16.8&w=16.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "9fa53abf4488610f671c149bea421952456e055f9e179bd854f3efbf7f472807"
+    },
+    {
+      "file": "dss2r-NGC7092.fits.gz",
+      "name": "NGC 7092",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=322.95133&d=+48.43817&e=J2000&h=39.0&w=39.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "24d3a6a497d5beb677b6de3bdc31bfb581f5f41bda74fc7ce102de3de6b00624"
+    },
+    {
+      "file": "dss2r-NGC7099.fits.gz",
+      "name": "NGC 7099",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=325.09175&d=-23.17908&e=J2000&h=18.0&w=18.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "7b1d4903b70cb7daf77046207f963fae18ccac392cfe285e30db1f3368ec5605"
+    },
+    {
+      "file": "dss2r-NGC7243.fits.gz",
+      "name": "NGC 7243",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=333.78575&d=+49.89750&e=J2000&h=30.0&w=30.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "497c300b7031dd33f5286223834130cf4e4b5f381fde9cdbdc71ebc56b297cd7"
+    },
+    {
+      "file": "dss2r-NGC7293.fits.gz",
+      "name": "NGC 7293",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=337.41071&d=-20.83733&e=J2000&h=32.7&w=32.7&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "6de724e628a5962b4bc7c1fe0c844912489a15d678706490e3c347501d653aab"
+    },
+    {
+      "file": "dss2r-NGC7331.fits.gz",
+      "name": "NGC 7331",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=339.26671&d=+34.41553&e=J2000&h=18.5&w=18.5&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "4aed9d98f40acdda2ec2dbf6dd2de16eb3dc5afbefd4fcd95890dcfa6c81f1d2"
+    },
+    {
+      "file": "dss2r-NGC7479.fits.gz",
+      "name": "NGC 7479",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=346.23604&d=+12.32289&e=J2000&h=7.3&w=7.3&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "2c71853499755ede8b2fd69b9ab910ac7e5d6cdf21ca6c16b42b827aeebcccad"
+    },
+    {
+      "file": "dss2r-NGC752.fits.gz",
+      "name": "NGC 752",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=29.39508&d=+37.83339&e=J2000&h=60.0&w=60.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "1bf756ecea662d9a2a931936be9ac7c2365dbab9555aebe84179c3f3cfdc3cf9"
+    },
+    {
+      "file": "dss2r-NGC7635.fits.gz",
+      "name": "NGC 7635",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=350.19000&d=+61.21236&e=J2000&h=30.0&w=30.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "3bd78e83151e69fc1fafc5d67dab099ca8b9e4fd9d705b67d9823c71af2852f2"
+    },
+    {
+      "file": "dss2r-NGC7654.fits.gz",
+      "name": "NGC 7654",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=351.20167&d=+61.59317&e=J2000&h=19.8&w=19.8&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "dff549b10f9644ee208caa87f98f0292fe03341bc1f85d245dcb4279d350890f"
+    },
+    {
+      "file": "dss2r-NGC7662.fits.gz",
+      "name": "NGC 7662",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=351.47458&d=+42.53494&e=J2000&h=6.0&w=6.0&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "3a604a8cb890705f76056531593c98e6a785cfa0281558b6ce5642c9493236d5"
+    },
+    {
+      "file": "dss2r-NGC7814.fits.gz",
+      "name": "NGC 7814",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=0.81204&d=+16.14542&e=J2000&h=8.7&w=8.7&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "98bd0b1ddbed886485d231e316cd56a0496b0f289d7370af76e23c2e74debd66"
+    },
+    {
+      "file": "dss2r-NGC891.fits.gz",
+      "name": "NGC 891",
+      "url": "https://archive.stsci.edu/cgi-bin/dss_search?v=poss2ukstu_red&r=35.63921&d=+42.34914&e=J2000&h=26.1&w=26.1&f=fits&c=gz&fov=NONE&v3=",
+      "sha256": "23023d6a6f76766c4e2c182c0910f3ef57602ef7bc08abe0adcc5c75cf44753d"
+    }
+  ]
+}
