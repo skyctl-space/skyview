@@ -6,7 +6,7 @@ A testable sky map component for [SkyCtl](https://github.com/skyctl-space/skyctl
 
 ## Demo
 
-A demo app (`demo/`: search, tap to select, field-of-view rectangle, themes, site and time, a draggable mount crosshair) runs on the real data pack: https://skyctl-space.github.io/skyview/ (after the first deploy). `scripts/package-demo.sh` builds it as a plain folder for any static web server. Guide: [docs/guide/demo.md](docs/guide/demo.md).
+A demo app (`demo/`: search, tap to select, layer switches, field-of-view rectangle, themes, site and time, a draggable mount crosshair) runs on the real data pack: https://skyctl-space.github.io/skyview/ (after the first deploy). `scripts/package-demo.sh` builds it as a plain folder for any static web server. Guide: [docs/guide/demo.md](docs/guide/demo.md). Layers: [docs/layers.md](docs/layers.md).
 
 ## Data licences
 
