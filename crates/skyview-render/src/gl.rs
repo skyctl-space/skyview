@@ -19,6 +19,20 @@ in vec2 p; uniform vec2 u_size; void main(){ gl_Position = vec4(p.x/u_size.x*2.0
 const FS_LINES: &str = "#version 300 es
 precision mediump float; uniform vec4 u_col; out vec4 o; void main(){ o = u_col; }";
 
+const VS_LAND: &str = "#version 300 es
+in vec2 p; in vec2 t; in vec4 c; uniform vec2 u_size; out vec2 v_t; out vec4 v_c;
+void main(){ gl_Position = vec4(p.x/u_size.x*2.0-1.0, 1.0-p.y/u_size.y*2.0, 0.0, 1.0); v_t = t; v_c = c; }";
+// textured: the panorama (repeats in u, clamped in v), its luminance times the theme's tint when mono, times brightness, alpha from
+// the texel times opacity; untextured: the vertex colour and alpha (already tinted by the core)
+const FS_LAND: &str = "#version 300 es
+precision mediump float; in vec2 v_t; in vec4 v_c; uniform sampler2D u_tex; uniform float u_on; uniform float u_mono; uniform vec3 u_tint; uniform vec2 u_adj; out vec4 o;
+void main(){
+  if (u_on < 0.5) { o = v_c; return; }
+  vec4 s = texture(u_tex, v_t);
+  vec3 rgb = u_mono > 0.5 ? u_tint * dot(s.rgb, vec3(0.299, 0.587, 0.114)) * u_adj.y : s.rgb * u_adj.y;
+  o = vec4(min(rgb, vec3(1.0)), s.a * u_adj.x);
+}";
+
 fn shader(gl: &GL, kind: u32, src: &str) -> Result<WebGlShader, JsValue> {
     let s = gl.create_shader(kind).ok_or("no shader")?;
     gl.shader_source(&s, src);
@@ -53,6 +67,9 @@ pub struct GlRenderer {
     overlay: HtmlCanvasElement,
     pp: WebGlProgram,
     lp: WebGlProgram,
+    land: WebGlProgram,
+    /// the panorama the host decoded and uploaded
+    pano: Option<web_sys::WebGlTexture>,
     buf: web_sys::WebGlBuffer,
     pub dpr: f64,
     font_family: String,
@@ -69,9 +86,10 @@ impl GlRenderer {
             .dyn_into()?;
         let ctx: CanvasRenderingContext2d =
             overlay.get_context("2d")?.ok_or("no 2d")?.dyn_into()?;
-        let (pp, lp) = (
+        let (pp, lp, land) = (
             program(&gl, VS_POINTS, FS_POINTS)?,
             program(&gl, VS_LINES, FS_LINES)?,
+            program(&gl, VS_LAND, FS_LAND)?,
         );
         let buf = gl.create_buffer().ok_or("no buffer")?;
         gl.enable(GL::BLEND);
@@ -83,6 +101,8 @@ impl GlRenderer {
             overlay,
             pp,
             lp,
+            land,
+            pano: None,
             buf,
             dpr: 1.0,
             font_family: "monospace".into(),
@@ -95,6 +115,54 @@ impl GlRenderer {
             c.set_height((h * dpr) as u32);
         }
         self.gl.viewport(0, 0, (w * dpr) as i32, (h * dpr) as i32);
+    }
+    /// The host uploaded the decoded panorama as a texture (RGBA, top row first, repeat in S, clamp in T), or `None` to remove it.
+    pub fn set_pano_texture(&mut self, tex: Option<web_sys::WebGlTexture>) {
+        self.pano = tex;
+    }
+    pub fn has_pano_texture(&self) -> bool {
+        self.pano.is_some()
+    }
+    /// The landscape: over the stars and lines, under the overlay (labels, planets, object ellipses).
+    fn draw_landscape(&self, dl: &DrawList) {
+        let ls = &dl.landscape;
+        if ls.is_empty() || (ls.textured && self.pano.is_none()) {
+            return;
+        }
+        let (gl, t) = (&self.gl, &dl.theme);
+        let pr = &self.land;
+        gl.use_program(Some(pr));
+        let u = |n: &str| gl.get_uniform_location(pr, n);
+        gl.uniform2f(u("u_size").as_ref(), dl.w as f32, dl.h as f32);
+        gl.uniform1f(u("u_on").as_ref(), if ls.textured { 1.0 } else { 0.0 });
+        gl.uniform1f(
+            u("u_mono").as_ref(),
+            if t.landscape_mono { 1.0 } else { 0.0 },
+        );
+        gl.uniform3f(
+            u("u_tint").as_ref(),
+            t.landscape_tint[0] as f32 / 255.0,
+            t.landscape_tint[1] as f32 / 255.0,
+            t.landscape_tint[2] as f32 / 255.0,
+        );
+        gl.uniform2f(u("u_adj").as_ref(), ls.opacity as f32, ls.brightness as f32);
+        gl.uniform1i(u("u_tex").as_ref(), 0);
+        if ls.textured {
+            gl.active_texture(GL::TEXTURE0);
+            gl.bind_texture(GL::TEXTURE_2D, self.pano.as_ref());
+        }
+        gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.buf));
+        gl.buffer_data_with_array_buffer_view(
+            GL::ARRAY_BUFFER,
+            &js_sys::Float32Array::from(ls.verts.as_slice()),
+            GL::STREAM_DRAW,
+        );
+        for (name, size, off) in [("p", 2, 0), ("t", 2, 8), ("c", 4, 16)] {
+            let l = gl.get_attrib_location(pr, name) as u32;
+            gl.enable_vertex_attrib_array(l);
+            gl.vertex_attrib_pointer_with_i32(l, size, GL::FLOAT, false, 32, off);
+        }
+        gl.draw_arrays(GL::TRIANGLES, 0, (ls.verts.len() / 8) as i32);
     }
     pub fn set_font_family(&mut self, f: &str) {
         self.font_family = f.to_string();
@@ -210,6 +278,7 @@ impl GlRenderer {
         gl.enable_vertex_attrib_array(lc);
         gl.vertex_attrib_pointer_with_i32(lc, 3, GL::FLOAT, false, 28, 16);
         gl.draw_arrays(GL::POINTS, 0, dl.stars.len() as i32);
+        self.draw_landscape(dl);
         // overlay
         let (c, d) = (&self.ctx, t.density);
         let _ = c.set_transform(self.dpr, 0.0, 0.0, self.dpr, 0.0, 0.0);

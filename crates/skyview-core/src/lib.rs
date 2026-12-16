@@ -8,6 +8,7 @@ use std::f64::consts::PI;
 use std::fmt::Write as _;
 
 pub mod gesture;
+pub mod landscape;
 pub mod layers;
 pub mod pack;
 pub mod packfmt;
@@ -214,6 +215,8 @@ pub struct View {
     pub fov_rot_deg: f64,
     pub mag_limit: Option<f64>,
     pub layers: Layers,
+    /// the landscape controls and the panorama the host has loaded
+    pub landscape: landscape::LandscapeParams,
     /// the mount position (radians), None hides the crosshair and anchors the FOV rectangle to nothing
     pub mount: Option<(f64, f64)>,
     pub selected: Option<u32>,
@@ -234,6 +237,7 @@ impl View {
             fov_rot_deg: 0.0,
             mag_limit: None,
             layers: Layers::default(),
+            landscape: landscape::LandscapeParams::default(),
             mount: Some((1.0, 0.3)),
             selected: None,
             cardinals: ["N".into(), "E".into(), "S".into(), "W".into()],
@@ -441,6 +445,8 @@ pub struct DrawList {
     /// x, y, radius of the selection ring
     pub selection: Option<[f64; 3]>,
     pub culled: usize,
+    /// the landscape's triangles (empty when the layer is off)
+    pub landscape: landscape::LandscapeDraw,
 }
 
 /// Text measurement: (text, font px) -> width px. The browser passes `measureText`, the CPU raster passes the font's metrics.
@@ -917,6 +923,7 @@ pub fn build_draw_list(
             dl.selection = Some([x, y, r + 6.0 * dens]);
         }
     }
+    dl.landscape = landscape::build(scene, view, theme, &view.landscape);
     dl
 }
 
@@ -931,6 +938,10 @@ pub struct Hit {
 
 /// The one output the real feature needs: the nearest drawn object to a tap and its RA/Dec (for a Go to). Bodies win over stars.
 pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) -> Option<Hit> {
+    // the user is tapping the ground: nothing behind it is selected (the rule: below the landscape's horizon, a tap hits no sky object)
+    if dl.landscape.on_ground(x, y) {
+        return None;
+    }
     let radius_px = radius_px * dl.theme.density;
     let mut best: Option<(f64, u32, bool)> = None;
     for b in &dl.bodies {
@@ -1094,6 +1105,17 @@ impl DrawList {
         }
         if !self.ground.is_empty() {
             let _ = write!(s, ",\"ground_cells\":{}", self.ground.len());
+        }
+        if !self.landscape.is_empty() {
+            let _ = write!(
+                s,
+                ",\"landscape\":{{\"textured\":{},\"triangles\":{},\"ground_triangles\":{},\"opacity\":{},\"brightness\":{}}}",
+                self.landscape.textured,
+                self.landscape.triangles(),
+                self.landscape.ground.len(),
+                self.landscape.opacity,
+                self.landscape.brightness
+            );
         }
         if !self.cardinals.is_empty() {
             let _ = write!(

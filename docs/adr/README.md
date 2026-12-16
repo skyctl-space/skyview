@@ -14,3 +14,4 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0008](0008-data-through-a-data-source-open-pack-format.md) | Data comes only through a data-source interface; the pack format is open | Accepted |
 | [0009](0009-sky-data-keeps-its-own-licences.md) | Sky data keeps its own licences; the star files are ESA CC BY-NC; MIT code does not relicense data | Accepted |
 | [0010](0010-layer-ids-are-additive-only.md) | Layer ids are a contract: additive only | Accepted |
+| [0012](0012-landscape-layer-procedural-default-equirectangular-panoramas-user-photos-stay-on-the-device.md) | Landscape layer: procedural default, equirectangular panoramas, user photos stay on the device | Accepted |

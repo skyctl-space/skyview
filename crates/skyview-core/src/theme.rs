@@ -32,6 +32,9 @@ pub struct Theme {
     /// the ground below the horizon (drawn translucent)
     pub ground: Rgb,
     pub cardinal: Rgb,
+    /// the landscape: with `landscape_mono` its luminance is multiplied by this colour (red only at night), else its own colours show
+    pub landscape_tint: Rgb,
+    pub landscape_mono: bool,
     /// the label font (the host loads it; the CPU raster uses the pinned font file)
     pub font_family: String,
     /// label size in CSS px before `density`
@@ -78,6 +81,8 @@ impl Default for Theme {
             altaz_grid: h("#3a2a4a"),
             ground: h("#1a1410"),
             cardinal: h("#c8a078"),
+            landscape_tint: [255, 255, 255],
+            landscape_mono: false,
             font_family: "SkyviewMono".into(),
             font_px: 9.0,
             density: 1.0,
@@ -110,6 +115,8 @@ impl Theme {
             altaz_grid: r(45),
             ground: r(20),
             cardinal: r(170),
+            landscape_tint: [255, 0, 0],
+            landscape_mono: true,
             ..Theme::default()
         }
     }
@@ -221,6 +228,7 @@ impl Theme {
             self.altaz_grid,
             self.ground,
             self.cardinal,
+            self.landscape_tint,
         ];
         v.extend(self.star_spectral);
         v

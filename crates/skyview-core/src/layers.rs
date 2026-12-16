@@ -52,6 +52,7 @@ layers! {
     grid_altaz: false, "lines", false, "the altitude and azimuth grid (needs the site)";
     horizon: true, "lines", false, "the horizon line (needs the site)";
     horizon_fill: false, "lines", false, "the ground below the horizon, filled (needs the site)";
+    landscape: false, "lines", false, "the ground and skyline around the horizon: procedural, or a panorama the host loads (needs the site)";
     cardinals: false, "lines", false, "N, E, S, W on the horizon (needs the site)";
     fov: true, "overlays", false, "the field-of-view rectangle around the mount";
     fov_compass: false, "overlays", false, "north and east arrows at the rectangle";

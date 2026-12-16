@@ -2,7 +2,7 @@
 // events out as DOM CustomEvents, an accessible list of labelled objects in the shadow DOM, theme from JSON or CSS custom properties.
 import init, { SkyView } from './skyview_wasm.js';
 
-const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal' };
+const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint' };
 const TEMPLATE = document.createElement('template');
 TEMPLATE.innerHTML = `<style>
 :host { display: block; position: relative; min-height: 160px; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -26,6 +26,7 @@ export class SkyViewElement extends HTMLElement {
   dataSource = null;
   /** summary of the loaded pack (notice, synthetic, counts, sources) */
   packInfo = null;
+  #glCanvas = null; #pendingLandscape = null; #panoTex = null;
   #pendingLayers = null; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
@@ -38,6 +39,7 @@ export class SkyViewElement extends HTMLElement {
     try { const f = new FontFace('SkyviewMono', `url(${SkyViewElement.fontUrl})`); await f.load(); document.fonts.add(f); } catch { /* falls back to monospace */ }
     const gl = document.createElement('canvas'), ov = document.createElement('canvas');
     this.#box.append(gl, ov);
+    this.#glCanvas = gl;
     this.#sv = new SkyView(gl, ov);
     this.#sv.set_on_event((json) => this.#onEvent(JSON.parse(json)));
     const ro = new ResizeObserver(() => this.#resize()); ro.observe(this);
@@ -61,6 +63,7 @@ export class SkyViewElement extends HTMLElement {
     if (this.#bodies.length) this.#sv.set_bodies(JSON.stringify(this.#bodies));
     this.#applyTheme();
     if (this.#site) this.#sv.set_site(...this.#site);
+    if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
     const loop = (t) => { if (!this.isConnected) return; this.#sv.tick(t); if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); } this.#raf = requestAnimationFrame(loop); };
     this.#raf = requestAnimationFrame(loop);
@@ -131,6 +134,37 @@ export class SkyViewElement extends HTMLElement {
    * so there is no 'layers-changed' event: the host that sets them knows. */
   get layers() { return this.#sv ? JSON.parse(this.#sv.layers_json()) : {}; }
   set layers(o) { if (this.#sv) this.#sv.merge_layers(JSON.stringify(o)); else this.#pendingLayers = { ...this.#pendingLayers, ...o }; }
+  /** The landscape controls: {north_offset_deg, level_deg, tilt_deg, tilt_az_deg, opacity, brightness, pano}. Assigning merges (unknown keys
+   * ignored, numbers clamped); an invalid `pano` throws and changes nothing. `pano` is set by `setLandscapeImage`, not by hand. */
+  get landscape() { return this.#sv ? JSON.parse(this.#sv.landscape_json()) : { ...this.#pendingLandscape }; }
+  set landscape(o) { if (this.#sv) this.#sv.set_landscape(JSON.stringify(o)); else this.#pendingLandscape = { ...this.#pendingLandscape, ...o }; }
+  /** Use a decoded equirectangular picture (an ImageBitmap from createImageBitmap, made with premultiplyAlpha 'none', or any
+   * TexImageSource) as the landscape. The component keeps only the GPU texture: it never fetches, stores or sends the picture.
+   * `vspanDeg`: the altitude the picture's height covers (180 for a 2:1 full sphere). Throws a RangeError for a picture over 8192 x 4096
+   * or narrower than tall. A picture wider than the GPU's limit is scaled down to it first. */
+  async setLandscapeImage(img, { vspanDeg = 180 } = {}) {
+    await this.ready;
+    const sv = this.#sv, gl = this.#glCanvas.getContext('webgl2');
+    let w = img.width, h = img.height, src = img;
+    if (w > 8192 || h > 4096) throw new RangeError('landscape picture over 8192 x 4096');
+    if (w < h) throw new RangeError('landscape picture narrower than tall');
+    const max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+    if (w > max) { const k = max / w; w = max; h = Math.max(1, Math.round(h * k)); const c = document.createElement('canvas'); c.width = w; c.height = h; c.getContext('2d').drawImage(img, 0, 0, w, h); src = c; }
+    sv.set_landscape(JSON.stringify({ pano: { w, h, vspan_deg: vspanDeg } })); // validates first: an invalid one throws before any upload
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.REPEAT], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    sv.set_landscape_texture(tex);
+    if (this.#panoTex) gl.deleteTexture(this.#panoTex);
+    this.#panoTex = tex;
+    this.dispatchEvent(new CustomEvent('sky-landscape', { detail: { w, h, vspan_deg: vspanDeg } }));
+  }
+  /** back to the procedural landscape (the texture is released) */
+  clearLandscapeImage() { this.#sv?.set_landscape(JSON.stringify({ pano: null })); this.#sv?.set_landscape_texture(undefined); if (this.#panoTex) { this.#glCanvas.getContext('webgl2').deleteTexture(this.#panoTex); this.#panoTex = null; } this.dispatchEvent(new CustomEvent('sky-landscape', { detail: null })); }
   /** the layer catalogue: [{id, default, group, later, doc}] */
   get layerDefs() { return this.#sv ? JSON.parse(this.#sv.layer_defs_json()) : []; }
   /** the centre and size of the view now */

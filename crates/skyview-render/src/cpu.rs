@@ -10,6 +10,47 @@ pub struct Image {
     pub rgba: Vec<u8>,
 }
 
+/// A decoded panorama: straight (not premultiplied) RGBA8, top row first. The pure core never decodes; a test builds the pixels in
+/// code (the browser decodes with createImageBitmap).
+#[derive(Clone, Debug, PartialEq)]
+pub struct PanoImage {
+    pub w: u32,
+    pub h: u32,
+    pub rgba: Vec<u8>,
+}
+impl PanoImage {
+    /// bilinear, the picture repeats in u (around the horizon) and is clamped in v
+    fn sample(&self, u: f64, v: f64) -> [f64; 4] {
+        let (fx, fy) = (u * self.w as f64 - 0.5, v * self.h as f64 - 0.5);
+        let (x0, y0) = (fx.floor(), fy.floor());
+        let (tx, ty) = (fx - x0, fy - y0);
+        let px = |x: f64, y: f64| {
+            let xi = (x as i64).rem_euclid(self.w as i64) as usize;
+            let yi = (y as i64).clamp(0, self.h as i64 - 1) as usize;
+            let i = (yi * self.w as usize + xi) * 4;
+            [
+                self.rgba[i] as f64,
+                self.rgba[i + 1] as f64,
+                self.rgba[i + 2] as f64,
+                self.rgba[i + 3] as f64,
+            ]
+        };
+        let (a, b, c, d) = (
+            px(x0, y0),
+            px(x0 + 1.0, y0),
+            px(x0, y0 + 1.0),
+            px(x0 + 1.0, y0 + 1.0),
+        );
+        let mut o = [0.0; 4];
+        for k in 0..4 {
+            let top = a[k] * (1.0 - tx) + b[k] * tx;
+            let bot = c[k] * (1.0 - tx) + d[k] * tx;
+            o[k] = top * (1.0 - ty) + bot * ty;
+        }
+        o
+    }
+}
+
 pub struct CpuRenderer {
     font: fontdue::Font,
 }
@@ -110,6 +151,81 @@ impl CpuRenderer {
     }
 
     pub fn render(&self, dl: &DrawList) -> Image {
+        self.render_with_pano(dl, None)
+    }
+
+    /// The landscape's triangles, exactly as the GL backend draws them: a textured mesh takes the panorama (bilinear, `tint` times
+    /// the luminance when the theme is mono, times `brightness`, blended by the texel's alpha times `opacity`); an untextured one
+    /// takes its own vertex colours (already tinted). Each pixel is painted once per frame (a shared edge is not blended twice).
+    fn landscape(&self, pm: &mut Pixmap, dl: &DrawList, pano: Option<&PanoImage>) {
+        let ls = &dl.landscape;
+        if ls.is_empty() || (ls.textured && pano.is_none()) {
+            return;
+        }
+        let t = &dl.theme;
+        let (pw, ph) = (pm.width() as i64, pm.height() as i64);
+        let mut done = vec![false; (pw * ph) as usize];
+        for tri in ls.verts.chunks(24) {
+            let v = |k: usize| &tri[k * 8..k * 8 + 8];
+            let (a, b, c) = (v(0), v(1), v(2));
+            let area = (b[0] - a[0]) as f64 * (c[1] - a[1]) as f64
+                - (b[1] - a[1]) as f64 * (c[0] - a[0]) as f64;
+            if area.abs() < 1e-9 {
+                continue;
+            }
+            let min = |f: fn(&[f32]) -> f32| f(a).min(f(b)).min(f(c));
+            let max = |f: fn(&[f32]) -> f32| f(a).max(f(b)).max(f(c));
+            let x0 = (min(|p| p[0]).floor().max(0.0)) as i64;
+            let x1 = (max(|p| p[0]).ceil() as i64).min(pw - 1);
+            let y0 = (min(|p| p[1]).floor().max(0.0)) as i64;
+            let y1 = (max(|p| p[1]).ceil() as i64).min(ph - 1);
+            let eps = -1e-9;
+            for y in y0..=y1 {
+                for x in x0..=x1 {
+                    let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
+                    let w0 = ((b[0] as f64 - px) * (c[1] as f64 - py)
+                        - (b[1] as f64 - py) * (c[0] as f64 - px))
+                        / area;
+                    let w1 = ((c[0] as f64 - px) * (a[1] as f64 - py)
+                        - (c[1] as f64 - py) * (a[0] as f64 - px))
+                        / area;
+                    let w2 = 1.0 - w0 - w1;
+                    if w0 < eps || w1 < eps || w2 < eps || done[(y * pw + x) as usize] {
+                        continue;
+                    }
+                    done[(y * pw + x) as usize] = true;
+                    let mix = |k: usize| w0 * a[k] as f64 + w1 * b[k] as f64 + w2 * c[k] as f64;
+                    let (rgb, alpha) = if let (true, Some(img)) = (ls.textured, pano) {
+                        let s = img.sample(mix(2), mix(3));
+                        let g = ls.brightness;
+                        let rgb = if t.landscape_mono {
+                            let l = (0.299 * s[0] + 0.587 * s[1] + 0.114 * s[2]) / 255.0 * g;
+                            [
+                                t.landscape_tint[0] as f64 * l,
+                                t.landscape_tint[1] as f64 * l,
+                                t.landscape_tint[2] as f64 * l,
+                            ]
+                        } else {
+                            [s[0] * g, s[1] * g, s[2] * g]
+                        };
+                        (rgb, s[3] / 255.0 * ls.opacity)
+                    } else {
+                        ([mix(4) * 255.0, mix(5) * 255.0, mix(6) * 255.0], mix(7))
+                    };
+                    let i = ((y * pw + x) * 4) as usize;
+                    let data = pm.data_mut();
+                    for k in 0..3 {
+                        data[i + k] = (data[i + k] as f64 * (1.0 - alpha)
+                            + rgb[k].clamp(0.0, 255.0) * alpha)
+                            .round()
+                            .clamp(0.0, 255.0) as u8;
+                    }
+                }
+            }
+        }
+    }
+
+    pub fn render_with_pano(&self, dl: &DrawList, pano: Option<&PanoImage>) -> Image {
         let t: &Theme = &dl.theme;
         let d = t.density;
         let mut pm = Pixmap::new(dl.w as u32, dl.h as u32).unwrap();
@@ -169,6 +285,7 @@ impl CpuRenderer {
                 );
             }
         }
+        self.landscape(&mut pm, dl, pano);
         for b in &dl.bodies {
             let mut pb = PathBuilder::new();
             pb.push_circle(b.x as f32, b.y as f32, b.r as f32);
