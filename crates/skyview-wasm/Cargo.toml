@@ -2,6 +2,7 @@
 name = "skyview-wasm"
 version = "0.0.0"
 edition = "2021"
+license = "MIT"
 publish = false
 description = "The wasm-bindgen host API of skyview: state in (view, layers, bodies, FOV, mount, selection, theme, pack), events out (tap, long press, view changed)."
 

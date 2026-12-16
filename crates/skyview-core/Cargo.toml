@@ -2,6 +2,7 @@
 name = "skyview-core"
 version = "0.0.0"
 edition = "2021"
+license = "MIT"
 publish = false
 description = "Pure sky-view core: projection, culling, label placement, hit-testing, gestures, themes, the data pack interface. No GL, no wasm, no browser."
 

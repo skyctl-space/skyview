@@ -15,3 +15,12 @@ One step per pull request; CI must be green (fmt, clippy, tests, goldens, wasm s
 ## Releases and pinning
 
 A pushed tag `vX.Y.Z` runs `release.yml` and attaches `skyview-X.Y.Z.tgz` and its `.sha256` to the GitHub release; SkyCtl pins that artifact by version, URL, size and sha256 ([integration](../integration.md), [ADR 0002](../adr/0002-own-repository-and-pinned-release-artifact.md)). The package must contain the licence files.
+
+## Licences
+
+skyview never pulls a wrongly licensed dependency; CI (`.github/workflows/licences.yml`, on every pull request, on main and weekly) checks:
+
+- **Rust**: `cargo deny check` with `deny.toml`. Allowed: MIT, Apache-2.0 (also with LLVM-exception), BSD-2-Clause, BSD-3-Clause, ISC, Unicode-3.0, and Zlib (needed by `foldhash`, reached through `hashbrown` from `fontdue`, in the CPU-raster test build only). Everything else (GPL, AGPL, LGPL, SSPL, unknown, unlicensed) is denied; advisories and yanked crates fail; crates.io only, no git dependencies; wildcard version requirements are denied.
+- **npm**: `npm run licences:prod` (production dependencies: MIT, ISC, BSD-2/3-Clause, Apache-2.0, 0BSD, CC0-1.0), `npm run licences:dev` (all dependencies; dev-only tooling may in addition use BlueOak-1.0.0 and CC-BY-3.0, which come in through the licence checker's own SPDX helper packages and ship nowhere) and `npm audit` (high or worse fails).
+- **Bundled files and data**: `node scripts/check-licences.mjs`: every file under an `assets/` or `data/` folder is named in `THIRD_PARTY_LICENSES.md`; every source in a `sources.json` has a licence name, an SPDX id on the data allow-list and a licence URL; share-alike data (CC BY-SA, ODbL) must be marked `"separate_file": true` and carry its own licence file, so the stars and lines keep their own terms; the release tarball and the package folder contain the licence texts.
+- **GitHub Actions** are pinned by full commit SHA with the version in a comment; Dependabot (weekly, grouped) updates cargo, npm and the actions.
