@@ -237,7 +237,10 @@ fn a_picture_is_drawn_in_the_horizon_view_at_the_same_place_on_the_sky() {
     s.lst = 100f64.to_radians();
     let before = imagery::build(&s, &v, &ImageryParams::default());
     let (ra, dec) = v.centre_eq();
-    v.set_frame(Frame::Horizon { lat: s.lat, lst: s.lst });
+    v.set_frame(Frame::Horizon {
+        lat: s.lat,
+        lst: s.lst,
+    });
     let after = imagery::build(&s, &v, &ImageryParams::default());
     assert!(!before.is_empty() && before.len() == after.len());
     let c = v.project(ra, dec).unwrap();
