@@ -1,0 +1,16 @@
+import { defineConfig, devices } from '@playwright/test';
+// The static pages are served for the duration of the test run only (Playwright starts and stops the server).
+export default defineConfig({
+  testDir: './tests/e2e',
+  timeout: 90_000,
+  workers: 1,
+  reporter: [['list']],
+  use: { baseURL: 'http://127.0.0.1:18411', locale: 'en-US' },
+  webServer: { command: 'python3 scripts/serve.py 18411', url: 'http://127.0.0.1:18411/ping', reuseExistingServer: false, timeout: 20_000 },
+  projects: [
+    // phone-sized touch viewport on Chromium (pinch is simulated through the DevTools protocol); software GL so it runs anywhere
+    { name: 'chromium-phone', use: { ...devices['Pixel 7'], launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } } },
+    // WebKit is the engine of every iPhone browser: the closest we can get without a phone (NOT the same as iOS Safari's GPU path)
+    { name: 'webkit-iphone', use: { ...devices['iPhone 13'] } },
+  ],
+});

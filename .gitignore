@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-test/
+dist-node/
+test-results/
+playwright-report/
+examples/pkg/
+examples/pkg-test/
+examples/react/bundle.js
+results/

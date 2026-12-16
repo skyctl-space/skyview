@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>skyview: the scene + benchmark</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="bar"><b>skyview scene</b>
+<button id="night">Night</button><button id="rot">FOV angle 0</button><button id="bench">Benchmark (10 s)</button><button id="copy">Copy results</button>
+<a href="framing.html" style="color:#8bf">framing</a> <a href="themes.html" style="color:#8bf">themes</a> <a href="planetary.html" style="color:#8bf">planetary</a> <a href="react.html" style="color:#8bf">react</a></div>
+<sky-view id="s" ra="60" dec="20" fov="60" mount="60,20" fov-rect="1,0.6,0" list-label="Labelled stars in view" role="img" aria-label="Sky view"></sky-view>
+<div id="info"><span id="fps">-</span> | <span id="stars">-</span> | <span id="tap" data-testid="tap">tap a star</span></div>
+<div id="status" class="status" data-testid="status">Tap Benchmark; the result is sent to the Mac by itself</div>
+<button id="resend" style="margin:6px">Send again</button>
+<pre id="summary" class="summary" data-testid="summary"></pre>
+<textarea id="out" readonly aria-label="results (full JSON, fallback)"></textarea>
+<script type="module">
+import './pkg/sky-view.js';
+import { sendResults } from './send-results.js';
+const t0 = performance.now();
+const s = document.getElementById('s'), $ = (i) => document.getElementById(i);
+const results = { candidate: 'A1 rust-wasm + WebGL2 (web-sys)', ua: navigator.userAgent, dpr: devicePixelRatio, screen: `${screen.width}x${screen.height}`, note: 'headless desktop numbers are NOT iPhone numbers' };
+window.__results = results;
+await s.ready;
+results.wasm_load_ms = Math.round(performance.now() - t0);
+const send = () => sendResults(results, $('status'), $('summary'), $('out'));
+$('resend').onclick = send;
+let frames = 0, last = performance.now(), first = true;
+let night = false, rot = 0, bench = false;
+s.addEventListener('sky-tap', (e) => { const d = e.detail; window.__lastTap = d; $('tap').textContent = d.id === null ? `no star: RA ${d.ra_deg.toFixed(3)} Dec ${d.dec_deg.toFixed(3)}` : `star ${d.id}: RA ${d.ra_deg.toFixed(3)} Dec ${d.dec_deg.toFixed(3)}`; $('tap').dataset.id = String(d.id); });
+const sv = s.wasm;
+// the element renders by itself when something changed; this loop only counts frames and reports
+(function loop(now) { frames++; if (now - last >= 1000) { $('fps').textContent = `${(frames * 1000 / (now - last)).toFixed(0)} frames/s of the page`; frames = 0; last = now; }
+  if (first && s.getState().stars.length) { first = false; results.time_to_first_frame_ms = Math.round(performance.now()); } $('stars').textContent = `${sv.star_count()} stars drawn`; requestAnimationFrame(loop); })(performance.now());
+$('night').onclick = () => { night = !night; s.theme = night ? 'night' : 'default'; };
+$('rot').onclick = () => { rot = (rot + 30) % 180; s.setAttribute('fov-rect', `1,0.6,${rot}`); $('rot').textContent = `FOV angle ${rot}`; };
+const raf = () => new Promise((r) => requestAnimationFrame(r));
+async function phase(name, all, n) {
+  sv.set_mag_limit(all ? 99 : NaN);
+  const cpu = [], gaps = [], stars = []; await raf(); let prev = performance.now();
+  for (let i = 0; i < n; i++) {
+    const fov = all ? 100 + 40 * Math.sin(i / 40) : 60 + 40 * Math.sin(i / 40);
+    sv.set_view(60 + i * 0.5, 20 + 30 * Math.sin(i / 90), fov);
+    const a = performance.now(); sv.render(); const b = performance.now(); cpu.push(b - a); stars.push(sv.star_count());
+    await raf(); const nn = performance.now(); gaps.push(nn - prev); prev = nn;
+  }
+  const pct = (arr, p) => [...arr].sort((x, y) => x - y)[Math.floor(arr.length * p)], mean = (arr) => arr.reduce((x, y) => x + y, 0) / arr.length;
+  results[name] = { frames: n, mean_stars_drawn: Math.round(mean(stars)), render_cpu_ms_mean: +mean(cpu).toFixed(2), render_cpu_ms_p95: +pct(cpu, 0.95).toFixed(2), frame_gap_ms_mean: +mean(gaps).toFixed(2), frame_gap_ms_p95: +pct(gaps, 0.95).toFixed(2), fps_mean: +(1000 / mean(gaps)).toFixed(1) };
+}
+$('bench').onclick = async () => {
+  $('bench').disabled = true; $('status').textContent = 'Running the benchmark (10 s)...'; $('status').className = 'status';
+  await phase('typical_auto_magnitude_limit', false, 240);
+  await phase('stress_all_20000_stars_wide', true, 240);
+  sv.set_mag_limit(NaN); sv.set_view(60, 20, 60);
+  if (performance.memory) results.js_heap_mb = +(performance.memory.usedJSHeapSize / 1048576).toFixed(1);
+  results.done = true; $('bench').disabled = false; await send();
+};
+window.__bench = () => $('bench').onclick();
+$('copy').onclick = async () => {
+  const text = JSON.stringify(results, null, 1); $('out').value = text;
+  // plain http on a LAN is not a secure context: navigator.clipboard is missing there, so fall back to selecting the text
+  try { await navigator.clipboard.writeText(text); $('copy').textContent = 'Copied'; } catch { $('out').focus(); $('out').select(); try { document.execCommand('copy'); } catch {} $('copy').textContent = 'Selected: long-press the box and Copy'; }
+};
+</script></body></html>

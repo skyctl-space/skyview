@@ -1,0 +1,56 @@
+name: CI
+on:
+  push: { branches: [main] }
+  pull_request:
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+permissions: { contents: read }
+env:
+  CARGO_TERM_COLOR: always
+jobs:
+  rust:
+    name: rust (fmt, clippy, tests, goldens)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain from rust-toolchain.toml
+        run: rustup toolchain install && rustc -V
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      # skyview-wasm only builds for wasm32 (it is checked in the next job)
+      - run: cargo clippy --workspace --exclude skyview-wasm --all-targets -- -D warnings
+      - run: cargo test --workspace --exclude skyview-wasm
+      - name: goldens are up to date (a changed picture must be committed on purpose)
+        run: git diff --exit-code -- '**/tests/golden/'
+  wasm-and-browser:
+    name: wasm, size budget, Playwright (Chromium and WebKit)
+    runs-on: ubuntu-24.04
+    needs: rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain from rust-toolchain.toml
+        run: rustup toolchain install && rustc -V
+      - uses: Swatinem/rust-cache@v2
+      - name: wasm-bindgen version from Cargo.lock
+        id: wb
+        run: echo "v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        with: { path: ~/.cargo/bin/wasm-bindgen, key: "wasm-bindgen-${{ steps.wb.outputs.v }}-${{ runner.os }}" }
+      - run: command -v wasm-bindgen || cargo install wasm-bindgen-cli --locked --version "${{ steps.wb.outputs.v }}"
+      - run: cargo clippy -p skyview-wasm --target wasm32-unknown-unknown -- -D warnings
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: npm }
+      - run: npm ci
+      - run: TEST=1 scripts/build-wasm.sh && scripts/assemble.sh && scripts/build-react-example.sh
+      - name: size budget (gzip of the release wasm and glue)
+        run: |
+          w=$(gzip -9 -c examples/pkg/skyview_wasm_bg.wasm | wc -c); j=$(gzip -9 -c examples/pkg/skyview_wasm.js | wc -c)
+          echo "wasm gzip $w (budget 150000), js gzip $j (budget 12000)"
+          test "$w" -le 150000 && test "$j" -le 12000
+      - run: node scripts/wasm-hash.cjs
+      - run: npx playwright install --with-deps chromium webkit
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: playwright-traces, path: test-results }
+      - uses: actions/upload-artifact@v4
+        with: { name: skyview-pkg, path: examples/pkg }

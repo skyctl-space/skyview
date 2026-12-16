@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>skyview: theme gallery</title><link rel="stylesheet" href="style.css"></head>
+<body style="height:auto">
+<div id="bar"><b>Theme gallery</b> <button id="all-night">All to night</button> <button id="jsontheme">Apply a JSON theme to tile 6</button></div>
+<div class="grid">
+<figure><figcaption>default</figcaption><sky-view data-theme-name="default" theme="default" ra="60" dec="20" fov="40" mount="60,20" layers='{"grid":true}'></sky-view></figure>
+<figure><figcaption>night (red only)</figcaption><sky-view data-theme-name="night" theme="night" ra="60" dec="20" fov="40" mount="60,20" layers='{"grid":true}'></sky-view></figure>
+<figure><figcaption>high contrast</figcaption><sky-view data-theme-name="hc" theme="high-contrast" ra="60" dec="20" fov="40" mount="60,20" layers='{"grid":true}'></sky-view></figure>
+<figure><figcaption>light</figcaption><sky-view data-theme-name="light" theme="light" ra="60" dec="20" fov="40" mount="60,20" layers='{"grid":true}'></sky-view></figure>
+<figure><figcaption>from CSS custom properties (host tokens, density 1.3)</figcaption><sky-view data-theme-name="css" class="skyctl-tokens" theme="css" ra="60" dec="20" fov="40" mount="60,20" layers='{"grid":true}'></sky-view></figure>
+<figure><figcaption>JSON theme (extends night, green FOV is forbidden by the night rule: see tests)</figcaption><sky-view id="json-tile" data-theme-name="json" theme='{"extends":"night","fov":"#ff3030","density":1.5}' ra="60" dec="20" fov="40" mount="60,20"></sky-view></figure>
+</div>
+<script type="module">
+import './pkg/sky-view.js';
+const tiles = [...document.querySelectorAll('sky-view')];
+await Promise.all(tiles.map((t) => t.ready));
+document.getElementById('all-night').onclick = () => tiles.forEach((t) => { t.theme = 'night'; });
+document.getElementById('jsontheme').onclick = () => { document.getElementById('json-tile').theme = { extends: 'light', fov: '#0044ff', font_px: 12 }; };
+</script></body></html>

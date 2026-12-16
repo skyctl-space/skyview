@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><title>skyview: planetary view</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="bar"><b>Planetary</b> <span>(synthetic positions, not an ephemeris)</span></div>
+<sky-view id="s" ra="57.3" dec="17.1" fov="5" mount="57.3,17.2" fov-rect="0.5,0.3,15" layers='{"constellations":false,"horizon":false}' list-label="Objects in view" role="img" aria-label="Moon and planets"></sky-view>
+<div id="info"><span id="tap" data-testid="tap">tap the Moon or a planet</span></div>
+<script type="module">
+import './pkg/sky-view.js';
+const s = document.getElementById('s');
+s.bodies = [
+  { id: 1, name: 'Moon', kind: 'moon', ra_deg: 57.3, dec_deg: 17.2, size_deg: 0.52, phase: 0.4 },
+  { id: 2, name: 'Jupiter', kind: 'planet', ra_deg: 58.4, dec_deg: 17.5, size_deg: 0.0137 },
+  { id: 3, name: 'Saturn', kind: 'planet', ra_deg: 55.9, dec_deg: 16.6, size_deg: 0.0075 }];
+await s.ready;
+s.addEventListener('sky-tap', (e) => { window.__lastTap = e.detail; if (e.detail.is_body) s.setAttribute('selected', e.detail.id); document.getElementById('tap').textContent = `${e.detail.id ?? 'sky'} RA ${e.detail.ra_deg.toFixed(3)} Dec ${e.detail.dec_deg.toFixed(3)}`; document.getElementById('tap').dataset.id = String(e.detail.id); });
+</script></body></html>
