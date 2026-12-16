@@ -11,6 +11,7 @@ Every catalogue the pack builder (`crates/skyview-packer`, inputs in [`tools/pac
 | IAU Catalog of Star Names (WGSN) | 449 named stars (position, V magnitude, Hipparcos number) and their proper names | "released under Creative Commons Attribution", stated in the file header (no version named; 4.0 assumed) | `stars-named.svs`, `names.svn` + `licenses/CC-BY-IAU-WGSN.txt` | **Flagged:** the file does not say which catalogue its positions and magnitudes come from. |
 | Hipparcos (ESA 1997, CDS I/239) | stars brighter than V = 9, positions moved from J1991.25 to J2000 | CC BY-NC 3.0 IGO, credit "ESA" (cosmos.esa.int/web/hipparcos/catalogues; CDS ReadMe: `License: CC-BY-NC-3.0 IGO`), read 2026-12-16 | `stars-L0.svs`, `stars-L1.svs` and `licenses/LICENSE-DATA-stars-ESA.txt`, marked `non_commercial` | Its own files, never merged into the others. Downloaded from the CfA VizieR mirror (a byte copy of CDS; the CDS pages were down on 2026-12-16). |
 | Tycho-2 (Hog et al. 2000, CDS I/259) | stars brighter than V = 9 that have no Hipparcos number; V and B-V made from BT and VT | CC BY-NC 3.0 IGO per the CDS ReadMe, read 2026-12-16 | the same star files | The ESA Tycho-2 page states no licence; a 2015 e-mail grant by the lead author is more permissive. The stricter reading is followed. |
+| DSS2 red (STScI/MAST, plates Caltech/Palomar and AAO/UK SERC), cutouts from the STScI service | 248 cutouts of 256 x 256 px: Messier, Caldwell and the 30 brightest planetary nebulae | CC BY-NC-SA 4.0, read 2026-12-16 at archive.stsci.edu/publishing/data-use: "may be used freely for all scientific, educational, and non-profit purposes … covered under the Creative Commons Attribution-NonCommercial-ShareAlike license (CC BY-NC-SA 4.0); note that this license … forbids the for-profit use of this data." | `images-dss2-red.svi` and `licenses/LICENSE-DATA-images-DSS2.txt`, marked `non_commercial`, optional | Its own file (an adaptation, so CC BY-NC-SA as a whole). Credit: "Credit: Digitized Sky Survey (DSS2 red), STScI/NASA. Plates: POSS-II (c) California Institute of Technology and UK Schmidt (c) Anglo-Australian Observatory Board / UK SERC/PPARC, distributed by agreement. CC BY-NC-SA 4.0. Cutouts resampled and re-encoded by skyview." STScI's separate acknowledgements text could not be retrieved (its page leads to the Data use page): **flagged**. |
 | Synthetic star field (generated, tests only) | placeholder stars from a fixed seed (`--synthetic-stars N`) | CC0 (no third-party content) | marked `"synthetic": true`, with a `notice` in the manifest | **Not a real sky.** For tests and goldens only. |
 
 ### Demo landscapes (not in the pack)
@@ -31,6 +32,7 @@ Quoted from polyhaven.com/license (read 2026-12-16): "Our assets are all license
 | Gaia DR3 (ESA) | "Gaia data are distributed under the CC BY-NC 3.0 IGO license" (cosmos.esa.int/web/gaia-users/license), credit "ESA/Gaia/DPAC". The planning notes said CC BY-SA 3.0 IGO: that does not match the page. | later, as optional deeper layers under the same terms |
 | HYG database | CC BY-SA, but it merges Hipparcos and Tycho-2 data; the ESA files are used directly | excluded |
 | d3-celestial `stars.*.json` | derived from XHIP (a Hipparcos compilation) | excluded |
+| Pan-STARRS1 | no licence statement found (an acknowledgement text only), read 2026-12-16 | not bundled; an online source at most |
 | Yale Bright Star Catalogue 5 | the ADC ReadMe states no copyright or licence; 9,096 stars to magnitude 6.5 only | excluded, **owner question** |
 | Stellarium / Stellarium Web Engine | clean-room rule, [ADR 0003](adr/0003-mit-licence-public-repository-clean-room.md) | excluded |
 | VizieR/CDS as a distributor | its licence page says the data are free for scientific use and that commercial use depends on each catalogue's origin; it grants no licence of its own | only used to read a ReadMe, never as a licence |
@@ -38,6 +40,16 @@ Quoted from polyhaven.com/license (read 2026-12-16): "Our assets are all license
 ## The star files and their licence
 
 `skyview-packer build` makes the star files from the ESA catalogues and refuses to run without `--allow-non-commercial`: the flag is the explicit acknowledgement that those files are CC BY-NC 3.0 IGO. The sizes and counts are in the pack's `manifest.json`. This is not legal advice; the sources and what was read are above and in `tools/pack/sources.json`.
+
+## The sky pictures (DSS2 red)
+
+`skyview-packer fetch-images` asks STScI's cutout service (`https://archive.stsci.edu/cgi-bin/dss_search`, survey `poss2ukstu_red`, FITS, gzip) for each object of the plan, **one request at a time, with a 1.5 second pause, a User-Agent that names only the tool (`skyview-packer (github.com/skyctl-space/skyview)`)** and no personal detail, and keeps the answer under the cache folder (ignored by git). The service states a 60 arc-minute maximum and no rate limit; the pause is ours. `tools/pack/dss2-red-cutouts.json` lists every request and the sha256 of the decompressed FITS: a changed answer stops the build, like the other downloads. An object the service cannot answer is recorded as `missing` and left out (the build says so). `skyview-packer build --allow-non-commercial` adds `images-dss2-red.svi` (without it: `--no-images`).
+
+**Which objects, and the field.** Every object whose OpenNGC identifiers include `M n` (Messier) or `C n` (Caldwell), plus the 30 planetary nebulae (OpenNGC type `PN`, with a V or B magnitude, not already in those lists) with the lowest magnitude. The field of the cutout is twice the major axis, clamped to 6 to 60 arc-minutes (6 if the size is unknown). The set is small enough to bundle and covers what people frame; fainter objects are for a later, optional pack.
+
+**WebP quality.** `--webp-quality Q` (default 75). The measured trade-off on the real set is in the table below (filled from the build).
+
+QUALITY_TABLE
 
 ## Using another star catalogue
 
@@ -54,6 +66,7 @@ with `stars.csv` as `id,ra_deg,dec_deg,mag,bv` (J2000, `bv` may be empty). Layer
 ```sh
 cargo build --release -p skyview-packer
 skyview-packer fetch --cache .cache/skyview-pack     # downloads, checks every sha256 in sources.json
+skyview-packer fetch-images --cache .cache/skyview-pack   # the DSS2 red cutouts (slow: one request at a time)
 skyview-packer build --cache .cache/skyview-pack --out pack --allow-non-commercial
 ```
 

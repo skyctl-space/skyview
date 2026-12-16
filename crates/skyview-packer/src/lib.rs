@@ -1,5 +1,6 @@
 //! The pack builder. Everything that decides the bytes is here and pure (inputs are byte slices), so the tests can build a pack
 //! from small fixtures and compare two runs. `main.rs` only fetches downloads into a cache folder and calls `build`.
+pub mod images;
 use serde_json::Value;
 use skyview_core::pack::Rng;
 use skyview_core::packfmt::lines::Constellation;
@@ -12,13 +13,14 @@ use skyview_core::packfmt::{lines, names, sha256_hex, stars, FORMAT, FORMAT_VERS
 pub type Res<T> = Result<T, String>;
 
 /// SPDX ids a data source may carry (the same list as scripts/check-licences.mjs).
-pub const DATA_ALLOW: [&str; 13] = [
+pub const DATA_ALLOW: [&str; 14] = [
     "CC0-1.0",
     "CC-BY-4.0",
     "CC-BY-3.0",
     "CC-BY-SA-4.0",
     "CC-BY-SA-3.0",
     "CC-BY-NC-3.0-IGO",
+    "CC-BY-NC-SA-4.0",
     "ODbL-1.0",
     "BSD-3-Clause",
     "BSD-2-Clause",
@@ -33,7 +35,7 @@ pub fn non_commercial(spdx: &str) -> bool {
     spdx.contains("-NC-")
 }
 fn share_alike(spdx: &str) -> bool {
-    spdx.starts_with("CC-BY-SA-") || spdx.starts_with("ODbL")
+    spdx.starts_with("CC-BY-SA-") || spdx.contains("-SA-") || spdx.starts_with("ODbL")
 }
 
 fn s<'a>(v: &'a Value, k: &str) -> &'a str {
@@ -210,6 +212,14 @@ pub fn parse_openngc(csv: &str) -> Res<Vec<ObjectRec>> {
             names.push(format!("IC {n}"));
         }
         for id in g(cid).split(',').map(str::trim) {
+            // Caldwell: OpenNGC writes "C 006"
+            if let Some(n) = id
+                .strip_prefix("C ")
+                .and_then(|r| r.trim().parse::<u32>().ok())
+            {
+                names.push(format!("C {n}"));
+                continue;
+            }
             if [
                 "PGC ", "UGC ", "Mel ", "Cr ", "Sh2-", "Arp ", "LBN ", "LDN ", "Cl ", "Abell ",
                 "Barnard ",
@@ -560,6 +570,8 @@ pub struct Inputs<'a> {
     pub esa_stars: bool,
     /// the explicit flag a non-commercial source needs (`--allow-non-commercial`)
     pub allow_non_commercial: bool,
+    /// the DSS cutout list (`tools/pack/dss2-red-cutouts.json`) and the WebP quality: builds the image file too
+    pub images: Option<(&'a Value, f32)>,
 }
 
 /// Names of the Tycho-2 download parts.
@@ -801,6 +813,53 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
         s(ngc, "spdx"),
         &|e| e.count = Some(objs.len() as u64),
     );
+    // 4b. the sky pictures (DSS2 red cutouts), a file of their own
+    let mut image_notice = false;
+    if let Some((list, quality)) = inp.images {
+        let dss = source(inp.sources, "dss2-red")?;
+        if non_commercial(s(dss, "spdx")) && !inp.allow_non_commercial {
+            return Err(format!(
+                "source dss2-red is non-commercial ({}): build it only with --allow-non-commercial",
+                s(dss, "spdx")
+            ));
+        }
+        let targets = images::plan(&objs);
+        let (bytes, n, missing) = images::build_images(&targets, list, inp.file, quality)?;
+        if !missing.is_empty() {
+            eprintln!(
+                "note: no DSS cutout for {} objects: {}",
+                missing.len(),
+                missing.join(", ")
+            );
+        }
+        used.push("dss2-red".into());
+        add(
+            &mut out,
+            &mut entries,
+            "images-dss2-red.svi",
+            "images",
+            bytes,
+            &["dss2-red"],
+            s(dss, "spdx"),
+            &|e| {
+                e.count = Some(n as u64);
+                e.optional = true;
+            },
+        );
+        add(
+            &mut out,
+            &mut entries,
+            s(dss, "license_file"),
+            "license",
+            include_str!("../../../tools/pack/licenses/LICENSE-DATA-images-DSS2.txt")
+                .as_bytes()
+                .to_vec(),
+            &["dss2-red"],
+            s(dss, "spdx"),
+            &|_| {},
+        );
+        image_notice = true;
+    }
     // 5. licence texts next to the files
     let lic = |f: &str| (inp.file)(f);
     add(
@@ -866,6 +925,8 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
         star_id_scheme: "HIP".into(),
         notice: if synthetic {
             s(pack, "notice_synthetic").into()
+        } else if any_nc && image_notice {
+            format!("{} {}", s(pack, "notice"), s(pack, "notice_images"))
         } else if any_nc {
             s(pack, "notice").into()
         } else {

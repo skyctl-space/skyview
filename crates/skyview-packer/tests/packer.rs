@@ -76,6 +76,7 @@ fn build_with(star: Option<(String, String)>) -> Res<Vec<(String, Vec<u8>)>> {
         synthetic_count: 3000,
         esa_stars: false,
         allow_non_commercial: false,
+        images: None,
     })
 }
 
@@ -331,6 +332,7 @@ fn a_non_commercial_star_source_is_built_only_with_its_flag() {
         synthetic_count: 0,
         esa_stars: false,
         allow_non_commercial: allow,
+        images: None,
     };
     assert!(build(&inp(false))
         .unwrap_err()
