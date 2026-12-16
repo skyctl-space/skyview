@@ -7,7 +7,7 @@ use std::collections::HashMap;
 
 fn sources() -> Value {
     json!({
-      "pack": { "name": "t", "pack_version": "t1", "generated": "2026-01-01", "notice": "synthetic stars" },
+      "pack": { "name": "t", "pack_version": "t1", "generated": "2026-01-01", "notice": "real data", "notice_synthetic": "synthetic stars" },
       "sources": [
         { "id": "synthetic-stars", "name": "s", "kind": "stars", "synthetic": true, "spdx": "CC0-1.0", "license": "CC0", "license_url": "u", "attribution": "a" },
         { "id": "iau-wgsn", "name": "w", "kind": "named-stars", "spdx": "CC-BY-4.0", "license": "CC BY", "license_url": "u", "attribution": "a", "terms_read": "x" },
@@ -74,6 +74,8 @@ fn build_with(star: Option<(String, String)>) -> Res<Vec<(String, Vec<u8>)>> {
         file: &f,
         star_catalogue: star,
         synthetic_count: 3000,
+        esa_stars: false,
+        allow_non_commercial: false,
     })
 }
 
@@ -131,8 +133,11 @@ fn a_source_without_a_licence_stops_the_build() {
     d["sources"][1]["spdx"] = "".into();
     assert!(validate_sources(&d).unwrap_err().contains("spdx"));
     let mut d = sources();
-    d["sources"][1]["spdx"] = "CC-BY-NC-3.0-IGO".into();
+    d["sources"][1]["spdx"] = "CC-BY-NC-4.0".into();
     assert!(validate_sources(&d).unwrap_err().contains("allow-list"));
+    // non-commercial data needs its flag, its own file and its own licence text
+    d["sources"][1]["spdx"] = "CC-BY-NC-3.0-IGO".into();
+    assert!(validate_sources(&d).unwrap_err().contains("non-commercial"));
     let mut d = sources();
     d["sources"][3]["separate_file"] = false.into();
     assert!(validate_sources(&d).unwrap_err().contains("share-alike"));
@@ -166,4 +171,168 @@ fn wgsn_ids_use_the_hipparcos_number() {
     assert_eq!(st[0].id, 1000);
     assert_eq!(nm[0].name, "Star0");
     assert!(parse_wgsn("# nothing\n").is_err());
+}
+
+/// a fixed-width row from (start column 1-based, text) pairs
+fn row(len: usize, parts: &[(usize, &str)]) -> String {
+    let mut b = vec![b' '; len];
+    for (c, t) in parts {
+        b[*c - 1..*c - 1 + t.len()].copy_from_slice(t.as_bytes());
+    }
+    String::from_utf8(b).unwrap()
+}
+fn hip_row(n: u32, v: &str, ra: &str, de: &str, pmra: &str, pmde: &str, bv: &str) -> String {
+    row(
+        300,
+        &[
+            (1, "H"),
+            (9, &format!("{n:>6}")),
+            (42, v),
+            (52, ra),
+            (65, de),
+            (88, pmra),
+            (97, pmde),
+            (246, bv),
+        ],
+    )
+}
+fn tyc_row(id: &str, flag: &str, ra: &str, de: &str, bt: &str, vt: &str, hip: &str) -> String {
+    row(
+        210,
+        &[
+            (1, id),
+            (14, flag),
+            (16, ra),
+            (29, de),
+            (111, bt),
+            (124, vt),
+            (143, hip),
+        ],
+    )
+}
+
+#[test]
+fn hipparcos_rows_are_read_and_moved_to_j2000() {
+    // made-up rows in the catalogue's column layout
+    let t = [
+        hip_row(
+            1,
+            " 5.00",
+            "  10.00000000",
+            "  20.00000000",
+            "  3600.00",
+            "  7200.00",
+            " 0.500",
+        ),
+        hip_row(
+            2,
+            " 9.50",
+            "  11.00000000",
+            "  21.00000000",
+            "     0.00",
+            "     0.00",
+            " 1.000",
+        ),
+        hip_row(
+            3,
+            "     ",
+            "  12.00000000",
+            "  22.00000000",
+            "     0.00",
+            "     0.00",
+            "      ",
+        ),
+    ]
+    .join("\n");
+    let (v, seen) = parse_hip(&t, 9.0).unwrap();
+    assert_eq!(v.len(), 1, "the one star brighter than 9 with a magnitude");
+    assert!(
+        seen.contains(&2) && seen.contains(&3),
+        "every row is remembered, to drop its Tycho twin"
+    );
+    // 3.6 arcsec/yr of 8.75 years in RA (scaled by 1/cos dec) and 7.2 arcsec/yr in Dec
+    assert!((v[0].dec_deg - (20.0 + 7.2 * 8.75 / 3600.0)).abs() < 1e-9);
+    assert!(
+        v[0].ra_deg > 10.0 + 3.6 * 8.75 / 3600.0,
+        "divided by cos(dec)"
+    );
+    assert_eq!(v[0].bv, Some(0.5));
+    assert!(parse_hip("nothing\n", 9.0).is_err());
+}
+
+#[test]
+fn tycho2_rows_drop_hipparcos_twins_and_get_v_from_bt_and_vt() {
+    let t = [
+        tyc_row(
+            "0001 00001 1",
+            " ",
+            "  10.00000000",
+            "  20.00000000",
+            " 9.500",
+            " 8.500",
+            "      ",
+        ),
+        tyc_row(
+            "0001 00002 1",
+            " ",
+            "  11.00000000",
+            "  21.00000000",
+            " 9.500",
+            " 8.500",
+            "     2",
+        ),
+        tyc_row(
+            "0001 00003 1",
+            "X",
+            "  12.00000000",
+            "  22.00000000",
+            " 9.500",
+            " 8.500",
+            "      ",
+        ),
+        tyc_row(
+            "0001 00004 1",
+            " ",
+            "  13.00000000",
+            "  23.00000000",
+            "12.000",
+            "11.000",
+            "      ",
+        ),
+    ]
+    .join("\n");
+    let mut out = Vec::new();
+    parse_tycho2(
+        &t,
+        9.0,
+        &[2u32].into_iter().collect(),
+        TYCHO_ID_BASE,
+        &mut out,
+    );
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].id, TYCHO_ID_BASE);
+    assert!((out[0].mag - (8.5 - 0.090 * 1.0)).abs() < 1e-9);
+    assert!((out[0].bv.unwrap() - 0.85).abs() < 1e-9);
+}
+
+#[test]
+fn a_non_commercial_star_source_is_built_only_with_its_flag() {
+    let mut doc = sources();
+    let nc = json!({ "id": "nc-cat", "name": "n", "kind": "stars", "spdx": "CC-BY-NC-3.0-IGO", "license": "NC", "license_url": "u", "attribution": "Credit: X",
+        "non_commercial": true, "separate_file": true, "license_file": "licenses/nc.txt" });
+    doc["sources"].as_array_mut().unwrap().push(nc);
+    validate_sources(&doc).unwrap();
+    let f = |_: &str| -> Res<Vec<u8>> { Ok(Vec::new()) };
+    let csv = "id,ra_deg,dec_deg,mag,bv\n1,10.0,20.0,3.5,0.4\n".to_string();
+    let inp = |allow| Inputs {
+        sources: &doc,
+        file: &f,
+        star_catalogue: Some(("nc-cat".into(), csv.clone())),
+        synthetic_count: 0,
+        esa_stars: false,
+        allow_non_commercial: allow,
+    };
+    assert!(build(&inp(false))
+        .unwrap_err()
+        .contains("--allow-non-commercial"));
 }

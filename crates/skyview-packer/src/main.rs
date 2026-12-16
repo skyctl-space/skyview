@@ -84,9 +84,10 @@ fn run() -> Res<()> {
                 (None, None) => None,
                 _ => return Err("--star-catalogue and --star-source go together".into()),
             };
-            let n: usize = arg(&a, "--synthetic-stars").map_or(Ok(130_000), |v| v.parse().map_err(|_| "bad --synthetic-stars".to_string()))?;
+            let synthetic = arg(&a, "--synthetic-stars");
+            let n: usize = synthetic.as_deref().map_or(Ok(130_000), |v| v.parse().map_err(|_| "bad --synthetic-stars".to_string()))?;
             let file = |name: &str| std::fs::read(cache.join(name)).map_err(|e| format!("{name}: {e}"));
-            let files = build(&Inputs { sources: &doc, file: &file, star_catalogue, synthetic_count: n })?;
+            let files = build(&Inputs { sources: &doc, file: &file, star_catalogue: star_catalogue.clone(), synthetic_count: n, esa_stars: synthetic.is_none() && star_catalogue.is_none(), allow_non_commercial: a.iter().any(|x| x == "--allow-non-commercial") })?;
             if out.exists() {
                 std::fs::remove_dir_all(&out).map_err(|e| e.to_string())?;
             }
@@ -98,7 +99,7 @@ fn run() -> Res<()> {
             }
             Ok(())
         }
-        _ => Err("usage: skyview-packer fetch [--record] | build --out DIR [--star-catalogue CSV --star-source ID] [--synthetic-stars N]  (--sources, --cache)".into()),
+        _ => Err("usage: skyview-packer fetch [--record] | build --out DIR --allow-non-commercial   (real ESA stars; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
     }
 }
 

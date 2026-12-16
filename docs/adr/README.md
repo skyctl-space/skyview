@@ -12,3 +12,4 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0006](0006-testability-first.md) | Testability first | Accepted |
 | [0007](0007-host-interface-and-themes.md) | State in, events out; a theme system whose night theme is strictly red | Accepted |
 | [0008](0008-data-through-a-data-source-open-pack-format.md) | Data comes only through a data-source interface; the pack format is open | Accepted |
+| [0009](0009-sky-data-keeps-its-own-licences.md) | Sky data keeps its own licences; the star files are ESA CC BY-NC; MIT code does not relicense data | Accepted |

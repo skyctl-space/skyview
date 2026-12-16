@@ -8,7 +8,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 
 // SPDX ids allowed for DATA (not code: code is checked by cargo-deny and license-checker). CC-BY-SA is allowed only as its own file.
-export const DATA_ALLOW = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0', 'CC-BY-SA-3.0', 'ODbL-1.0', 'BSD-3-Clause', 'BSD-2-Clause', 'MIT', 'Apache-2.0', 'LicenseRef-ESA-public-use', 'LicenseRef-Public-Domain'];
+const NON_COMMERCIAL = /-NC-/;
+export const DATA_ALLOW = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0', 'CC-BY-SA-3.0', 'ODbL-1.0', 'CC-BY-NC-3.0-IGO', 'BSD-3-Clause', 'BSD-2-Clause', 'MIT', 'Apache-2.0', 'LicenseRef-ESA-public-use', 'LicenseRef-Public-Domain'];
 const SHARE_ALIKE = /^CC-BY-SA-|^ODbL/;
 const REQUIRED_TEXTS = ['LICENSE', 'THIRD_PARTY_LICENSES.md', 'DejaVu-LICENSE.txt'];
 let bad = 0;
@@ -30,6 +31,8 @@ for (const f of tracked.filter((x) => x.endsWith('sources.json'))) {
     if (!s.license || !s.spdx || !s.license_url) fail(`${f}: source ${id} needs license, spdx and license_url`);
     else if (!DATA_ALLOW.includes(s.spdx)) fail(`${f}: source ${id} has SPDX ${s.spdx}, not on the data allow-list (${DATA_ALLOW.join(', ')})`);
     else if (SHARE_ALIKE.test(s.spdx) && s.separate_file !== true) fail(`${f}: source ${id} is share-alike (${s.spdx}) and must be marked "separate_file": true`);
+    if (NON_COMMERCIAL.test(s.spdx ?? '') && (s.non_commercial !== true || s.separate_file !== true || !s.license_file)) fail(`${f}: non-commercial source ${id} needs "non_commercial": true, "separate_file": true and a license_file`);
+    if (!s.attribution) fail(`${f}: source ${id} needs the credit line in "attribution"`);
     if (SHARE_ALIKE.test(s.spdx ?? '') && !s.license_file) fail(`${f}: share-alike source ${id} needs a license_file shipped next to its data`);
   }
 }
@@ -44,7 +47,10 @@ if (a.includes('--pack')) {
   const d = a[a.indexOf('--pack') + 1];
   const m = JSON.parse(readFileSync(`${d}/manifest.json`, 'utf8'));
   const sp = Object.fromEntries(m.sources.map((x) => [x.id, x]));
-  for (const x of m.sources) if (!DATA_ALLOW.includes(x.spdx) || !x.license || !x.attribution) fail(`pack source ${x.id}: bad licence fields`);
+  for (const x of m.sources) {
+    if (!DATA_ALLOW.includes(x.spdx) || !x.license || !x.attribution) fail(`pack source ${x.id}: bad licence fields`);
+    if (NON_COMMERCIAL.test(x.spdx) && x.non_commercial !== true) fail(`pack source ${x.id}: non-commercial licence without the non_commercial flag`);
+  }
   const licTexts = m.files.filter((f) => f.role === 'license');
   for (const f of m.files) {
     if (!existsSync(`${d}/${f.path}`)) { fail(`pack file ${f.path} missing`); continue; }
@@ -54,6 +60,8 @@ if (a.includes('--pack')) {
       if (f.sources.some((i) => sp[i]?.spdx !== f.spdx)) fail(`share-alike file ${f.path} merges a source with other terms`);
       if (!licTexts.some((l) => l.spdx === f.spdx && l.sources.some((i) => f.sources.includes(i)))) fail(`share-alike file ${f.path} has no licence text in the pack`);
     }
+    if (NON_COMMERCIAL.test(f.spdx ?? '') && !m.notice.includes('NC')) fail(`non-commercial file ${f.path} but the manifest notice does not say so`);
+    if (f.role !== 'license' && !(f.sources ?? []).length) fail(`pack file ${f.path} names no source`);
     if (f.synthetic && !m.notice) fail(`synthetic file ${f.path} but no manifest notice`);
   }
 }
