@@ -1,0 +1,35 @@
+# 0005. Renderer A1: our own WebGL2 through web-sys, behind a pure core
+
+- Status: Accepted
+- Date: 2026-12-16
+
+## Context
+
+A spike compared drawing stacks for the sky map, with testability as the first criterion. All numbers below are from the spike, on a loaded Mac with headless browsers; **no iPhone has run them yet** (the demo page has a benchmark for the owner's phone).
+
+## Decision
+
+The core builds a `DrawList` (what to draw, with no astronomy in it). Two backends draw it: our own WebGL2 renderer through `web-sys` (stars and discs on the GPU; labels, bodies, selection and crosshair on a 2D canvas overlay), and a CPU raster (tiny-skia plus one embedded font) used for golden images.
+
+Evidence from the spike:
+
+| | A1: own WebGL2 | wgpu (WebGL2 backend) |
+|---|---|---|
+| release wasm, raw / gzip | 219 KB / 96 KB | 2.09 MB / 817 KB (8.5 times larger) |
+| JS glue gzip | 5.4 KB | 11 KB |
+| first frame, headless WebKit | 137 ms | 236 ms |
+| frame rate, headless WebKit (typical, stress) | about 60 fps, 60 fps | 60 fps, 60 fps |
+| wasm CPU per frame in WebKit, mean (typical, stress) | 0.25 ms, 0.52 ms | 2.4 ms, 4.4 ms (one run each) |
+
+The renderer is about 120 lines. A size budget in CI keeps the wasm at most 150,000 bytes gzip and the glue at most 12,000.
+
+## Alternatives considered
+
+- **wgpu**: works, but its WebGL2 backend brings nothing we need, costs size and has API churn. Kept as a later option only for WebGPU compute or 3D. WebGPU on iOS Safari: not checked.
+- **GPUI**: dropped by the owner (one canvas and one window on the web, no web accessibility, threads need nightly and HTTPS, no pinch found in its web event code). Not measured.
+- **egui**: a UI toolkit, not a map renderer. Not built.
+- **TypeScript**: dropped ([ADR 0004](0004-all-rust-compiled-to-wasm.md)).
+
+## Consequences
+
+We own the GL code: context loss recovery (a page backgrounded on mobile Safari) is not done yet; point-sprite size limits differ per GPU, so large objects are drawn on the overlay; the 2D overlay is a second composited layer. The WebGL picture is not a golden ([ADR 0006](0006-testability-first.md)).

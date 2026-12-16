@@ -1,0 +1,14 @@
+# Architecture Decision Records
+
+Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form. Add one by copying [template.md](template.md) to the next number; never rewrite an accepted record, supersede it and link both ways. Process: [contributing](../guide/contributing.md).
+
+| # | Title | Status |
+|---|---|---|
+| [0001](0001-record-architecture-decisions.md) | Record architecture decisions | Accepted |
+| [0002](0002-own-repository-and-pinned-release-artifact.md) | The component lives in its own repository; SkyCtl integrates a pinned release artifact | Accepted |
+| [0003](0003-mit-licence-public-repository-clean-room.md) | MIT licence, public repository, clean-room rule | Accepted |
+| [0004](0004-all-rust-compiled-to-wasm.md) | All Rust, compiled to WebAssembly; no TypeScript fallback | Accepted |
+| [0005](0005-renderer-own-webgl2-behind-a-pure-core.md) | Renderer A1: our own WebGL2 through web-sys, behind a pure core | Accepted |
+| [0006](0006-testability-first.md) | Testability first | Accepted |
+| [0007](0007-host-interface-and-themes.md) | State in, events out; a theme system whose night theme is strictly red | Accepted |
+| [0008](0008-data-through-a-data-source-open-pack-format.md) | Data comes only through a data-source interface; the pack format is open | Proposed (until the pack format document and its reader are merged) |
