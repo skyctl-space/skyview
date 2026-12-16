@@ -13,6 +13,7 @@ pub mod names;
 pub mod objects;
 pub mod reader;
 pub mod stars;
+pub mod tiles;
 
 pub use manifest::{FileEntry, Manifest, Source};
 pub use reader::{FileRequest, PackReader, SkyData};

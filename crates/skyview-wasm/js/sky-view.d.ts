@@ -6,7 +6,7 @@ export interface SkyTheme {
   background?: Rgb; star_mode?: 'mono' | 'spectral'; star_mono?: Rgb; star_spectral?: Rgb[];
   constellation_line?: Rgb; constellation_alpha?: number; label?: Rgb; horizon?: Rgb; grid?: Rgb;
   fov?: Rgb; crosshair?: Rgb; selection?: Rgb; body?: Rgb; object?: Rgb; boundary?: Rgb;
-  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb; landscape_tint?: Rgb; image_tint?: Rgb; image_ink?: boolean; landscape_mono?: boolean;
+  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb; landscape_tint?: Rgb; image_tint?: Rgb; image_ink?: boolean; image_mono?: boolean; landscape_mono?: boolean;
   font_family?: string; font_px?: number; density?: number;
 }
 /** opacity 0..1, brightness -1..1 (added after the contrast), contrast 0..4 (around 0.5), framing_only: only the picture of the selected object and the one under the mount */
@@ -25,6 +25,8 @@ export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | '
 export interface SkyPick { id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
 export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: number; mode?: 'horizon' | 'sky'; az_deg?: number; alt_deg?: number; roll_deg?: number }
 export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-image': CustomEvent<{ index: number }>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
+export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number }
+export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number }
 export class SkyViewElement extends HTMLElement {
   static wasmUrl: URL; static fontUrl: URL;
   /** resolves when the wasm is running (needed once before parseCoord and formatCoord) */
@@ -43,6 +45,10 @@ export class SkyViewElement extends HTMLElement {
   setViewAltAz(altDeg: number, azDeg: number, fovDeg: number): void;
   /** The host's own objects (J2000), replacing the previous ones; throws on a bad one. */
   setUserObjects(list: SkyUserObject[]): void;
+  /** Add a survey of HiPS-style tiles; `source(order, npix)` resolves to an ImageBitmap, Blob, bytes or null. Ids 1..255 (0 is the pack's). */
+  addSurvey(def: SkySurvey, source: (order: number, npix: number) => Promise<ImageBitmap | Blob | Uint8Array | null>): void;
+  removeSurvey(id: number): void;
+  readonly tileStats: { ready: number; fading: number; memory_bytes: number; drawn: number } | null;
   /** The observation list: host ids in order, an optional path between them, the index of the next target. */
   setList(list: { ids: string[]; path?: boolean; next?: number | null }): void;
   /** Pick-a-point mode: a tap fires `sky-pick` and shows a preview crosshair. */

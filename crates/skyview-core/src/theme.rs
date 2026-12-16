@@ -39,6 +39,8 @@ pub struct Theme {
     pub image_tint: Rgb,
     /// pictures are ink on paper (they darken a light background: the light theme) instead of light added to a dark sky
     pub image_ink: bool,
+    /// pictures are grey-converted and tinted by `image_tint` (the night theme: red only), instead of showing their own colours
+    pub image_mono: bool,
     /// the host's own objects, the observation list's rings, its next target and its path, the pick preview
     pub user_object: Rgb,
     pub list_marker: Rgb,
@@ -95,6 +97,7 @@ impl Default for Theme {
             landscape_mono: false,
             image_tint: [255, 246, 236],
             image_ink: false,
+            image_mono: false,
             user_object: h("#ff9a4a"),
             list_marker: h("#4ad0c8"),
             list_next: h("#ffd23a"),
@@ -135,6 +138,7 @@ impl Theme {
             landscape_tint: [255, 0, 0],
             landscape_mono: true,
             image_tint: [255, 0, 0],
+            image_mono: true,
             user_object: [255, 0, 0],
             list_marker: [200, 0, 0],
             list_next: [255, 0, 0],

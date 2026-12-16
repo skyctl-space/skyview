@@ -60,6 +60,7 @@ layers! {
     selection: true, "overlays", false, "the ring around the selected object";
     user_objects: true, "overlays", false, "the host's own objects (by name and J2000 coordinates), as diamonds, searchable and selectable";
     observation_list: true, "overlays", false, "the host's observation list: numbered rings in order, an optional path between them and the next target highlighted";
+    allsky: true, "sky", false, "the continuous all-sky picture (HiPS tiles: the pack's offline map, finer tiles when the host supplies them), under everything; a coarser tile shows until the finer one has loaded";
 }
 
 /// Old ids, accepted on input only; each stands for the layers it used to switch.

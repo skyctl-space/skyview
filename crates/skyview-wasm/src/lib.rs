@@ -26,7 +26,12 @@ pub struct SkyView {
     pick_mode: bool,
     /// the Julian date for the of-date coordinates; 0 = the page clock
     jd: f64,
+    /// tiles that are fading in: the page time (ms) each became ready at (-1: not stamped yet)
+    tile_born: HashMap<TileKey, f64>,
 }
+
+/// Most texture memory the all-sky tiles may hold (bytes); a phone has little.
+const TILE_MEMORY_CAP: usize = 160 << 20;
 
 fn emit(f: &Option<js_sys::Function>, json: String) {
     if let Some(f) = f {
@@ -55,6 +60,7 @@ impl SkyView {
             reader: PackReader::new(),
             pick_mode: false,
             jd: 0.0,
+            tile_born: HashMap::new(),
         })
     }
 
@@ -271,12 +277,20 @@ impl SkyView {
     }
     /// Build the scene from what has been fed. Returns a JSON summary: the notice, whether any data is synthetic, counts, sources.
     pub fn pack_finish(&mut self) -> Result<String, JsValue> {
+        let (surveys, ready, absent) = (
+            std::mem::take(&mut self.scene.surveys),
+            std::mem::take(&mut self.scene.tiles_ready),
+            std::mem::take(&mut self.scene.tiles_absent),
+        );
         let (bodies, lat, lst) = (
             std::mem::take(&mut self.scene.bodies),
             self.scene.lat,
             self.scene.lst,
         );
         self.scene = Scene::from_sky(self.reader.sky());
+        self.scene.surveys = surveys;
+        self.scene.tiles_ready = ready;
+        self.scene.tiles_absent = absent;
         self.scene.bodies = bodies;
         self.scene.lat = lat;
         self.scene.lst = lst;
@@ -286,7 +300,7 @@ impl SkyView {
         Ok(serde_json::json!({
             "notice": m.notice, "pack_version": m.pack_version, "generated": m.generated,
             "synthetic": m.files.iter().any(|f| f.synthetic),
-            "stars": sky.stars.len(), "objects": sky.objects.len(), "images": sky.images.len(), "constellations": sky.constellations.len(),
+            "stars": sky.stars.len(), "objects": sky.objects.len(), "images": sky.images.len(), "tile_files": sky.tiles.len(), "constellations": sky.constellations.len(),
             "sources": m.sources.iter().map(|x| serde_json::json!({"id": x.id, "name": x.name, "spdx": x.spdx, "attribution": x.attribution, "url": x.url, "non_commercial": x.non_commercial})).collect::<Vec<_>>(),
             "files": m.files.iter().map(|f| serde_json::json!({"path": f.path, "role": f.role, "bytes": f.bytes, "spdx": f.spdx, "synthetic": f.synthetic})).collect::<Vec<_>>()
         }).to_string())
@@ -415,6 +429,104 @@ impl SkyView {
             js_sys::Date::now() / 86_400_000.0 + 2_440_587.5
         }
     }
+    // ---- the all-sky tiles (ADR 0016): the host loads them, the core says which ----
+    /// The surveys: JSON `[{id, order_min, order_max, tile_w}]`. Replaces them; tiles of a survey that goes away are forgotten.
+    pub fn set_surveys(&mut self, json: &str) -> Result<(), JsValue> {
+        let v: serde_json::Value =
+            serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let a = v
+            .as_array()
+            .ok_or_else(|| JsValue::from_str("surveys: an array is expected"))?;
+        let mut out = Vec::new();
+        for o in a {
+            let g = |k: &str| o.get(k).and_then(|x| x.as_u64());
+            let (Some(id), Some(lo), Some(hi), Some(w)) =
+                (g("id"), g("order_min"), g("order_max"), g("tile_w"))
+            else {
+                return Err(JsValue::from_str(
+                    "surveys: id, order_min, order_max and tile_w are numbers",
+                ));
+            };
+            if id > 255 || lo > hi || hi > healpix::MAX_ORDER as u64 || w == 0 || w > 4096 {
+                return Err(JsValue::from_str("surveys: out of range"));
+            }
+            out.push(Survey {
+                id: id as u8,
+                order_min: lo as u8,
+                order_max: hi as u8,
+                tile_w: w as u32,
+            });
+        }
+        self.scene
+            .tiles_ready
+            .retain(|k, _| out.iter().any(|s| s.id == k.0));
+        self.scene.surveys = out;
+        self.dirty = true;
+        Ok(())
+    }
+    /// The survey the pack's tile files make, JSON `{order_min, order_max, tile_w}`, or "null" (no tile file loaded yet).
+    pub fn pack_survey(&self) -> String {
+        let t = &self.reader.sky().tiles;
+        if t.is_empty() {
+            return "null".into();
+        }
+        let lo = t.iter().map(|f| f.order_min).min().unwrap_or(0);
+        let hi = t.iter().map(|f| f.order_max).max().unwrap_or(0);
+        format!(
+            "{{\"order_min\":{lo},\"order_max\":{hi},\"tile_w\":{}}}",
+            t[0].tile_w
+        )
+    }
+    /// The encoded picture (WebP) of a tile of the pack's own survey, or an empty array when the pack has not got it.
+    pub fn pack_tile(&self, order: u8, npix: u32) -> Vec<u8> {
+        self.reader
+            .sky()
+            .tiles
+            .iter()
+            .find_map(|f| f.tile(order, npix))
+            .map(|b| b.to_vec())
+            .unwrap_or_default()
+    }
+    /// The host found that a tile does not exist (a sparse survey): nothing finer is asked for or drawn under it.
+    pub fn set_tile_absent(&mut self, survey: u8, order: u8, npix: u32) {
+        self.scene.tiles_absent.insert((survey, order, npix));
+    }
+    /// The tiles to load now, most useful first (coarse first, nearest the middle first): JSON `[[survey, order, npix], ...]`.
+    /// The host filters out what it is already loading and what failed lately.
+    pub fn tiles_wanted(&self, cap: u32) -> String {
+        let v = hips::missing(&self.scene, &self.view, cap as usize);
+        let parts: Vec<String> = v
+            .iter()
+            .map(|k| format!("[{},{},{}]", k.0, k.1, k.2))
+            .collect();
+        format!("[{}]", parts.join(","))
+    }
+    /// The host decoded a tile and uploaded it as a texture (RGBA, top row first, mipmapped), `w x h` pixels. It fades in.
+    pub fn set_tile_texture(
+        &mut self,
+        survey: u8,
+        order: u8,
+        npix: u32,
+        tex: web_sys::WebGlTexture,
+        w: u32,
+        h: u32,
+    ) {
+        let key = (survey, order, npix);
+        self.gl.set_tile(key, tex, w, h);
+        self.scene.tiles_ready.insert(key, 0.0);
+        self.tile_born.insert(key, -1.0);
+        self.dirty = true;
+    }
+    /// Counts for tests and for the host's own display: `{ready, fading, memory_bytes, drawn}`.
+    pub fn tile_stats(&self) -> String {
+        format!(
+            "{{\"ready\":{},\"fading\":{},\"memory_bytes\":{},\"drawn\":{}}}",
+            self.scene.tiles_ready.len(),
+            self.tile_born.len(),
+            self.gl.tile_memory(),
+            self.last.tiles.len()
+        )
+    }
     /// Info of one object (star, object or constellation id), JSON, or "null".
     pub fn info(&self, id: f64) -> String {
         self.scene
@@ -453,6 +565,24 @@ impl SkyView {
     pub fn tick(&mut self, t: f64) {
         let ev = self.gestures.tick(t);
         self.handle(ev);
+        // a tile fades in over its parent in a quarter of a second
+        if !self.tile_born.is_empty() {
+            let mut done = Vec::new();
+            for (k, b) in self.tile_born.iter_mut() {
+                if *b < 0.0 {
+                    *b = t;
+                }
+                let a = ((t - *b) / 250.0).clamp(0.0, 1.0);
+                self.scene.tiles_ready.insert(*k, a as f32);
+                if a >= 1.0 {
+                    done.push(*k);
+                }
+            }
+            for k in done {
+                self.tile_born.remove(&k);
+            }
+            self.dirty = true;
+        }
     }
 
     fn handle(&mut self, events: Vec<GEvent>) {
@@ -501,6 +631,11 @@ impl SkyView {
         };
         self.last = build_draw_list(&self.scene, &self.view, &self.theme, &tw);
         self.gl.draw(&self.last);
+        // the texture memory cap: tiles not drawn in this frame go, longest unused first, and stop counting as ready
+        for k in self.gl.evict_tiles(TILE_MEMORY_CAP) {
+            self.scene.tiles_ready.remove(&k);
+            self.tile_born.remove(&k);
+        }
         self.dirty = false;
         if self.view_changed {
             self.view_changed = false;

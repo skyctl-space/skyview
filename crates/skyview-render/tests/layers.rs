@@ -57,7 +57,25 @@ fn hash(r: &CpuRenderer, scene: &Scene, layers: Layers, imagery: bool) -> u64 {
         next: Some(1),
     };
     let dl = build_draw_list(scene, &v, &Theme::default(), &|s, px| r.text_width(s, px));
-    fnv1a(&to_png(&r.render_with(&dl, &store_for(scene))))
+    let tiles: skyview_render::cpu::TileStore = dl
+        .tiles
+        .iter()
+        .map(|t| {
+            (
+                t.key,
+                skyview_render::cpu::RgbImage {
+                    w: 2,
+                    h: 2,
+                    data: [(40 + t.key.2 % 150) as u8, 90, 160].repeat(4),
+                },
+            )
+        })
+        .collect();
+    fnv1a(&to_png(&r.render_with_tiles(
+        &dl,
+        &store_for(scene),
+        &tiles,
+    )))
 }
 
 #[test]
@@ -75,6 +93,17 @@ fn each_layer_draws_and_disappears() {
         note: String::new(),
     };
     scene.set_user_objects(vec![mk(1, 0.0, 0.0), mk(2, 2.0, 1.0), mk(3, -3.0, 1.5)]);
+    scene.surveys = vec![Survey {
+        id: 0,
+        order_min: 0,
+        order_max: 2,
+        tile_w: 64,
+    }];
+    for o in 0..=2u32 {
+        for p in 0..healpix::npix(o) {
+            scene.tiles_ready.insert((0, o as u8, p as u32), 1.0);
+        }
+    }
     let base = hash(&r, &scene, none(), false);
     let mut lines = vec![format!("base {base:016x}")];
     for d in LAYER_DEFS {

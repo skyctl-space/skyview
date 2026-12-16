@@ -50,6 +50,22 @@ void main(){
   o = u_ink > 0.5 ? vec4(vec3(v*0.85), 0.0) : vec4(u_tint*v, 1.0);
 }";
 
+// an all-sky tile (RGB): its own colours (dark themes), the luminance times the tint (the night theme: red only) or ink on the
+// paper (the light theme). The alpha fades a tile in over its parent.
+const VS_TILE: &str = "#version 300 es
+in vec2 p; in vec2 t; in float a; uniform vec2 u_size; out vec2 v_t; out float v_a;
+void main(){ gl_Position = vec4(p.x/u_size.x*2.0-1.0, 1.0-p.y/u_size.y*2.0, 0.0, 1.0); v_t = t; v_a = a; }";
+const FS_TILE: &str = "#version 300 es
+precision mediump float; in vec2 v_t; in float v_a; uniform sampler2D u_tex; uniform vec3 u_tint; uniform float u_alpha; uniform float u_mode; out vec4 o;
+void main(){
+  vec3 c = texture(u_tex, v_t).rgb;
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  float al = u_alpha * v_a;
+  if (u_mode > 1.5) { o = vec4(vec3(l*0.85*al), 0.0); }
+  else if (u_mode > 0.5) { o = vec4(u_tint*l, al); }
+  else { o = vec4(c, al); }
+}";
+
 fn shader(gl: &GL, kind: u32, src: &str) -> Result<WebGlShader, JsValue> {
     let s = gl.create_shader(kind).ok_or("no shader")?;
     gl.shader_source(&s, src);
@@ -86,6 +102,11 @@ pub struct GlRenderer {
     lp: WebGlProgram,
     land: WebGlProgram,
     ip: WebGlProgram,
+    tp: WebGlProgram,
+    /// the all-sky tiles the host has decoded and uploaded: (texture, bytes, the frame it was last drawn in)
+    tiles: std::collections::HashMap<skyview_core::TileKey, (web_sys::WebGlTexture, usize, u64)>,
+    tile_bytes: usize,
+    frame: u64,
     /// the cutouts the host has decoded and uploaded (by `Scene::images` index)
     textures: std::collections::HashMap<u32, web_sys::WebGlTexture>,
     /// the black level (0 to 1) of each cutout, measured by the host
@@ -108,11 +129,12 @@ impl GlRenderer {
             .dyn_into()?;
         let ctx: CanvasRenderingContext2d =
             overlay.get_context("2d")?.ok_or("no 2d")?.dyn_into()?;
-        let (pp, lp, land, ip) = (
+        let (pp, lp, land, ip, tp) = (
             program(&gl, VS_POINTS, FS_POINTS)?,
             program(&gl, VS_LINES, FS_LINES)?,
             program(&gl, VS_LAND, FS_LAND)?,
             program(&gl, VS_IMAGE, FS_IMAGE)?,
+            program(&gl, VS_TILE, FS_TILE)?,
         );
         let buf = gl.create_buffer().ok_or("no buffer")?;
         gl.enable(GL::BLEND);
@@ -126,6 +148,10 @@ impl GlRenderer {
             lp,
             land,
             ip,
+            tp,
+            tiles: std::collections::HashMap::new(),
+            tile_bytes: 0,
+            frame: 0,
             textures: std::collections::HashMap::new(),
             blacks: std::collections::HashMap::new(),
             pano: None,
@@ -194,6 +220,140 @@ impl GlRenderer {
     pub fn set_texture(&mut self, index: u32, tex: web_sys::WebGlTexture, black: f32) {
         self.textures.insert(index, tex);
         self.blacks.insert(index, black.clamp(0.0, 0.95));
+    }
+    /// The host uploaded a decoded all-sky tile (RGBA, top row first, mipmapped): `w x h` pixels.
+    pub fn set_tile(
+        &mut self,
+        key: skyview_core::TileKey,
+        tex: web_sys::WebGlTexture,
+        w: u32,
+        h: u32,
+    ) {
+        let bytes = (w * h * 4) as usize * 4 / 3;
+        if let Some(old) = self.tiles.insert(key, (tex, bytes, self.frame)) {
+            self.tile_bytes -= old.1;
+            self.gl.delete_texture(Some(&old.0));
+        }
+        self.tile_bytes += bytes;
+    }
+    pub fn has_tile(&self, key: &skyview_core::TileKey) -> bool {
+        self.tiles.contains_key(key)
+    }
+    /// Keep the texture memory under `cap` bytes: the tiles that were not drawn in the last frame go, the longest unused first.
+    /// Returns the keys dropped (the core must stop counting them as ready).
+    pub fn evict_tiles(&mut self, cap: usize) -> Vec<skyview_core::TileKey> {
+        let mut gone = Vec::new();
+        if self.tile_bytes <= cap {
+            return gone;
+        }
+        let mut order: Vec<(u64, skyview_core::TileKey)> = self
+            .tiles
+            .iter()
+            .filter(|(_, v)| v.2 < self.frame)
+            .map(|(k, v)| (v.2, *k))
+            .collect();
+        order.sort();
+        for (_, k) in order {
+            if self.tile_bytes <= cap {
+                break;
+            }
+            if let Some((tex, bytes, _)) = self.tiles.remove(&k) {
+                self.gl.delete_texture(Some(&tex));
+                self.tile_bytes -= bytes;
+                gone.push(k);
+            }
+        }
+        gone
+    }
+    pub fn tile_memory(&self) -> usize {
+        self.tile_bytes
+    }
+    /// The all-sky tiles, first of all: each mesh cell is two triangles; the texture coordinate of mesh vertex (a, b) is
+    /// `(b / n, a / n)` (the picture's column along v, its row along u).
+    fn draw_tiles(&mut self, dl: &DrawList) {
+        self.frame += 1;
+        if dl.tiles.is_empty() {
+            return;
+        }
+        let (gl, t) = (&self.gl, &dl.theme);
+        gl.use_program(Some(&self.tp));
+        gl.uniform2f(
+            gl.get_uniform_location(&self.tp, "u_size").as_ref(),
+            dl.w as f32,
+            dl.h as f32,
+        );
+        gl.uniform3f(
+            gl.get_uniform_location(&self.tp, "u_tint").as_ref(),
+            t.image_tint[0] as f32 / 255.0,
+            t.image_tint[1] as f32 / 255.0,
+            t.image_tint[2] as f32 / 255.0,
+        );
+        gl.uniform1i(gl.get_uniform_location(&self.tp, "u_tex").as_ref(), 0);
+        let mode = if t.image_ink {
+            2.0
+        } else if t.image_mono {
+            1.0
+        } else {
+            0.0
+        };
+        gl.uniform1f(gl.get_uniform_location(&self.tp, "u_mode").as_ref(), mode);
+        if t.image_ink {
+            gl.blend_func(GL::ZERO, GL::ONE_MINUS_SRC_COLOR);
+        } else {
+            // the canvas keeps its alpha (it is opaque): only the colour is blended
+            gl.blend_func_separate(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA, GL::ZERO, GL::ONE);
+        }
+        let (lp, lt) = (
+            gl.get_attrib_location(&self.tp, "p") as u32,
+            gl.get_attrib_location(&self.tp, "t") as u32,
+        );
+        for d in &dl.tiles {
+            let Some(entry) = self.tiles.get_mut(&d.key) else {
+                continue;
+            };
+            entry.2 = self.frame;
+            let n = d.n as usize;
+            let mut v: Vec<f32> = Vec::with_capacity(n * n * 30);
+            for j in 0..n {
+                for i in 0..n {
+                    let at = |a: usize, b: usize| {
+                        let p = d.pts[b * (n + 1) + a];
+                        [
+                            p[0] as f32,
+                            p[1] as f32,
+                            b as f32 / n as f32,
+                            a as f32 / n as f32,
+                        ]
+                    };
+                    let (q0, q1, q2, q3) = (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
+                    for q in [q0, q1, q2, q0, q2, q3] {
+                        v.extend(q);
+                    }
+                }
+            }
+            gl.active_texture(GL::TEXTURE0);
+            gl.bind_texture(GL::TEXTURE_2D, Some(&entry.0));
+            gl.uniform1f(
+                gl.get_uniform_location(&self.tp, "u_alpha").as_ref(),
+                d.alpha as f32,
+            );
+            gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.buf));
+            gl.buffer_data_with_array_buffer_view(
+                GL::ARRAY_BUFFER,
+                &js_sys::Float32Array::from(v.as_slice()),
+                GL::STREAM_DRAW,
+            );
+            gl.enable_vertex_attrib_array(lp);
+            gl.vertex_attrib_pointer_with_i32(lp, 2, GL::FLOAT, false, 20, 0);
+            gl.enable_vertex_attrib_array(lt);
+            gl.vertex_attrib_pointer_with_i32(lt, 2, GL::FLOAT, false, 20, 8);
+            gl.enable_vertex_attrib_array(la);
+            gl.vertex_attrib_pointer_with_i32(la, 1, GL::FLOAT, false, 20, 16);
+            gl.draw_arrays(GL::TRIANGLES, 0, (n * n * 6) as i32);
+            gl.disable_vertex_attrib_array(lt);
+            gl.disable_vertex_attrib_array(la);
+        }
+        gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
     }
     pub fn has_texture(&self, index: u32) -> bool {
         self.textures.contains_key(&index)
@@ -292,7 +452,18 @@ impl GlRenderer {
         gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
     }
 
-    pub fn draw(&self, dl: &DrawList) {
+    pub fn draw(&mut self, dl: &DrawList) {
+        {
+            let (gl, t) = (&self.gl, &dl.theme);
+            gl.clear_color(
+                t.background[0] as f32 / 255.0,
+                t.background[1] as f32 / 255.0,
+                t.background[2] as f32 / 255.0,
+                1.0,
+            );
+            gl.clear(GL::COLOR_BUFFER_BIT);
+        }
+        self.draw_tiles(dl);
         let (gl, t) = (&self.gl, &dl.theme);
         let f = |c: [u8; 3]| {
             [

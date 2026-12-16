@@ -1,4 +1,4 @@
-//! skyview-packer fetch|fetch-images|build, see docs/data-sources.md.
+//! skyview-packer fetch|fetch-images|fetch-hips|build, see docs/data-sources.md.
 use serde_json::Value;
 use skyview_core::packfmt::sha256_hex;
 use skyview_packer::*;
@@ -245,6 +245,110 @@ fn run() -> Res<()> {
             }
             Ok(())
         }
+        Some("fetch-hips") => {
+            // the CDS DSS2 colour HiPS: every tile of order 3 (512-pixel JPEG), then the finer tiles the detail regions are made from
+            // (`--regions FILE`); sequential and polite, into <cache>/hips/dss2c/, pinned per tile in tools/pack/dss2-color-hips.json
+            let record = a.iter().any(|x| x == "--record");
+            let pause = std::time::Duration::from_millis(arg(&a, "--pause-ms").map_or(Ok(1000), |v| v.parse().map_err(|_| "bad --pause-ms".to_string()))?);
+            let list_path = PathBuf::from(arg(&a, "--list").unwrap_or_else(|| "tools/pack/dss2-color-hips.json".into()));
+            let dir = cache.join("hips").join("dss2c");
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let base = "https://alasky.cds.unistra.fr/DSS/DSSColor";
+            let mut list: Value = std::fs::read(&list_path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_else(|| {
+                serde_json::json!({"survey": "CDS DSS2 colour (HiPS)", "base_url": base, "tile_w": 512, "format": "jpeg", "tiles": []})
+            });
+            let known: std::collections::HashMap<(u64, u64), String> = list["tiles"].as_array().into_iter().flatten().filter_map(|t| Some(((t["order"].as_u64().unwrap_or(3), t["npix"].as_u64()?), t["sha256"].as_str()?.to_string()))).collect();
+            // the tiles wanted: all of order 3, and the source tiles of the regions
+            let mut want: Vec<(u32, u32)> = (0..skyview_core::healpix::npix(3) as u32).map(|n| (3, n)).collect();
+            if let Some(rp) = arg(&a, "--regions") {
+                let rdoc: Value = serde_json::from_slice(&std::fs::read(&rp).map_err(|e| format!("{rp}: {e}"))?).map_err(|e| e.to_string())?;
+                let regs = regions::parse(&rdoc, &framing_targets(&cache)?)?;
+                let mut extra = std::collections::BTreeSet::new();
+                for (o, tiles_) in regions::plan(&regs) {
+                    for p in tiles_.keys() {
+                        let (k, n) = regions::source_of(o, *p);
+                        if k > 3 {
+                            extra.insert((k, n));
+                        }
+                    }
+                }
+                want.extend(extra);
+            }
+            let total = want.len();
+            let mut fetched = 0;
+            let mut tiles: Vec<Value> = Vec::new();
+            let mirror = mirror_base(&doc, &a);
+            for (i, &(k, n)) in want.iter().enumerate() {
+                let file = format!("Npix{n}.jpg");
+                let p = if k == 3 { dir.join(&file) } else { dir.join(format!("Norder{k}")).join(&file) };
+                std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
+                if !p.exists() {
+                    if let (Some(m), true) = (&mirror, known.contains_key(&(k as u64, n as u64))) {
+                        from_mirror(m, &format!("dss2c-o{k}-{file}"), &p);
+                    }
+                }
+                if !p.exists() {
+                    if fetched > 0 {
+                        std::thread::sleep(pause);
+                    }
+                    fetched += 1;
+                    let url = format!("{base}/Norder{k}/Dir{}/{file}", (n / 10000) * 10000);
+                    let part = p.with_extension("part");
+                    let st = Command::new("curl")
+                        .args(["-fsSL", "--retry", "5", "--retry-all-errors", "--retry-delay", "20", "--connect-timeout", "30", "--max-time", "300", "-A", images::USER_AGENT, "-o"])
+                        .arg(&part)
+                        .arg(&url)
+                        .status()
+                        .map_err(|e| e.to_string())?;
+                    if !st.success() {
+                        let _ = std::fs::remove_file(&part);
+                        return Err(format!("download of {url} failed"));
+                    }
+                    std::fs::rename(&part, &p).map_err(|e| e.to_string())?;
+                }
+                let got = sha256_hex(&std::fs::read(&p).map_err(|e| e.to_string())?);
+                match known.get(&(k as u64, n as u64)) {
+                    Some(h) if *h != got => return Err(format!("order {k} {file}: sha256 {got} differs from the list ({h})")),
+                    None if !record => return Err(format!("order {k} {file}: not in the list; use --record for a new set")),
+                    _ => {}
+                }
+                tiles.push(serde_json::json!({"order": k, "npix": n, "sha256": got}));
+                if i % 50 == 0 {
+                    println!("{i}/{total}");
+                }
+            }
+            if record {
+                list["tiles"] = Value::Array(tiles);
+                let mut t = serde_json::to_string_pretty(&list).map_err(|e| e.to_string())?;
+                t.push('\n');
+                std::fs::write(&list_path, t).map_err(|e| e.to_string())?;
+            }
+            println!("{total} tiles ok ({fetched} fetched)");
+            Ok(())
+        }
+        Some("tiles-test") => {
+            // the tile files from the cached CDS tiles: the whole-sky base to `--base-order` (default 4) at `--width` (64), plus the
+            // detail regions of `--regions FILE`; prints the size per region. Into `--out` (an experiment; `build` does the same).
+            let out = PathBuf::from(arg(&a, "--out").ok_or("--out <folder>")?);
+            let order: u32 = arg(&a, "--base-order").map_or(Ok(regions::BASE_ORDER), |v| v.parse().map_err(|_| "bad --base-order".to_string()))?;
+            let w: usize = arg(&a, "--width").map_or(Ok(regions::TILE_W), |v| v.parse().map_err(|_| "bad --width".to_string()))?;
+            let q: f32 = arg(&a, "--quality").map_or(Ok(60.0), |v| v.parse().map_err(|_| "bad --quality".to_string()))?;
+            let rdoc: Option<Value> = match arg(&a, "--regions") {
+                Some(rp) => Some(serde_json::from_slice(&std::fs::read(&rp).map_err(|e| format!("{rp}: {e}"))?).map_err(|e| e.to_string())?),
+                None => None,
+            };
+            let regs = match &rdoc {
+                Some(d) => regions::parse(d, &framing_targets(&cache)?)?,
+                None => vec![],
+            };
+            let files = tile_files(&cache, order, w, q, &regs, true)?;
+            std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+            for (f, b) in files {
+                println!("{:>10} {f}", b.len());
+                std::fs::write(out.join(f), b).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
         Some("build") => {
             let out = PathBuf::from(arg(&a, "--out").ok_or("--out <folder> is required")?);
             // every download must be present and match its recorded sha256, or the build stops
@@ -287,8 +391,81 @@ fn run() -> Res<()> {
             }
             Ok(())
         }
-        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
+        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-hips [--record] [--order 3] [--pause-ms 1000] (the CDS DSS2 colour tiles; slow, polite) | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
     }
+}
+
+/// The framing targets (Messier, Caldwell, planetary nebulae) from the cached OpenNGC files.
+fn framing_targets(cache: &Path) -> Result<Vec<images::Target>, String> {
+    let read = |n: &str| {
+        std::fs::read_to_string(cache.join(n)).map_err(|e| format!("{n}: {e} (run fetch first)"))
+    };
+    let mut objs = parse_openngc(&read("OpenNGC-NGC.csv")?)?;
+    objs.extend(parse_openngc(&read("OpenNGC-addendum.csv")?)?);
+    Ok(images::plan(&objs))
+}
+
+/// The tile files: (name, bytes). Prints what each region costs when `report`.
+fn tile_files(
+    cache: &Path,
+    base_order: u32,
+    w: usize,
+    q: f32,
+    regs: &[regions::Region],
+    report: bool,
+) -> Result<Vec<(String, Vec<u8>)>, String> {
+    let dir = cache.join("hips").join("dss2c");
+    let jpeg = |k: u32, n: u32| {
+        let p = if k == 3 {
+            dir.join(format!("Npix{n}.jpg"))
+        } else {
+            dir.join(format!("Norder{k}")).join(format!("Npix{n}.jpg"))
+        };
+        std::fs::read(&p).map_err(|e| format!("{}: {e} (run fetch-hips)", p.display()))
+    };
+    let base = hips::build(&jpeg, base_order, w, q)?;
+    let plan = regions::plan(regs);
+    let det = hips::build_regions(&jpeg, &plan, w, q)?;
+    if report {
+        let mut per: std::collections::BTreeMap<String, (usize, usize)> = Default::default();
+        for t in &det {
+            let e = per
+                .entry(t.region.split(':').next().unwrap_or("").to_string())
+                .or_default();
+            e.0 += 1;
+            e.1 += t.bytes.len();
+        }
+        let bb: usize = base.iter().map(|t| t.2.len()).sum();
+        println!(
+            "base: orders 0-{base_order}, {} tiles, {bb} bytes",
+            base.len()
+        );
+        for (r, (n, b)) in &per {
+            println!("region {r}: {n} tiles, {b} bytes");
+        }
+        println!(
+            "detail total: {} tiles, {} bytes",
+            det.len(),
+            det.iter().map(|t| t.bytes.len()).sum::<usize>()
+        );
+    }
+    let mut out = vec![(
+        "tiles-dss2c-0.svt".to_string(),
+        skyview_core::packfmt::tiles::write(0, base_order as u8, w as u16, &base),
+    )];
+    if !det.is_empty() {
+        let omin = det.iter().map(|t| t.order).min().unwrap();
+        let omax = det.iter().map(|t| t.order).max().unwrap();
+        let tl: Vec<(u8, u32, Vec<u8>)> = det
+            .into_iter()
+            .map(|t| (t.order, t.npix, t.bytes))
+            .collect();
+        out.push((
+            "tiles-dss2c-1.svt".to_string(),
+            skyview_core::packfmt::tiles::write(omin, omax, w as u16, &tl),
+        ));
+    }
+    Ok(out)
 }
 
 fn main() {

@@ -26,6 +26,8 @@ pub struct SkyData {
     pub objects: Vec<ObjectRec>,
     pub constellations: Vec<Constellation>,
     pub images: Vec<ImageRec>,
+    /// the offline all-sky picture: one or more tile files
+    pub tiles: Vec<super::tiles::TileFile>,
 }
 
 impl Pack for SkyData {
@@ -47,7 +49,7 @@ impl Pack for SkyData {
     }
 }
 
-const ROLES: [&str; 5] = ["stars", "objects", "names", "lines", "images"];
+const ROLES: [&str; 6] = ["stars", "objects", "names", "lines", "images", "tiles"];
 
 #[derive(Default)]
 pub struct PackReader {
@@ -120,6 +122,7 @@ impl PackReader {
             "objects" => self.data.objects.extend(objects::parse(bytes)?),
             "lines" => self.data.constellations = lines::parse(bytes)?,
             "images" => self.data.images.extend(images::parse(bytes)?),
+            "tiles" => self.data.tiles.push(super::tiles::parse(bytes)?),
             _ => return Ok(()),
         }
         self.loaded.insert(path.to_string());

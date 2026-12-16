@@ -74,7 +74,8 @@ export class SkyViewElement extends HTMLElement {
     if (this.#pendingImagery) { this.#sv.set_imagery(JSON.stringify(this.#pendingImagery)); this.#pendingImagery = null; }
     if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
-    const loop = (t) => { if (!this.isConnected) return; this.#sv.tick(t); if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); this.#serveImages(); } this.#raf = requestAnimationFrame(loop); };
+    const loop = (t) => { if (!this.isConnected) return; this.#sv.tick(t); if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); this.#serveImages(); }
+      this.#serveTiles(); this.#raf = requestAnimationFrame(loop); };
     this.#raf = requestAnimationFrame(loop);
     this._ready(this);
   }
@@ -127,6 +128,57 @@ export class SkyViewElement extends HTMLElement {
       this.dispatchEvent(new CustomEvent('sky-image', { detail: { index: i } }));
     } catch { /* the picture stays out; a new pack load tries again */ }
   }
+  // ---- all-sky tiles (ADR 0016): the host (or the pack) supplies pictures, the core says which. No fetch code here. ----
+  #packTiles = false; #surveys = new Map(); #tilePending = new Set(); #tileFailed = new Map(); #tileLast = 0;
+  /** Add a survey of HiPS-style tiles: `def` = {id (1..255), order_min, order_max, tile_w}; `source(order, npix)` returns a Promise of
+   * an ImageBitmap, a Blob, bytes, or null when the tile does not exist. The host does the fetching (and any cache); a failed tile is
+   * not asked for again for 30 s, at most 6 are in flight. The pack's own offline survey is id 0. */
+  addSurvey(def, source) { this.#surveys.set(def.id, { def, source }); this.#syncSurveys(); }
+  removeSurvey(id) { this.#surveys.delete(id); this.#syncSurveys(); }
+  #syncSurveys() {
+    if (!this.#sv) return;
+    const list = [];
+    const ps = JSON.parse(this.#sv.pack_survey());
+    if (ps) list.push({ id: 0, ...ps });
+    for (const { def } of this.#surveys.values()) list.push(def);
+    this.#sv.set_surveys(JSON.stringify(list));
+  }
+  #serveTiles() {
+    if (!this.#sv || (this.#surveys.size === 0 && !this.#packTiles)) return;
+    const now = performance.now();
+    if (now - this.#tileLast < 80) return;
+    this.#tileLast = now;
+    if (this.#tilePending.size >= 6) return;
+    for (const [sid, o, n] of JSON.parse(this.#sv.tiles_wanted(24))) {
+      const key = `${sid}/${o}/${n}`;
+      if (this.#tilePending.has(key) || (this.#tileFailed.get(key) ?? 0) > now) continue;
+      if (this.#tilePending.size >= 6) break;
+      this.#tilePending.add(key);
+      this.#uploadTile(sid, o, n, key);
+    }
+  }
+  async #uploadTile(sid, o, n, key) {
+    try {
+      let src;
+      if (sid === 0) { const b = this.#sv.pack_tile(o, n); src = b.length ? b : null; }
+      else src = await this.#surveys.get(sid)?.source(o, n);
+      if (!src) { this.#sv?.set_tile_absent(sid, o, n); return; }
+      const bmp = src instanceof ImageBitmap ? src : await createImageBitmap(src instanceof Blob ? src : new Blob([src]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      const gl = this.#glCanvas.getContext('webgl2');
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+      gl.generateMipmap(gl.TEXTURE_2D);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const [w, h] = [bmp.width, bmp.height];
+      bmp.close?.();
+      this.#sv?.set_tile_texture(sid, o, n, tex, w, h);
+    } catch { this.#tileFailed.set(key, performance.now() + 30000); }
+    finally { this.#tilePending.delete(key); }
+  }
+  /** Tile counts and the texture memory in use: {ready, fading, memory_bytes, drawn}. */
+  get tileStats() { return this.#sv ? JSON.parse(this.#sv.tile_stats()) : null; }
   #syncList() {
     const L = JSON.parse(this.#sv.labels_json());
     const key = L.map((l) => l.id).join();
@@ -174,6 +226,16 @@ export class SkyViewElement extends HTMLElement {
       await Promise.all(req.filter((r) => !r.optional || (r.role === 'images' && !this.hasAttribute('no-images'))).map(async (r) => sv.pack_file(r.path, await get(r.path))));
       this.packInfo = JSON.parse(sv.pack_finish());
       this.dispatchEvent(new CustomEvent('sky-pack', { detail: this.packInfo }));
+      // the offline all-sky tiles come after the first frame, coarse file first (manifest order); the picture never waits for them
+      const tl = req.filter((r) => r.optional && r.role === 'tiles' && !this.hasAttribute('no-images'));
+      if (tl.length) {
+        await new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(res)));
+        this.#packTiles = true;
+        for (const r of tl) {
+          try { sv.pack_file(r.path, await get(r.path)); this.#syncSurveys(); } catch { /* a missing detail file leaves the coarser tiles */ }
+        }
+        this.dispatchEvent(new CustomEvent('sky-tiles', { detail: { files: tl.length } }));
+      }
     } catch (err) { this.dispatchEvent(new CustomEvent('sky-pack-error', { detail: { message: String(err) } })); }
   }
   /** The layer state, every id with its boolean and `mag_limit` (number or null = automatic). Assigning merges the given ids on top

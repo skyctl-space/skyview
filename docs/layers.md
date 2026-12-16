@@ -45,6 +45,7 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 | `selection` | overlays | on | the ring around the selected object | `selection` |
 | `user_objects` | overlays | on | the host's own objects (by name and J2000 coordinates) as diamonds, searchable and selectable; see [User objects and the observation list](#user-objects-and-the-observation-list) | `user_object` |
 | `observation_list` | overlays | on | the host's observation list: numbered rings in order, an optional path and the next target highlighted | `list_marker`, `list_next`, `list_path` |
+| `allsky` | sky | on | the continuous all-sky picture from HiPS tiles (the pack's offline map, finer tiles when the host supplies them), under everything; see [All-sky imagery](#all-sky-imagery) | n/a |
 
 Notes:
 

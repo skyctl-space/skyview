@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "about": "Where the offline all-sky picture is sharper than the whole-sky base (ADR 0016). The base is the whole sky down to order 4 of 64-pixel tiles (HEALPix nside 1024, about 3.4 arcmin a pixel); each region adds tiles of a finer order inside a circle, with the tiles of the orders between (so a coarse picture is always under a fine one). Add a region here, run `skyview-packer fetch-hips --regions tools/pack/detail-regions.json --record` (it fetches only the source tiles that are missing) and rebuild. A tile of order O is 64 x 64 pixels, so a pixel is about 3.4 arcmin / 2^(O-4): order 5 = 103 arcsec, 6 = 51, 7 = 26, 8 = 13 (the cutouts of the imagery layer are 14 arcsec a pixel).",
+  "regions": [
+    { "id": "galactic-centre", "reason": "the Milky Way core: Sagittarius, Scorpius and Ophiuchus, the richest star clouds and dark lanes", "ra_deg": 266.4, "dec_deg": -29.0, "radius_deg": 14.0, "order": 6 },
+    { "id": "orion", "reason": "Orion with Barnard's Loop, M 42, the Horsehead and the belt: the first thing a visitor looks at", "ra_deg": 83.8, "dec_deg": -4.0, "radius_deg": 12.0, "order": 6 },
+    { "id": "orion-nebula", "reason": "the Orion Nebula up close", "ra_deg": 83.82, "dec_deg": -5.39, "radius_deg": 1.5, "order": 8 },
+    { "id": "cygnus", "reason": "the Cygnus star cloud with the North America and Veil nebulae", "ra_deg": 307.0, "dec_deg": 40.0, "radius_deg": 11.0, "order": 6 },
+    { "id": "carina-vela", "reason": "the Carina Nebula and the Vela star clouds", "ra_deg": 160.0, "dec_deg": -59.0, "radius_deg": 10.0, "order": 6 },
+    { "id": "taurus-pleiades", "reason": "the Pleiades, the Hyades and the nebulae of Taurus", "ra_deg": 60.0, "dec_deg": 21.0, "radius_deg": 9.0, "order": 6 },
+    { "id": "lmc", "reason": "the Large Magellanic Cloud", "ra_deg": 80.9, "dec_deg": -69.7, "radius_deg": 6.5, "order": 6 },
+    { "id": "smc", "reason": "the Small Magellanic Cloud", "ra_deg": 13.2, "dec_deg": -72.8, "radius_deg": 4.0, "order": 6 },
+    { "id": "m31-field", "reason": "the Andromeda Galaxy and its companions", "ra_deg": 10.7, "dec_deg": 41.3, "radius_deg": 3.5, "order": 7 },
+    { "id": "framing-targets", "reason": "the Messier and Caldwell objects and the planetary nebulae the app frames: a field of twice the object's size, at least 6 arcmin", "kind": "targets", "min_radius_arcmin": 6.0, "order": 7 }
+  ]
+}

@@ -9,6 +9,8 @@ use std::fmt::Write as _;
 
 pub mod coords;
 pub mod gesture;
+pub mod healpix;
+pub mod hips;
 pub mod imagery;
 pub mod landscape;
 pub mod layers;
@@ -17,6 +19,7 @@ pub mod packfmt;
 pub mod search;
 pub mod theme;
 pub mod userobjects;
+pub use hips::{Survey, TileDraw, TileKey};
 pub use imagery::{ImageDraw, ImageInfo, ImageryParams};
 pub use layers::{LayerDef, Layers, LAYER_DEFS};
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
@@ -78,6 +81,12 @@ pub struct Scene {
     pub images: Vec<ImageInfo>,
     /// the host's own objects (ADR 0014)
     pub user_objects: Vec<UserObject>,
+    /// the all-sky pictures (ADR 0016): the surveys, and which of their tiles the host has loaded, with how visible each is (0 to 1,
+    /// the host raises it over a few frames so a finer tile fades in over its parent)
+    pub surveys: Vec<Survey>,
+    pub tiles_ready: HashMap<TileKey, f32>,
+    /// tiles the host found do not exist (a sparse survey: nothing finer is asked for or drawn under them)
+    pub tiles_absent: std::collections::HashSet<TileKey>,
     pub lat: f64,
     pub lst: f64,
 }
@@ -112,6 +121,9 @@ impl Scene {
             con_labels: vec![],
             images: vec![],
             user_objects: vec![],
+            surveys: vec![],
+            tiles_ready: HashMap::new(),
+            tiles_absent: Default::default(),
             lat: 45f64.to_radians(),
             lst: 0.0,
         }
@@ -641,6 +653,8 @@ pub struct DrawList {
     pub user: Vec<UserDraw>,
     /// outlines of the user objects, the observation list (markers, path, next target) and the pick preview, in drawing order
     pub marks: Vec<MarkDraw>,
+    /// the all-sky tiles, bottom first, drawn before everything else
+    pub tiles: Vec<TileDraw>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -726,7 +740,14 @@ pub fn build_draw_list(
         theme: theme.clone(),
         ..Default::default()
     };
-    dl.images = imagery::build(scene, view, &view.imagery);
+    let (tiles, sharp) = hips::build(scene, view);
+    dl.tiles = tiles;
+    // the cutouts are the fallback and the framing aid: when the tiles are as sharp as the screen asks they would only double them
+    dl.images = if sharp {
+        Vec::new()
+    } else {
+        imagery::build(scene, view, &view.imagery)
+    };
     let (lim, margin, dens) = (view.effective_mag_limit(), 8.0, theme.density);
     let font_px = theme.font_px * dens;
     let mut pos: Vec<Option<(f64, f64)>> = vec![None; scene.len()];
@@ -1482,6 +1503,16 @@ impl DrawList {
                 let _ = write!(s, "[{:.2},{:.2},{:.2}]", c[0], c[1], c[2]);
             }
             None => s.push_str("null"),
+        }
+        if !self.tiles.is_empty() {
+            s.push_str(",\"tiles\":[");
+            for (i, t) in self.tiles.iter().enumerate() {
+                if i > 0 {
+                    s.push(',');
+                }
+                let _ = write!(s, "[{},{},{},{:.2}]", t.key.0, t.key.1, t.key.2, t.alpha);
+            }
+            s.push(']');
         }
         if !self.objects.is_empty() {
             s.push_str(",\"objects\":[");

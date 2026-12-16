@@ -63,6 +63,16 @@ pub struct GrayImage {
 /// decodes with createImageBitmap).
 pub type ImageStore = HashMap<u32, GrayImage>;
 
+/// A decoded all-sky tile: 8-bit RGB, top row first.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RgbImage {
+    pub w: u32,
+    pub h: u32,
+    pub data: Vec<u8>,
+}
+/// The decoded tiles by key (survey, order, npix).
+pub type TileStore = HashMap<skyview_core::TileKey, RgbImage>;
+
 pub struct CpuRenderer {
     font: fontdue::Font,
 }
@@ -356,10 +366,129 @@ impl CpuRenderer {
         top * (1.0 - ty) + bot * ty
     }
 
+    /// With the decoded tiles of the all-sky layer too.
+    pub fn render_with_tiles(&self, dl: &DrawList, store: &ImageStore, tiles: &TileStore) -> Image {
+        self.render_inner(dl, store, tiles, None)
+    }
     pub fn render_full(
         &self,
         dl: &DrawList,
         store: &ImageStore,
+        pano: Option<&PanoImage>,
+    ) -> Image {
+        self.render_inner(dl, store, &TileStore::new(), pano)
+    }
+    /// The all-sky tiles, first: each is a mesh of textured triangles, bilinear RGB, exactly as the GL backend draws them. Dark
+    /// themes blend the picture over the background by the tile's alpha (the night theme takes the luminance times the red tint);
+    /// the light theme takes the luminance as ink on the paper. Each pixel of a tile is painted once.
+    fn tiles(&self, pm: &mut Pixmap, dl: &DrawList, tiles: &TileStore) {
+        let (pw, ph) = (pm.width() as i64, pm.height() as i64);
+        let t = &dl.theme;
+        for d in &dl.tiles {
+            let Some(g) = tiles.get(&d.key) else { continue };
+            let n = d.n as usize;
+            let mut done = vec![false; (pw * ph) as usize];
+            for j in 0..n {
+                for i in 0..n {
+                    let idx = |a: usize, b: usize| b * (n + 1) + a;
+                    // texture coordinate of mesh vertex (a, b): (s, t) = (v, u) = (b / n, a / n)
+                    let uv = |a: usize, b: usize| (b as f64 / n as f64, a as f64 / n as f64);
+                    let quad = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
+                    for tri in [[0usize, 1, 2], [0, 2, 3]] {
+                        let v: Vec<([f64; 2], (f64, f64), f64)> = tri
+                            .iter()
+                            .map(|&k| {
+                                let (a, b) = quad[k];
+                                (
+                                    d.pts[idx(a, b)],
+                                    uv(a, b),
+                                    skyview_core::hips::vertex_alpha(
+                                        &d.feather, d.n, a as u32, b as u32,
+                                    ),
+                                )
+                            })
+                            .collect();
+                        Self::tile_triangle(pm, &mut done, g, d.alpha, &v, t);
+                    }
+                }
+            }
+        }
+    }
+    fn tile_triangle(
+        pm: &mut Pixmap,
+        done: &mut [bool],
+        g: &RgbImage,
+        alpha: f64,
+        v: &[([f64; 2], (f64, f64), f64)],
+        t: &Theme,
+    ) {
+        let (pw, ph) = (pm.width() as i64, pm.height() as i64);
+        let (a, b, c) = (v[0].0, v[1].0, v[2].0);
+        let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if area.abs() < 1e-9 {
+            return;
+        }
+        let x0 = a[0].min(b[0]).min(c[0]).floor().max(0.0) as i64;
+        let x1 = (a[0].max(b[0]).max(c[0]).ceil() as i64).min(pw - 1);
+        let y0 = a[1].min(b[1]).min(c[1]).floor().max(0.0) as i64;
+        let y1 = (a[1].max(b[1]).max(c[1]).ceil() as i64).min(ph - 1);
+        let eps = -1e-9;
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
+                let w0 = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area;
+                let w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area;
+                let w2 = 1.0 - w0 - w1;
+                if w0 < eps || w1 < eps || w2 < eps || done[(y * pw + x) as usize] {
+                    continue;
+                }
+                done[(y * pw + x) as usize] = true;
+                let s = w0 * v[0].1 .0 + w1 * v[1].1 .0 + w2 * v[2].1 .0;
+                let r = w0 * v[0].1 .1 + w1 * v[1].1 .1 + w2 * v[2].1 .1;
+                let alpha = alpha * (w0 * v[0].2 + w1 * v[1].2 + w2 * v[2].2);
+                let rgb = Self::sample_rgb(g, s, r);
+                let lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255.0;
+                let i = ((y * pw + x) * 4) as usize;
+                let data = pm.data_mut();
+                for k in 0..3 {
+                    let dst = data[i + k] as f64;
+                    let out = if t.image_ink {
+                        dst * (1.0 - lum * 0.85 * alpha)
+                    } else {
+                        let src = if t.image_mono {
+                            t.image_tint[k] as f64 * lum
+                        } else {
+                            rgb[k]
+                        };
+                        dst * (1.0 - alpha) + src * alpha
+                    };
+                    data[i + k] = out.round().clamp(0.0, 255.0) as u8;
+                }
+            }
+        }
+    }
+    fn sample_rgb(g: &RgbImage, u: f64, v: f64) -> [f64; 3] {
+        let (fx, fy) = (u * g.w as f64 - 0.5, v * g.h as f64 - 0.5);
+        let (x0, y0) = (fx.floor(), fy.floor());
+        let (tx, ty) = (fx - x0, fy - y0);
+        let px = |x: f64, y: f64, k: usize| {
+            let xi = (x as i64).clamp(0, g.w as i64 - 1) as usize;
+            let yi = (y as i64).clamp(0, g.h as i64 - 1) as usize;
+            g.data[(yi * g.w as usize + xi) * 3 + k] as f64
+        };
+        let mut out = [0.0; 3];
+        for (k, o) in out.iter_mut().enumerate() {
+            let top = px(x0, y0, k) * (1.0 - tx) + px(x0 + 1.0, y0, k) * tx;
+            let bot = px(x0, y0 + 1.0, k) * (1.0 - tx) + px(x0 + 1.0, y0 + 1.0, k) * tx;
+            *o = top * (1.0 - ty) + bot * ty;
+        }
+        out
+    }
+    fn render_inner(
+        &self,
+        dl: &DrawList,
+        store: &ImageStore,
+        tiles: &TileStore,
         pano: Option<&PanoImage>,
     ) -> Image {
         let t: &Theme = &dl.theme;
@@ -371,6 +500,7 @@ impl CpuRenderer {
             t.background[2],
             255,
         ));
+        self.tiles(&mut pm, dl, tiles);
         self.images(&mut pm, dl, store);
         for r in &dl.ground {
             if let Some(rect) =
