@@ -1,0 +1,14 @@
+Landscape panoramas in this folder (dikhololo_night.webp, moonless_golf.webp)
+
+Source: Poly Haven, https://polyhaven.com (HDRIs "Dikhololo Night" and "Moonless Golf", photographer Greg Zaal).
+Licence: CC0 1.0 Universal (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/legalcode
+
+Poly Haven's licence page (https://polyhaven.com/license, read 2026-12-16) says:
+  "Our assets are all licensed as CC0, which is effectively Public Domain even in jurisdictions that do not support the Public Domain."
+  "You can redistribute them, share them around, include them when sharing your own work, or even in a product you sell."
+  "You do not need to give credit or attribution when using them (although it is appreciated)."
+
+The files here are modified from the originals: a band of 90 degrees of altitude around the horizon, scaled down, the sky faded to
+transparent above 4 degrees of altitude, re-encoded as lossy WebP. Credit is given because it is appreciated, not because it is required.
+
+The skyview code is MIT. This is not legal advice.

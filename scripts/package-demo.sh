@@ -15,6 +15,8 @@ rm -rf "$OUT"; mkdir -p "$OUT/pkg"
 cp examples/pkg/skyview_wasm_bg.wasm examples/pkg/skyview_wasm.js examples/pkg/sky-view.js examples/pkg/DejaVuSansMono.ttf examples/pkg/DejaVu-LICENSE.txt "$OUT/pkg/"
 cp LICENSE THIRD_PARTY_LICENSES.md "$OUT/"
 cp demo/index.html demo/demo.css "$OUT/"
+mkdir -p "$OUT/landscapes"
+cp demo/landscapes/*.webp demo/landscapes/LICENSE-DATA-landscapes-PolyHaven.txt tools/landscapes/sources.json "$OUT/landscapes/"
 node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2020 --module esnext --moduleResolution bundler --lib es2020,dom demo/src/main.ts
 node_modules/.bin/esbuild demo/src/main.ts --bundle --minify --format=esm --target=es2020 --external:../../examples/pkg/sky-view.js --outfile="$OUT/demo.js"
 sed -i.bak 's#\.\./\.\./examples/pkg/sky-view\.js#./pkg/sky-view.js#g' "$OUT/demo.js" && rm "$OUT/demo.js.bak"
