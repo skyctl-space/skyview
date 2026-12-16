@@ -11,8 +11,8 @@ jobs:
     name: docs (links, ADR headings, generated API page)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: lts/* }
       - run: node scripts/check-docs.mjs
       - run: node scripts/gen-api-doc.mjs --check
@@ -20,10 +20,10 @@ jobs:
     name: rust (fmt, clippy, tests, goldens)
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: toolchain from rust-toolchain.toml
         run: rustup toolchain install && rustc -V
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo fmt --all --check
       # skyview-wasm only builds for wasm32 (it is checked in the next job)
       - run: cargo clippy --workspace --exclude skyview-wasm --all-targets -- -D warnings
@@ -35,18 +35,18 @@ jobs:
     runs-on: ubuntu-24.04
     needs: rust
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: toolchain from rust-toolchain.toml
         run: rustup toolchain install && rustc -V
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - name: wasm-bindgen version from Cargo.lock
         id: wb
         run: echo "v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: ~/.cargo/bin/wasm-bindgen, key: "wasm-bindgen-${{ steps.wb.outputs.v }}-${{ runner.os }}" }
       - run: command -v wasm-bindgen || cargo install wasm-bindgen-cli --locked --version "${{ steps.wb.outputs.v }}"
       - run: cargo clippy -p skyview-wasm --target wasm32-unknown-unknown -- -D warnings
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: lts/*, cache: npm }
       - run: npm ci
       - run: TEST=1 scripts/build-wasm.sh && scripts/assemble.sh && scripts/build-react-example.sh
@@ -60,8 +60,8 @@ jobs:
       - run: node scripts/wasm-hash.cjs
       - run: npx playwright install --with-deps chromium webkit
       - run: npx playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with: { name: playwright-traces, path: test-results }
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: skyview-pkg, path: examples/pkg }
