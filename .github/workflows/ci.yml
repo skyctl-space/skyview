@@ -41,7 +41,8 @@ jobs:
       - run: cargo build --release -p skyview-packer
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: .cache/skyview-pack, key: "skyview-downloads-${{ hashFiles('tools/pack/sources.json') }}" }
-      - run: target/release/skyview-packer fetch --cache .cache/skyview-pack
+      - name: fetch the downloads (a second and third try resume: files already checked are kept)
+        run: for i in 1 2 3; do target/release/skyview-packer fetch --cache .cache/skyview-pack && exit 0; sleep 30; done; exit 1
       - run: |
           target/release/skyview-packer build --cache .cache/skyview-pack --out pack-a --allow-non-commercial
           target/release/skyview-packer build --cache .cache/skyview-pack --out pack-b --allow-non-commercial > /dev/null

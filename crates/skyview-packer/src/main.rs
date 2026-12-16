@@ -38,10 +38,18 @@ fn run() -> Res<()> {
             for (file, url, sha) in downloads(&doc) {
                 let p = cache.join(&file);
                 if !p.exists() {
-                    let st = Command::new("curl").args(["-fsSL", "--retry", "3", "-A", "skyview-packer", "-o"]).arg(&p).arg(&url).status().map_err(|e| e.to_string())?;
+                    // the mirror answers 504 now and then under load: retry (also on HTTP errors) and write a partial file first
+                    let part = cache.join(format!("{file}.part"));
+                    let st = Command::new("curl")
+                        .args(["-fsSL", "--retry", "8", "--retry-all-errors", "--retry-delay", "10", "--connect-timeout", "30", "-A", "skyview-packer", "-o"])
+                        .arg(&part)
+                        .arg(&url)
+                        .status()
+                        .map_err(|e| e.to_string())?;
                     if !st.success() {
                         return Err(format!("download of {url} failed"));
                     }
+                    std::fs::rename(&part, &p).map_err(|e| e.to_string())?;
                 }
                 let got = sha256_hex(&std::fs::read(&p).map_err(|e| e.to_string())?);
                 if sha.is_empty() && record {
