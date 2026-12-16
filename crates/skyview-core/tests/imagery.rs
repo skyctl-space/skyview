@@ -246,3 +246,33 @@ fn a_picture_is_drawn_in_the_horizon_view_at_the_same_place_on_the_sky() {
     let c = v.project(ra, dec).unwrap();
     assert!((c.0 - v.w / 2.0).hypot(c.1 - v.h / 2.0) < 1e-6);
 }
+
+proptest! {
+    /// The edge fade is 0 on every border pixel coordinate, 1 inside the feather, and never leaves 0..1.
+    #[test]
+    fn the_edge_alpha_is_zero_on_the_border_and_never_leaves_0_to_1(t in 0.0f64..=1.0) {
+        for (u, v) in [(0.0, t), (1.0, t), (t, 0.0), (t, 1.0)] {
+            prop_assert!(imagery::edge(u, v) < 1e-12, "({u}, {v})");
+        }
+        let e = imagery::edge(t, 0.5);
+        prop_assert!((0.0..=1.0).contains(&e));
+        prop_assert!((imagery::edge(0.5, 0.5) - 1.0).abs() < 1e-12);
+    }
+    /// The shade is 0 at and below the black level whatever the controls say, rises with the value and stays in 0..1.
+    #[test]
+    fn the_background_stays_black_whatever_the_controls_say(black in 0.0f64..0.9, c in 0.0f64..4.0, b in -1.0f64..1.0, g in 0.0f64..=1.0) {
+        prop_assert_eq!(imagery::shade(black.min(g), black, c, b), 0.0);
+        let s = imagery::shade(g, black, c, b);
+        prop_assert!((0.0..=1.0).contains(&s));
+        prop_assert!(imagery::shade((g + 0.05).min(1.0), black, c, 0.0) >= imagery::shade(g, black, c, 0.0) - 1e-12);
+    }
+}
+
+#[test]
+fn the_black_level_is_a_low_percentile_of_the_picture() {
+    let mut d = vec![20u8; 900];
+    d.extend(vec![200u8; 100]);
+    assert!((imagery::black_level(&d) - 20.0 / 255.0).abs() < 1e-9);
+    assert_eq!(imagery::black_level(&[]), 0.0);
+    assert_eq!(imagery::black_level(&[0u8; 64]), 0.0);
+}

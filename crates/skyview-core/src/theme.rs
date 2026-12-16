@@ -37,6 +37,8 @@ pub struct Theme {
     pub landscape_mono: bool,
     /// the picture colour of a cutout's brightest value (a grey picture is multiplied by it): white by day, red only at night
     pub image_tint: Rgb,
+    /// pictures are ink on paper (they darken a light background: the light theme) instead of light added to a dark sky
+    pub image_ink: bool,
     /// the host's own objects, the observation list's rings, its next target and its path, the pick preview
     pub user_object: Rgb,
     pub list_marker: Rgb,
@@ -91,7 +93,8 @@ impl Default for Theme {
             cardinal: h("#c8a078"),
             landscape_tint: [255, 255, 255],
             landscape_mono: false,
-            image_tint: [255, 255, 255],
+            image_tint: [255, 246, 236],
+            image_ink: false,
             user_object: h("#ff9a4a"),
             list_marker: h("#4ad0c8"),
             list_next: h("#ffd23a"),
@@ -169,6 +172,7 @@ impl Theme {
     pub fn light() -> Theme {
         Theme {
             name: "light".into(),
+            image_ink: true,
             background: h("#f4f1ea"),
             star_mode: "mono".into(),
             star_mono: h("#1a1a2e"),

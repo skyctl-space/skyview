@@ -1,5 +1,5 @@
 base ae8ad2d88c277e8a
-imagery on fd33b0827d9f7986 off ae8ad2d88c277e8a
+imagery on bbd02142efac1bb9 off ae8ad2d88c277e8a
 stars on 27e045a80635d60a off ae8ad2d88c277e8a
 star_labels on 08af596241137fac off 27e045a80635d60a
 constellation_lines on 4161b7f2c8a95118 off ae8ad2d88c277e8a

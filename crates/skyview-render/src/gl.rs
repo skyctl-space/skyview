@@ -36,10 +36,19 @@ void main(){
 const VS_IMAGE: &str = "#version 300 es
 in vec2 p; in vec2 t; uniform vec2 u_size; out vec2 v_t;
 void main(){ gl_Position = vec4(p.x/u_size.x*2.0-1.0, 1.0-p.y/u_size.y*2.0, 0.0, 1.0); v_t = t; }";
-// a grey picture (the red channel): value = (g - 0.5) * contrast + 0.5 + brightness, colour = tint * value, blended by alpha
+// a grey picture (the red channel): background subtracted (u_black), asinh stretch, contrast and brightness, the edge faded over
+// 15% of the width (cosine), colour = tint * value, added with the screen blend (premultiplied: ONE, ONE_MINUS_SRC_COLOR).
+// The same arithmetic as `imagery::shade` and `imagery::edge` in the core.
 const FS_IMAGE: &str = "#version 300 es
-precision mediump float; in vec2 v_t; uniform sampler2D u_tex; uniform vec3 u_tint; uniform vec3 u_adj; out vec4 o;
-void main(){ float g = texture(u_tex, v_t).r; float v = clamp((g-0.5)*u_adj.y+0.5+u_adj.z, 0.0, 1.0); o = vec4(u_tint*v, u_adj.x); }";
+precision mediump float; in vec2 v_t; uniform sampler2D u_tex; uniform vec3 u_tint; uniform vec3 u_adj; uniform float u_black; uniform float u_ink; out vec4 o;
+float ramp(float t){ float d = clamp(min(t, 1.0-t)/0.15, 0.0, 1.0); return 0.5 - 0.5*cos(3.14159265*d); }
+void main(){
+  float g = texture(u_tex, v_t).r;
+  float x = max((g-u_black)/max(1.0-u_black, 1e-6), 0.0);
+  float s = asinh(4.0*x)/asinh(4.0);
+  float v = clamp(s*u_adj.y + u_adj.z*min(1.0, 8.0*s), 0.0, 1.0) * ramp(v_t.x) * ramp(v_t.y) * u_adj.x;
+  o = u_ink > 0.5 ? vec4(vec3(v*0.85), 0.0) : vec4(u_tint*v, 1.0);
+}";
 
 fn shader(gl: &GL, kind: u32, src: &str) -> Result<WebGlShader, JsValue> {
     let s = gl.create_shader(kind).ok_or("no shader")?;
@@ -79,6 +88,8 @@ pub struct GlRenderer {
     ip: WebGlProgram,
     /// the cutouts the host has decoded and uploaded (by `Scene::images` index)
     textures: std::collections::HashMap<u32, web_sys::WebGlTexture>,
+    /// the black level (0 to 1) of each cutout, measured by the host
+    blacks: std::collections::HashMap<u32, f32>,
     /// the panorama the host decoded and uploaded
     pano: Option<web_sys::WebGlTexture>,
     buf: web_sys::WebGlBuffer,
@@ -116,6 +127,7 @@ impl GlRenderer {
             land,
             ip,
             textures: std::collections::HashMap::new(),
+            blacks: std::collections::HashMap::new(),
             pano: None,
             buf,
             dpr: 1.0,
@@ -179,8 +191,9 @@ impl GlRenderer {
         gl.draw_arrays(GL::TRIANGLES, 0, (ls.verts.len() / 8) as i32);
     }
     /// The host uploaded a decoded cutout as a texture (RGBA or R8, top row first, no flip).
-    pub fn set_texture(&mut self, index: u32, tex: web_sys::WebGlTexture) {
+    pub fn set_texture(&mut self, index: u32, tex: web_sys::WebGlTexture, black: f32) {
         self.textures.insert(index, tex);
+        self.blacks.insert(index, black.clamp(0.0, 0.95));
     }
     pub fn has_texture(&self, index: u32) -> bool {
         self.textures.contains_key(&index)
@@ -215,6 +228,15 @@ impl GlRenderer {
             t.image_tint[2] as f32 / 255.0,
         );
         gl.uniform1i(gl.get_uniform_location(&self.ip, "u_tex").as_ref(), 0);
+        // the screen blend: the picture adds light, black adds nothing
+        gl.uniform1f(
+            gl.get_uniform_location(&self.ip, "u_ink").as_ref(),
+            if t.image_ink { 1.0 } else { 0.0 },
+        );
+        gl.blend_func(
+            if t.image_ink { GL::ZERO } else { GL::ONE },
+            GL::ONE_MINUS_SRC_COLOR,
+        );
         let (lp, lt) = (
             gl.get_attrib_location(&self.ip, "p") as u32,
             gl.get_attrib_location(&self.ip, "t") as u32,
@@ -244,6 +266,10 @@ impl GlRenderer {
             }
             gl.active_texture(GL::TEXTURE0);
             gl.bind_texture(GL::TEXTURE_2D, Some(tex));
+            gl.uniform1f(
+                gl.get_uniform_location(&self.ip, "u_black").as_ref(),
+                self.blacks.get(&d.index).copied().unwrap_or(0.0),
+            );
             gl.uniform3f(
                 gl.get_uniform_location(&self.ip, "u_adj").as_ref(),
                 d.alpha as f32,
@@ -263,6 +289,7 @@ impl GlRenderer {
             gl.draw_arrays(GL::TRIANGLES, 0, (n * n * 6) as i32);
             gl.disable_vertex_attrib_array(lt);
         }
+        gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
     }
 
     pub fn draw(&self, dl: &DrawList) {
