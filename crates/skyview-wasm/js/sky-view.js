@@ -26,7 +26,7 @@ export class SkyViewElement extends HTMLElement {
   dataSource = null;
   /** summary of the loaded pack (notice, synthetic, counts, sources) */
   packInfo = null;
-  #glCanvas = null; #viewMode = null; #userObjects = null; #list = null; #pendingLandscape = null; #panoTex = null; #imgPending = new Set(); #pendingImagery = null;
+  #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null; #imgPending = new Set(); #pendingImagery = null;
   #pendingLayers = null; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
@@ -65,7 +65,7 @@ export class SkyViewElement extends HTMLElement {
     if (this.#site) this.#sv.set_site(...this.#site);
     if (this.#viewMode) this.#sv.set_view_mode(this.#viewMode);
     if (this.#userObjects) this.#sv.set_user_objects(JSON.stringify(this.#userObjects));
-    if (this.#list) this.#sv.set_list(JSON.stringify(this.#list));
+    if (this.#obsList) this.#sv.set_list(JSON.stringify(this.#obsList));
     if (this.#pendingImagery) { this.#sv.set_imagery(JSON.stringify(this.#pendingImagery)); this.#pendingImagery = null; }
     if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
@@ -218,7 +218,7 @@ export class SkyViewElement extends HTMLElement {
   /** The host's own objects, replacing the previous ones: [{id: 'user:..', name, ra_deg, dec_deg, kind?, size_arcmin?, mag?, note?}] (J2000). Throws on a bad one. */
   setUserObjects(list) { this.#userObjects = list; this.#sv?.set_user_objects(JSON.stringify(list)); }
   /** The observation list: {ids: ['user:..', 'dso:M 31', ...], path?: boolean, next?: index}. */
-  setList(list) { this.#list = list; this.#sv?.set_list(JSON.stringify(list)); }
+  setList(list) { this.#obsList = list; this.#sv?.set_list(JSON.stringify(list)); }
   /** Pick-a-point mode: a tap fires 'sky-pick' ({ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y}) and shows a preview crosshair. */
   setPickMode(on) { this.#sv?.set_pick_mode(!!on); this.toggleAttribute('picking', !!on); }
   /** Epoch of the of-date coordinates as a Julian date (default: now). */
