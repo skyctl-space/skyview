@@ -1,0 +1,16 @@
+# skyview documentation
+
+| Section | What is in it |
+|---|---|
+| [Getting started](guide/getting-started.md) | build, run the examples, put `<sky-view>` on a page |
+| [Concepts](guide/concepts.md) | frames and projection, layers, themes, data packs, the host interface |
+| [API reference](guide/api-reference.md) | generated from `sky-view.d.ts`; the prose is [api.md](api.md) |
+| [Testing guide](guide/testing-guide.md) | run each test layer, update goldens and review the diff, add a gesture test; the strategy is [testing.md](testing.md) |
+| [Demo guide](guide/demo.md) | the demo app (planned; see the status there) |
+| [Contributing](guide/contributing.md) | the clean-room rule, the ADR process, releases and pinning |
+| [Glossary](guide/glossary.md) | terms used in the code and the docs |
+| [Decisions (ADRs)](adr/README.md) | why things are as they are |
+
+Existing reference pages: [api.md](api.md), [testing.md](testing.md), [themes.md](themes.md), [integration.md](integration.md).
+
+Anything not measured is marked as such. Checks: `node scripts/check-docs.mjs` (relative links resolve, every ADR has its headings) and `node scripts/gen-api-doc.mjs --check` run in CI.

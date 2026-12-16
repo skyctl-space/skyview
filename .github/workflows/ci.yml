@@ -7,6 +7,15 @@ permissions: { contents: read }
 env:
   CARGO_TERM_COLOR: always
 jobs:
+  docs:
+    name: docs (links, ADR headings, generated API page)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/* }
+      - run: node scripts/check-docs.mjs
+      - run: node scripts/gen-api-doc.mjs --check
   rust:
     name: rust (fmt, clippy, tests, goldens)
     runs-on: ubuntu-24.04

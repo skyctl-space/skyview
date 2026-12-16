@@ -20,7 +20,7 @@ A testable sky map component for [SkyCtl](https://github.com/skyctl-space/skyctl
 - Events out: `sky-tap` and `sky-longpress` with `{ id, is_body, ra_deg, dec_deg, x, y, dist_px }` (`id` is `null` on empty sky and the sky point is still given, so a Go to an empty place works), and `sky-view` with `{ ra_deg, dec_deg, fov_deg }`.
 - Time is always an argument; the element holds no clock of its own. No threads, no `SharedArrayBuffer`: it works over plain HTTP.
 
-Details: [docs/api.md](docs/api.md).
+Details: [docs/api.md](docs/api.md). All documentation: [docs/README.md](docs/README.md); decisions: [docs/adr/](docs/adr/README.md).
 
 ## Build and test
 
