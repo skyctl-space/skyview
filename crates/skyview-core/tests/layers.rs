@@ -14,7 +14,15 @@ fn none() -> Layers {
     l
 }
 fn dl_of(scene: &Scene, layers: Layers) -> DrawList {
-    let mut v = scene.fixture_view();
+    dl_of_view(scene, layers, false)
+}
+/// `imagery_view`: ten degrees wide, so a cutout is large enough to be drawn
+fn dl_of_view(scene: &Scene, layers: Layers, imagery: bool) -> DrawList {
+    let mut v = if imagery {
+        scene.imagery_view()
+    } else {
+        scene.fixture_view()
+    };
     v.layers = layers;
     build_draw_list(scene, &v, &Theme::default(), &tw)
 }
@@ -93,9 +101,10 @@ fn unknown_ids_are_ignored_and_old_ids_still_work() {
 
 #[test]
 fn every_layer_draws_when_on_and_disappears_when_off() {
-    let scene = Scene::synthetic_rich();
-    let base = sig(&dl_of(&scene, none()));
+    let scene = Scene::synthetic_imagery();
     for d in LAYER_DEFS {
+        let im = d.id == "imagery";
+        let base = sig(&dl_of_view(&scene, none(), im));
         let mut l = none();
         l.set(d.id, true);
         // labels and selection need their parent layers
@@ -105,7 +114,7 @@ fn every_layer_draws_when_on_and_disappears_when_off() {
             "fov_compass" => l.fov = true,
             _ => {}
         }
-        let on = sig(&dl_of(&scene, l.clone()));
+        let on = sig(&dl_of_view(&scene, l.clone(), im));
         if d.later {
             assert_eq!(on, base, "{} draws nothing yet", d.id);
             continue;
@@ -119,8 +128,8 @@ fn every_layer_draws_when_on_and_disappears_when_off() {
         parents_only.deep_sky_objects = off.deep_sky_objects;
         parents_only.fov = off.fov;
         assert_eq!(
-            sig(&dl_of(&scene, off)),
-            sig(&dl_of(&scene, parents_only)),
+            sig(&dl_of_view(&scene, off, im)),
+            sig(&dl_of_view(&scene, parents_only, im)),
             "{} stays after it is switched off",
             d.id
         );

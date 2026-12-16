@@ -1,6 +1,7 @@
 //! CPU raster backend: the golden-image path. tiny-skia draws the shapes (anti-aliased, f32, no SIMD), fontdue draws the text
 //! from the one pinned font file with integer-rounded glyph positions. Same DrawList in, same bytes out.
 use skyview_core::{DrawList, Theme};
+use std::collections::HashMap;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
 pub struct Image {
@@ -50,6 +51,17 @@ impl PanoImage {
         o
     }
 }
+
+/// A decoded cutout: 8-bit grey, top row first.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GrayImage {
+    pub w: u32,
+    pub h: u32,
+    pub data: Vec<u8>,
+}
+/// The decoded pictures by `Scene::images` index. The pure core never decodes: a test builds the pixels in code (the browser
+/// decodes with createImageBitmap).
+pub type ImageStore = HashMap<u32, GrayImage>;
 
 pub struct CpuRenderer {
     font: fontdue::Font,
@@ -151,7 +163,11 @@ impl CpuRenderer {
     }
 
     pub fn render(&self, dl: &DrawList) -> Image {
-        self.render_with_pano(dl, None)
+        self.render_full(dl, &ImageStore::new(), None)
+    }
+    /// With the decoded pictures of the imagery layer (by `Scene::images` index).
+    pub fn render_with(&self, dl: &DrawList, store: &ImageStore) -> Image {
+        self.render_full(dl, store, None)
     }
 
     /// The landscape's triangles, exactly as the GL backend draws them: a textured mesh takes the panorama (bilinear, `tint` times
@@ -225,7 +241,106 @@ impl CpuRenderer {
         }
     }
 
+    /// With the decoded panorama of the landscape layer.
     pub fn render_with_pano(&self, dl: &DrawList, pano: Option<&PanoImage>) -> Image {
+        self.render_full(dl, &ImageStore::new(), pano)
+    }
+
+    /// Draw the pictures of the draw list from their decoded pixels, as textured quads of the mesh, exactly as the GL backend does:
+    /// bilinear sampling, `v = clamp((g - 0.5) * contrast + 0.5 + brightness)`, colour `image_tint * v`, blended with `alpha`.
+    /// A picture without pixels in the store is skipped.
+    fn images(&self, pm: &mut Pixmap, dl: &DrawList, store: &ImageStore) {
+        let (pw, ph) = (pm.width() as i64, pm.height() as i64);
+        for d in &dl.images {
+            let Some(g) = store.get(&d.index) else {
+                continue;
+            };
+            let n = d.n as usize;
+            let mut done = vec![false; (pw * ph) as usize];
+            for j in 0..n {
+                for i in 0..n {
+                    let idx = |a: usize, b: usize| b * (n + 1) + a;
+                    let uv = |a: usize, b: usize| (a as f64 / n as f64, b as f64 / n as f64);
+                    let quad = [(i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)];
+                    for tri in [[0usize, 1, 2], [0, 2, 3]] {
+                        let v: Vec<([f64; 2], (f64, f64))> = tri
+                            .iter()
+                            .map(|&k| (d.pts[idx(quad[k].0, quad[k].1)], uv(quad[k].0, quad[k].1)))
+                            .collect();
+                        self.triangle(pm, &mut done, g, d, &v, dl.theme.image_tint);
+                    }
+                }
+            }
+        }
+    }
+
+    fn triangle(
+        &self,
+        pm: &mut Pixmap,
+        done: &mut [bool],
+        g: &GrayImage,
+        d: &skyview_core::ImageDraw,
+        v: &[([f64; 2], (f64, f64))],
+        tint: [u8; 3],
+    ) {
+        let (pw, ph) = (pm.width() as i64, pm.height() as i64);
+        let (a, b, c) = (v[0].0, v[1].0, v[2].0);
+        let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        if area.abs() < 1e-9 {
+            return;
+        }
+        let x0 = a[0].min(b[0]).min(c[0]).floor().max(0.0) as i64;
+        let x1 = (a[0].max(b[0]).max(c[0]).ceil() as i64).min(pw - 1);
+        let y0 = a[1].min(b[1]).min(c[1]).floor().max(0.0) as i64;
+        let y1 = (a[1].max(b[1]).max(c[1]).ceil() as i64).min(ph - 1);
+        let eps = -1e-9;
+        for y in y0..=y1 {
+            for x in x0..=x1 {
+                let (px, py) = (x as f64 + 0.5, y as f64 + 0.5);
+                let w0 = ((b[0] - px) * (c[1] - py) - (b[1] - py) * (c[0] - px)) / area;
+                let w1 = ((c[0] - px) * (a[1] - py) - (c[1] - py) * (a[0] - px)) / area;
+                let w2 = 1.0 - w0 - w1;
+                if w0 < eps || w1 < eps || w2 < eps || done[(y * pw + x) as usize] {
+                    continue;
+                }
+                done[(y * pw + x) as usize] = true;
+                let u = w0 * v[0].1 .0 + w1 * v[1].1 .0 + w2 * v[2].1 .0;
+                let t = w0 * v[0].1 .1 + w1 * v[1].1 .1 + w2 * v[2].1 .1;
+                let val = Self::sample(g, u, t);
+                let lum = ((val / 255.0 - 0.5) * d.contrast + 0.5 + d.brightness).clamp(0.0, 1.0);
+                let i = ((y * pw + x) * 4) as usize;
+                let data = pm.data_mut();
+                for k in 0..3 {
+                    let src = tint[k] as f64 * lum;
+                    data[i + k] = (data[i + k] as f64 * (1.0 - d.alpha) + src * d.alpha)
+                        .round()
+                        .clamp(0.0, 255.0) as u8;
+                }
+            }
+        }
+    }
+
+    /// Bilinear sample of a grey picture at (u, v) in 0..1.
+    fn sample(g: &GrayImage, u: f64, v: f64) -> f64 {
+        let (fx, fy) = (u * g.w as f64 - 0.5, v * g.h as f64 - 0.5);
+        let (x0, y0) = (fx.floor(), fy.floor());
+        let (tx, ty) = (fx - x0, fy - y0);
+        let px = |x: f64, y: f64| {
+            let xi = (x as i64).clamp(0, g.w as i64 - 1) as usize;
+            let yi = (y as i64).clamp(0, g.h as i64 - 1) as usize;
+            g.data[yi * g.w as usize + xi] as f64
+        };
+        let top = px(x0, y0) * (1.0 - tx) + px(x0 + 1.0, y0) * tx;
+        let bot = px(x0, y0 + 1.0) * (1.0 - tx) + px(x0 + 1.0, y0 + 1.0) * tx;
+        top * (1.0 - ty) + bot * ty
+    }
+
+    pub fn render_full(
+        &self,
+        dl: &DrawList,
+        store: &ImageStore,
+        pano: Option<&PanoImage>,
+    ) -> Image {
         let t: &Theme = &dl.theme;
         let d = t.density;
         let mut pm = Pixmap::new(dl.w as u32, dl.h as u32).unwrap();
@@ -235,6 +350,7 @@ impl CpuRenderer {
             t.background[2],
             255,
         ));
+        self.images(&mut pm, dl, store);
         for r in &dl.ground {
             if let Some(rect) =
                 tiny_skia::Rect::from_xywh(r[0] as f32, r[1] as f32, r[2] as f32, r[3] as f32)
