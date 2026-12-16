@@ -1,0 +1,30 @@
+name: Release
+# A pushed tag vX.Y.Z builds the package and attaches it to a GitHub release. Nothing is published anywhere else.
+on:
+  push: { tags: ["v*.*.*"] }
+permissions: { contents: write }
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: toolchain from rust-toolchain.toml
+        run: rustup toolchain install && rustc -V
+      - uses: Swatinem/rust-cache@v2
+      - name: wasm-bindgen version from Cargo.lock
+        id: wb
+        run: echo "v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
+      - run: cargo install wasm-bindgen-cli --locked --version "${{ steps.wb.outputs.v }}"
+      - uses: actions/setup-node@v4
+        with: { node-version: lts/*, cache: npm }
+      - run: npm ci
+      - run: TEST=1 scripts/build-wasm.sh && scripts/assemble.sh
+      - name: skyview-X.Y.Z.tgz (wasm, js, d.ts, font, licences, SHA256SUMS) and its sha256
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          mkdir -p "skyview-$v" && cp examples/pkg/* "skyview-$v/"
+          tar czf "skyview-$v.tgz" "skyview-$v"
+          sha256sum "skyview-$v.tgz" > "skyview-$v.tgz.sha256"
+      - name: attach to the GitHub release (the only place it goes)
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release create "$GITHUB_REF_NAME" skyview-*.tgz skyview-*.tgz.sha256 --title "skyview ${GITHUB_REF_NAME#v}" --generate-notes --verify-tag

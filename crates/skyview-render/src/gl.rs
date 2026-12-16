@@ -1,0 +1,254 @@
+//! A1: our own WebGL2 renderer through web-sys. Stars are point sprites with a per-vertex colour (one draw call), lines are
+//! GL_LINES / strips; bodies, selection, crosshair and text go to a 2D canvas laid over the GL canvas (the browser's text
+//! engine with the host's web font: sharper than a glyph atlas for 9 px labels and no atlas code to maintain).
+use skyview_core::DrawList;
+use wasm_bindgen::prelude::*;
+use web_sys::{
+    CanvasRenderingContext2d, HtmlCanvasElement, WebGl2RenderingContext as GL, WebGlProgram,
+    WebGlShader,
+};
+
+const VS_POINTS: &str = "#version 300 es
+in vec4 a; in vec3 c; uniform vec2 u_size; uniform float u_dpr; out vec4 v_c;
+void main(){ gl_Position = vec4(a.x/u_size.x*2.0-1.0, 1.0-a.y/u_size.y*2.0, 0.0, 1.0); gl_PointSize = (a.z*2.0+1.5)*u_dpr; v_c = vec4(c, a.w); }";
+const FS_POINTS: &str = "#version 300 es
+precision mediump float; in vec4 v_c; out vec4 o;
+void main(){ float d = length(gl_PointCoord-vec2(0.5))*2.0; o = vec4(v_c.rgb, smoothstep(1.0,0.55,d)*v_c.a); }";
+const VS_LINES: &str = "#version 300 es
+in vec2 p; uniform vec2 u_size; void main(){ gl_Position = vec4(p.x/u_size.x*2.0-1.0, 1.0-p.y/u_size.y*2.0, 0.0, 1.0); }";
+const FS_LINES: &str = "#version 300 es
+precision mediump float; uniform vec4 u_col; out vec4 o; void main(){ o = u_col; }";
+
+fn shader(gl: &GL, kind: u32, src: &str) -> Result<WebGlShader, JsValue> {
+    let s = gl.create_shader(kind).ok_or("no shader")?;
+    gl.shader_source(&s, src);
+    gl.compile_shader(&s);
+    if gl.get_shader_parameter(&s, GL::COMPILE_STATUS).as_bool() != Some(true) {
+        return Err(JsValue::from_str(
+            &gl.get_shader_info_log(&s).unwrap_or_default(),
+        ));
+    }
+    Ok(s)
+}
+fn program(gl: &GL, vs: &str, fs: &str) -> Result<WebGlProgram, JsValue> {
+    let p = gl.create_program().ok_or("no program")?;
+    gl.attach_shader(&p, &shader(gl, GL::VERTEX_SHADER, vs)?);
+    gl.attach_shader(&p, &shader(gl, GL::FRAGMENT_SHADER, fs)?);
+    gl.link_program(&p);
+    if gl.get_program_parameter(&p, GL::LINK_STATUS).as_bool() != Some(true) {
+        return Err(JsValue::from_str(
+            &gl.get_program_info_log(&p).unwrap_or_default(),
+        ));
+    }
+    Ok(p)
+}
+fn rgb(c: [u8; 3]) -> String {
+    format!("rgb({},{},{})", c[0], c[1], c[2])
+}
+
+pub struct GlRenderer {
+    gl: GL,
+    ctx: CanvasRenderingContext2d,
+    gl_canvas: HtmlCanvasElement,
+    overlay: HtmlCanvasElement,
+    pp: WebGlProgram,
+    lp: WebGlProgram,
+    buf: web_sys::WebGlBuffer,
+    pub dpr: f64,
+    font_family: String,
+}
+
+impl GlRenderer {
+    pub fn new(
+        gl_canvas: HtmlCanvasElement,
+        overlay: HtmlCanvasElement,
+    ) -> Result<GlRenderer, JsValue> {
+        let gl: GL = gl_canvas
+            .get_context("webgl2")?
+            .ok_or("WebGL2 not available")?
+            .dyn_into()?;
+        let ctx: CanvasRenderingContext2d =
+            overlay.get_context("2d")?.ok_or("no 2d")?.dyn_into()?;
+        let (pp, lp) = (
+            program(&gl, VS_POINTS, FS_POINTS)?,
+            program(&gl, VS_LINES, FS_LINES)?,
+        );
+        let buf = gl.create_buffer().ok_or("no buffer")?;
+        gl.enable(GL::BLEND);
+        gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
+        Ok(GlRenderer {
+            gl,
+            ctx,
+            gl_canvas,
+            overlay,
+            pp,
+            lp,
+            buf,
+            dpr: 1.0,
+            font_family: "monospace".into(),
+        })
+    }
+    pub fn resize(&mut self, w: f64, h: f64, dpr: f64) {
+        self.dpr = dpr;
+        for c in [&self.gl_canvas, &self.overlay] {
+            c.set_width((w * dpr) as u32);
+            c.set_height((h * dpr) as u32);
+        }
+        self.gl.viewport(0, 0, (w * dpr) as i32, (h * dpr) as i32);
+    }
+    pub fn set_font_family(&mut self, f: &str) {
+        self.font_family = f.to_string();
+    }
+    pub fn measure(&self, text: &str, px: f64) -> f64 {
+        self.ctx.set_font(&format!("{px}px {}", self.font_family));
+        self.ctx
+            .measure_text(text)
+            .map(|m| m.width())
+            .unwrap_or(0.6 * px * text.chars().count() as f64)
+    }
+
+    pub fn draw(&self, dl: &DrawList) {
+        let (gl, t) = (&self.gl, &dl.theme);
+        let f = |c: [u8; 3]| {
+            [
+                c[0] as f32 / 255.0,
+                c[1] as f32 / 255.0,
+                c[2] as f32 / 255.0,
+            ]
+        };
+        let bg = f(t.background);
+        gl.clear_color(bg[0], bg[1], bg[2], 1.0);
+        gl.clear(GL::COLOR_BUFFER_BIT);
+        gl.use_program(Some(&self.lp));
+        gl.uniform2f(
+            gl.get_uniform_location(&self.lp, "u_size").as_ref(),
+            dl.w as f32,
+            dl.h as f32,
+        );
+        let loc = gl.get_attrib_location(&self.lp, "p") as u32;
+        let col = gl.get_uniform_location(&self.lp, "u_col");
+        let draw = |pts: &[f32], mode: u32, c: [u8; 3], a: f32| {
+            if pts.len() < 4 {
+                return;
+            }
+            gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.buf));
+            gl.buffer_data_with_array_buffer_view(
+                GL::ARRAY_BUFFER,
+                &js_sys::Float32Array::from(pts),
+                GL::STREAM_DRAW,
+            );
+            gl.enable_vertex_attrib_array(loc);
+            gl.vertex_attrib_pointer_with_i32(loc, 2, GL::FLOAT, false, 0, 0);
+            let c = f(c);
+            gl.uniform4f(col.as_ref(), c[0], c[1], c[2], a);
+            gl.draw_arrays(mode, 0, (pts.len() / 2) as i32);
+        };
+        let flat = |p: &[[f64; 2]]| -> Vec<f32> {
+            p.iter().flat_map(|q| [q[0] as f32, q[1] as f32]).collect()
+        };
+        for g in &dl.grid {
+            draw(&flat(g), GL::LINE_STRIP, t.grid, 0.8);
+        }
+        for piece in &dl.horizon {
+            draw(&flat(piece), GL::LINE_STRIP, t.horizon, 1.0);
+        }
+        let v: Vec<f32> = dl
+            .lines
+            .iter()
+            .flat_map(|l| [l[0] as f32, l[1] as f32, l[2] as f32, l[3] as f32])
+            .collect();
+        draw(
+            &v,
+            GL::LINES,
+            t.constellation_line,
+            t.constellation_alpha as f32,
+        );
+        draw(&flat(&dl.fov), GL::LINE_LOOP, t.fov, 1.0);
+        // stars: x, y, radius, alpha, r, g, b per vertex
+        gl.use_program(Some(&self.pp));
+        gl.uniform2f(
+            gl.get_uniform_location(&self.pp, "u_size").as_ref(),
+            dl.w as f32,
+            dl.h as f32,
+        );
+        gl.uniform1f(
+            gl.get_uniform_location(&self.pp, "u_dpr").as_ref(),
+            self.dpr as f32,
+        );
+        let mut sv: Vec<f32> = Vec::with_capacity(dl.stars.len() * 7);
+        for s in &dl.stars {
+            let c = f(t.star_color(s.class));
+            sv.extend([
+                s.x as f32, s.y as f32, s.r as f32, s.a as f32, c[0], c[1], c[2],
+            ]);
+        }
+        gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.buf));
+        gl.buffer_data_with_array_buffer_view(
+            GL::ARRAY_BUFFER,
+            &js_sys::Float32Array::from(&sv[..]),
+            GL::STREAM_DRAW,
+        );
+        let (la, lc) = (
+            gl.get_attrib_location(&self.pp, "a") as u32,
+            gl.get_attrib_location(&self.pp, "c") as u32,
+        );
+        gl.enable_vertex_attrib_array(la);
+        gl.vertex_attrib_pointer_with_i32(la, 4, GL::FLOAT, false, 28, 0);
+        gl.enable_vertex_attrib_array(lc);
+        gl.vertex_attrib_pointer_with_i32(lc, 3, GL::FLOAT, false, 28, 16);
+        gl.draw_arrays(GL::POINTS, 0, dl.stars.len() as i32);
+        // overlay
+        let (c, d) = (&self.ctx, t.density);
+        let _ = c.set_transform(self.dpr, 0.0, 0.0, self.dpr, 0.0, 0.0);
+        c.clear_rect(0.0, 0.0, dl.w, dl.h);
+        for b in &dl.bodies {
+            c.set_fill_style_str(&rgb(t.body));
+            c.begin_path();
+            let _ = c.arc(b.x, b.y, b.r, 0.0, std::f64::consts::TAU);
+            c.fill();
+            if b.phase < 0.999 {
+                c.set_fill_style_str(&format!(
+                    "rgba({},{},{},0.85)",
+                    t.background[0], t.background[1], t.background[2]
+                ));
+                c.begin_path();
+                let _ = c.arc(
+                    b.x + b.r * (1.0 - b.phase) * 1.6,
+                    b.y,
+                    b.r,
+                    0.0,
+                    std::f64::consts::TAU,
+                );
+                c.fill();
+            }
+        }
+        if let Some([x, y, r]) = dl.selection {
+            c.set_stroke_style_str(&rgb(t.selection));
+            c.set_line_width(1.5 * d);
+            c.begin_path();
+            let _ = c.arc(x, y, r, 0.0, std::f64::consts::TAU);
+            c.stroke();
+        }
+        c.set_font(&format!("{}px {}", t.font_px * d, self.font_family));
+        c.set_text_baseline("top");
+        c.set_fill_style_str(&rgb(t.label));
+        for l in &dl.labels {
+            let _ = c.fill_text(&l.text, l.x, l.y);
+        }
+        if let Some([x, y]) = dl.crosshair {
+            c.set_stroke_style_str(&rgb(t.crosshair));
+            c.set_line_width(d);
+            c.begin_path();
+            for (a, b, cc, e) in [
+                (-14.0, 0.0, -4.0, 0.0),
+                (4.0, 0.0, 14.0, 0.0),
+                (0.0, -14.0, 0.0, -4.0),
+                (0.0, 4.0, 0.0, 14.0),
+            ] {
+                c.move_to(x + a * d, y + b * d);
+                c.line_to(x + cc * d, y + e * d);
+            }
+            c.stroke();
+        }
+    }
+}

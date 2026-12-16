@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><title>skyview: framing overlay</title><link rel="stylesheet" href="style.css"></head>
+<body>
+<div id="bar"><b>Framing</b>
+<label>Angle <input id="angle" type="range" min="0" max="359" value="0"></label>
+<label>Width deg <input id="fw" type="number" step="0.1" value="1.0" style="width:5em"></label>
+<label>Height deg <input id="fh" type="number" step="0.1" value="0.6" style="width:5em"></label>
+<button id="mount">Move mount to view centre</button></div>
+<sky-view id="s" ra="60" dec="20" fov="4" mount="60,20" fov-rect="1,0.6,0" layers='{"grid":true}' list-label="Labelled stars in view" role="img" aria-label="Framing view"></sky-view>
+<div id="info"><span id="tap" data-testid="tap">tap the sky</span> | <span id="view" data-testid="view">-</span></div>
+<script type="module">
+import './pkg/sky-view.js';
+const s = document.getElementById('s'), $ = (i) => document.getElementById(i);
+await s.ready;
+const upd = () => s.setAttribute('fov-rect', `${$('fw').value},${$('fh').value},${$('angle').value}`);
+for (const i of ['angle', 'fw', 'fh']) $(i).oninput = upd;
+$('mount').onclick = () => { const v = s.wasm; /* centre of the view */ const st = s.getState(); const d = window.__view; if (d) s.setAttribute('mount', `${d.ra_deg},${d.dec_deg}`); };
+s.addEventListener('sky-view', (e) => { window.__view = e.detail; $('view').textContent = `centre RA ${e.detail.ra_deg.toFixed(3)} Dec ${e.detail.dec_deg.toFixed(3)} fov ${e.detail.fov_deg.toFixed(2)}`; });
+s.addEventListener('sky-tap', (e) => { window.__lastTap = e.detail; $('tap').textContent = `tap: ${e.detail.id ?? 'sky'} RA ${e.detail.ra_deg.toFixed(3)} Dec ${e.detail.dec_deg.toFixed(3)}`; });
+</script></body></html>

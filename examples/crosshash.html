@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>skyview: CPU raster hash (test package)</title></head>
+<body><pre id="out"></pre>
+<script type="module">
+// uses the TEST package (with the CPU raster inside). The numbers must equal `cargo test -p skyview-render print_hash`.
+import init, { cpu_pixel_hash } from './pkg-test/skyview_wasm.js';
+await init({ module_or_path: new URL('./pkg-test/skyview_wasm_bg.wasm', import.meta.url) });
+window.__hashes = { default: cpu_pixel_hash('default'), night: cpu_pixel_hash('night') };
+document.getElementById('out').textContent = JSON.stringify(window.__hashes);
+</script></body></html>

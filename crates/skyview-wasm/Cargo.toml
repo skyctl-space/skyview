@@ -1,0 +1,21 @@
+[package]
+name = "skyview-wasm"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "The wasm-bindgen host API of skyview: state in (view, layers, bodies, FOV, mount, selection, theme, pack), events out (tap, long press, view changed)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# the CPU raster inside the wasm (tiny-skia + fontdue + the font): for tests only, not in the release artifact
+test-raster = []
+
+[dependencies]
+skyview-core = { path = "../skyview-core" }
+skyview-render = { path = "../skyview-render" }
+wasm-bindgen = "=0.2.130"
+js-sys = "0.3"
+serde_json = "1"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement"] }

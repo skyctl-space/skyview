@@ -1,0 +1,29 @@
+# skyview API
+
+Layers, bottom to top: `skyview-core` (pure Rust) -> `skyview-render` (CPU raster, WebGL2) -> `skyview-wasm` (wasm-bindgen host API) -> `sky-view.js` (custom element) -> a framework wrapper (see `examples/react/SkyView.tsx`).
+
+## The element `<sky-view>`
+
+Attributes (declarative state): `theme` (built-in name, JSON object, or `css`), `ra`, `dec`, `fov` (degrees; fov is the width of the element), `layers` (JSON), `fov-rect="w,h,rotation"` (degrees), `mount="ra,dec"` (absent: no crosshair, no rectangle), `selected` (object id), `pack` (URL of an SVP1 pack), `density`, `list-label` (the accessible list's name: the component contains no literal text).
+
+Properties and methods: `theme`, `refreshCssTheme()`, `bodies` (Moon, planets, Sun), `setView(ra, dec, fov)`, `fovDeg`, `getState()` (what is drawn, parsed JSON), `ready` (promise).
+
+Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-view` (`detail: SkyViewChange`, at most once per frame).
+
+`SkyPick = { id: number | null, is_body, ra_deg, dec_deg, x, y, dist_px }`. `id` is a star id from the pack, `1_000_000 + id` for a body, `null` for empty sky (then `ra_deg`/`dec_deg` are the sky point under the finger). This is the Go to payload.
+
+Types: `crates/skyview-wasm/js/sky-view.d.ts`.
+
+## The wasm class `SkyView` (what the element calls)
+
+State in: `resize`, `set_theme`, `set_view`, `set_layers`, `set_bodies`, `set_fov_rect`, `set_mount`/`clear_mount`, `set_selected`, `set_mag_limit`, `load_pack`.
+Input: `pointer_down(id, x, y, t)`, `pointer_move`, `pointer_up(id, t)`, `wheel`, `tick(t)`. Time is always an argument.
+Out: `set_on_event(fn)` (one callback, JSON strings), `draw_list_json()`, `labels_json()`, `pick_id(id)`.
+
+## The core (pure)
+
+`Scene::from_pack(&dyn Pack)`, `View` (stereographic; `project`, `unproject`, `drag_to`, `zoom_at`, `fov_corners_sky`), `build_draw_list(scene, view, theme, text_width) -> DrawList`, `hit_test`, `gesture::Gestures`, `Theme`. A backend takes a `DrawList` and knows no astronomy.
+
+## Data packs
+
+The core never reads a file: a host supplies a `Pack` (`stars()`, `segments()`). `SyntheticPack` (seeded) is for tests; `BinPack` reads/writes the little-endian `SVP1` format (17 bytes per star). The real catalogue packs (and their licences) are a separate decision.

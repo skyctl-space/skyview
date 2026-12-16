@@ -1,0 +1,283 @@
+//! The host API. State goes in through setters (JSON for the structured parts), events come out through one callback
+//! that receives a JSON string. Nothing here knows astronomy: it owns a core `Scene`/`View`/`Gestures` and a GL renderer.
+use skyview_core::gesture::{GEvent, Gestures};
+use skyview_core::*;
+use skyview_render::gl::GlRenderer;
+use std::cell::RefCell;
+use std::collections::HashMap;
+use wasm_bindgen::prelude::*;
+use web_sys::HtmlCanvasElement;
+
+#[wasm_bindgen]
+pub struct SkyView {
+    scene: Scene,
+    view: View,
+    theme: Theme,
+    gl: GlRenderer,
+    gestures: Gestures,
+    last: DrawList,
+    on_event: Option<js_sys::Function>,
+    widths: RefCell<HashMap<(String, u32), f64>>,
+    dirty: bool,
+    view_changed: bool,
+}
+
+fn emit(f: &Option<js_sys::Function>, json: String) {
+    if let Some(f) = f {
+        let _ = f.call1(&JsValue::NULL, &JsValue::from_str(&json));
+    }
+}
+
+#[wasm_bindgen]
+impl SkyView {
+    #[wasm_bindgen(constructor)]
+    pub fn new(
+        gl_canvas: HtmlCanvasElement,
+        overlay: HtmlCanvasElement,
+    ) -> Result<SkyView, JsValue> {
+        Ok(SkyView {
+            scene: Scene::synthetic(),
+            view: View::new(390.0, 700.0),
+            theme: Theme::default(),
+            gl: GlRenderer::new(gl_canvas, overlay)?,
+            gestures: Gestures::default(),
+            last: DrawList::default(),
+            on_event: None,
+            widths: RefCell::new(HashMap::new()),
+            dirty: true,
+            view_changed: false,
+        })
+    }
+
+    // ---- state in ----
+    pub fn resize(&mut self, w: f64, h: f64, dpr: f64) {
+        self.view.resize(w, h);
+        self.gl.resize(w, h, dpr);
+        self.dirty = true;
+    }
+    /// A built-in name ("default", "night", "high-contrast", "light") or a JSON object (optionally {"extends": "night", ...}). Takes effect on the next frame, no re-creation.
+    pub fn set_theme(&mut self, name_or_json: &str) -> Result<(), JsValue> {
+        self.theme = if name_or_json.trim_start().starts_with('{') {
+            Theme::from_json(name_or_json).map_err(|e| JsValue::from_str(&e))?
+        } else {
+            Theme::builtin(name_or_json).ok_or_else(|| JsValue::from_str("unknown theme"))?
+        };
+        self.gl.set_font_family(&self.theme.font_family);
+        self.widths.borrow_mut().clear();
+        self.dirty = true;
+        Ok(())
+    }
+    pub fn set_view(&mut self, ra_deg: f64, dec_deg: f64, fov_deg: f64) {
+        self.view.ra0 = ra_deg.to_radians().rem_euclid(std::f64::consts::TAU);
+        self.view.dec0 = dec_deg.to_radians().clamp(-1.55, 1.55);
+        self.view.set_fov_deg(fov_deg.clamp(0.2, 170.0));
+        self.dirty = true;
+    }
+    pub fn set_layers(&mut self, json: &str) -> Result<(), JsValue> {
+        self.view.layers =
+            serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        self.dirty = true;
+        Ok(())
+    }
+    pub fn set_bodies(&mut self, json: &str) -> Result<(), JsValue> {
+        self.scene.bodies =
+            serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        self.dirty = true;
+        Ok(())
+    }
+    pub fn set_fov_rect(&mut self, w_deg: f64, h_deg: f64, rotation_deg: f64) {
+        self.view.fov_w_deg = w_deg;
+        self.view.fov_h_deg = h_deg;
+        self.view.fov_rot_deg = rotation_deg;
+        self.dirty = true;
+    }
+    pub fn set_mount(&mut self, ra_deg: f64, dec_deg: f64) {
+        self.view.mount = Some((ra_deg.to_radians(), dec_deg.to_radians()));
+        self.dirty = true;
+    }
+    pub fn clear_mount(&mut self) {
+        self.view.mount = None;
+        self.dirty = true;
+    }
+    /// a negative id clears the selection (f64, not i64: a wasm i64 is a BigInt in JS and would throw on a plain number)
+    pub fn set_selected(&mut self, id: f64) {
+        self.view.selected = if id < 0.0 { None } else { Some(id as u32) };
+        self.dirty = true;
+    }
+    pub fn set_mag_limit(&mut self, m: f64) {
+        self.view.mag_limit = if m.is_nan() { None } else { Some(m) };
+        self.dirty = true;
+    }
+    /// An SVP1 binary pack (see core/pack.rs); replaces the synthetic stars.
+    pub fn load_pack(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
+        let p = BinPack::parse(bytes).map_err(|e| JsValue::from_str(&e))?;
+        let bodies = std::mem::take(&mut self.scene.bodies);
+        self.scene = Scene::from_pack(&p);
+        self.scene.bodies = bodies;
+        self.dirty = true;
+        Ok(())
+    }
+    pub fn set_on_event(&mut self, f: js_sys::Function) {
+        self.on_event = Some(f);
+    }
+
+    // ---- pointer input (the host forwards DOM pointer events; the gesture logic is in the pure core) ----
+    pub fn pointer_down(&mut self, id: i32, x: f64, y: f64, t: f64) {
+        self.gestures.pointer_down(&self.view, id, x, y, t);
+    }
+    pub fn pointer_move(&mut self, id: i32, x: f64, y: f64) {
+        let ev = self.gestures.pointer_move(&mut self.view, id, x, y);
+        self.handle(ev);
+    }
+    pub fn pointer_up(&mut self, id: i32, t: f64) {
+        let ev = self.gestures.pointer_up(&self.view, id, t);
+        self.handle(ev);
+    }
+    pub fn pointer_cancel(&mut self) {
+        self.gestures.cancel();
+    }
+    pub fn wheel(&mut self, dy: f64, x: f64, y: f64) {
+        let ev = self.gestures.wheel(&mut self.view, dy, x, y);
+        self.handle(ev);
+    }
+    /// Call from the frame loop with the page clock: fires the long press.
+    pub fn tick(&mut self, t: f64) {
+        let ev = self.gestures.tick(t);
+        self.handle(ev);
+    }
+
+    fn handle(&mut self, events: Vec<GEvent>) {
+        for e in events {
+            match e {
+                GEvent::ViewChanged => {
+                    self.dirty = true;
+                    self.view_changed = true;
+                }
+                GEvent::Tap { x, y } => emit(&self.on_event, self.hit_json("tap", x, y)),
+                GEvent::LongPress { x, y } => {
+                    emit(&self.on_event, self.hit_json("longpress", x, y))
+                }
+            }
+        }
+    }
+    fn hit_json(&self, kind: &str, x: f64, y: f64) -> String {
+        match hit_test(&self.scene, &self.last, x, y, 24.0) {
+            Some(h) => format!("{{\"type\":\"{kind}\",\"id\":{},\"is_body\":{},\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":{:.2}}}", h.id, h.is_body, h.ra.to_degrees(), h.dec.to_degrees(), h.dist_px),
+            None => { let (ra, dec) = self.view.unproject(x, y); format!("{{\"type\":\"{kind}\",\"id\":null,\"is_body\":false,\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":0}}", ra.to_degrees(), dec.to_degrees()) }
+        }
+    }
+
+    // ---- drawing and state out ----
+    pub fn needs_render(&self) -> bool {
+        self.dirty
+    }
+    pub fn render(&mut self) {
+        let widths = &self.widths;
+        let gl = &self.gl;
+        let tw = |s: &str, px: f64| -> f64 {
+            *widths
+                .borrow_mut()
+                .entry((
+                    s.to_string(),
+                    px.to_bits() as u32 ^ (px.to_bits() >> 32) as u32,
+                ))
+                .or_insert_with(|| gl.measure(s, px))
+        };
+        self.last = build_draw_list(&self.scene, &self.view, &self.theme, &tw);
+        self.gl.draw(&self.last);
+        self.dirty = false;
+        if self.view_changed {
+            self.view_changed = false;
+            emit(
+                &self.on_event,
+                format!(
+                    "{{\"type\":\"view\",\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"fov_deg\":{:.4}}}",
+                    self.view.ra0.to_degrees(),
+                    self.view.dec0.to_degrees(),
+                    self.view.fov_deg()
+                ),
+            );
+        }
+    }
+    pub fn fov_deg(&self) -> f64 {
+        self.view.fov_deg()
+    }
+    pub fn star_count(&self) -> usize {
+        self.last.stars.len()
+    }
+    /// What is drawn, as JSON: the state export for tests and for an accessible list.
+    pub fn draw_list_json(&self) -> String {
+        self.last.to_json()
+    }
+    pub fn labels_json(&self) -> String {
+        let v: Vec<String> = self
+            .last
+            .labels
+            .iter()
+            .map(|l| {
+                format!(
+                    "{{\"id\":{},\"text\":\"{}\",\"x\":{},\"y\":{}}}",
+                    l.id, l.text, l.x, l.y
+                )
+            })
+            .collect();
+        format!("[{}]", v.join(","))
+    }
+    /// Programmatic tap (what the accessible list uses): same JSON as the tap event.
+    pub fn tap_at(&mut self, x: f64, y: f64) {
+        emit(&self.on_event, self.hit_json("tap", x, y));
+    }
+    /// Emit the tap event for a known object id (what the accessible list uses): its own coordinates, not a pixel hit.
+    pub fn pick_id(&mut self, id: u32) {
+        let hit = if id >= BODY_ID_BASE {
+            self.scene
+                .bodies
+                .iter()
+                .find(|b| BODY_ID_BASE + b.id == id)
+                .map(|b| (true, b.ra_deg, b.dec_deg))
+        } else {
+            self.scene.index_of(id).map(|i| {
+                (
+                    false,
+                    self.scene.ra[i].to_degrees(),
+                    self.scene.dec[i].to_degrees(),
+                )
+            })
+        };
+        if let Some((is_body, ra, dec)) = hit {
+            let (x, y) = self
+                .view
+                .project(ra.to_radians(), dec.to_radians())
+                .unwrap_or((0.0, 0.0));
+            emit(&self.on_event, format!("{{\"type\":\"tap\",\"id\":{id},\"is_body\":{is_body},\"ra_deg\":{ra:.5},\"dec_deg\":{dec:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":0}}"));
+        }
+    }
+    pub fn theme_json(&self) -> String {
+        serde_json::to_string(&self.theme_value()).unwrap()
+    }
+    fn theme_value(&self) -> serde_json::Value {
+        serde_json::json!({"name": self.theme.name, "background": self.theme.background, "density": self.theme.density, "font_px": self.theme.font_px, "star_mode": self.theme.star_mode})
+    }
+
+    #[cfg(feature = "test-raster")]
+    /// The CPU raster of the last frame, as raw RGBA: lets a test compare the WASM build's pixels with the native goldens.
+    pub fn cpu_rgba(&self) -> Vec<u8> {
+        skyview_render::cpu::CpuRenderer::new()
+            .render(&self.last)
+            .rgba
+    }
+}
+
+#[cfg(feature = "test-raster")]
+#[wasm_bindgen]
+/// FNV-1a of the CPU raster of the fixed 320x240 scene in a theme, to compare with `cargo test -p skyview-render print_hash` (cross-toolchain).
+pub fn cpu_pixel_hash(theme: &str) -> String {
+    use skyview_render::cpu::{fnv1a, CpuRenderer};
+    let (r, s) = (CpuRenderer::new(), Scene::synthetic());
+    let mut v = View::new(320.0, 240.0);
+    v.set_fov_deg(70.0);
+    let dl = build_draw_list(&s, &v, &Theme::builtin(theme).unwrap(), &|t, px| {
+        r.text_width(t, px)
+    });
+    format!("{:016x}", fnv1a(&r.render(&dl).rgba))
+}
