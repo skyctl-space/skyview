@@ -2,6 +2,7 @@
 name = "skyview-render"
 version = "0.0.0"
 edition = "2021"
+license = "MIT"
 publish = false
 description = "Backends for a skyview DrawList: the CPU raster (tiny-skia + fontdue, the golden-image path) and the WebGL2 renderer (web-sys, wasm32 only)."
 
