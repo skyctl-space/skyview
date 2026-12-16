@@ -311,3 +311,40 @@ fn the_controls_merge_clamp_and_reject_a_bad_panorama() {
     assert!(p.pano.is_none());
     assert!(p.to_json().contains("\"pano\":null"));
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(300))]
+    /// No holes: every screen point that looks at the ground (more than 4 degrees below the landscape's horizon, so clear of
+    /// the skyline) is covered by a triangle, for any site, direction and field of view, with the procedural ground and with a panorama.
+    #[test]
+    fn the_ground_has_no_holes(
+        lat in -85.0f64..85.0, lst in 0.0f64..360.0, az in 0.0f64..360.0, alt in -90.0f64..90.0, fov in 2.0f64..150.0,
+        pano_on in any::<bool>(), level in -10.0f64..10.0,
+    ) {
+        let scene = site_scene(lat, lst);
+        let view = look(&scene, az, alt, fov);
+        let mut p = params(0.0, level, 0.0, 0.0);
+        if !pano_on { p.pano = None; p.level_deg = 0.0; }
+        let d = build(&scene, &view, &Theme::default(), &p);
+        for i in 0..=10 {
+            for j in 0..=10 {
+                let (x, y) = (view.w * i as f64 / 10.0, view.h * j as f64 / 10.0);
+                let (ra, dec) = view.unproject(x, y);
+                let (a, _) = eq_to_altaz(ra, dec, scene.lat, scene.lst);
+                let a = a.to_degrees();
+                // the panorama covers 45 degrees under its horizon (vspan 90)
+                let low = if pano_on { p.level_deg - 40.0 } else { -90.0 };
+                if a < level_floor(&p, pano_on) - 4.0 && a > low {
+                    prop_assert!(d.on_ground(x, y), "a hole at ({x:.0},{y:.0}): altitude {a:.1}, view az {az:.0} alt {alt:.0} fov {fov:.0}");
+                }
+            }
+        }
+    }
+}
+fn level_floor(p: &LandscapeParams, pano: bool) -> f64 {
+    if pano {
+        p.level_deg
+    } else {
+        0.0
+    }
+}
