@@ -16,6 +16,12 @@ A host (SkyCtl's web app) needs more than the bundled catalogue: the person's ow
 5. Two layers, appended at the end of the catalogue (ADR 0010): `user_objects` and `observation_list`, both on by default. Colours are theme entries (`user_object`, `list_marker`, `list_next`, `list_path`, `pick`); the night theme is red only (tested).
 6. The component stores nothing. A host that wants the objects kept keeps them (the demo uses its own localStorage key and says so).
 
+## Alternatives considered
+
+- Letting the component store the objects: refused, it stores nothing and a host has its own storage and sync.
+- Using numeric ids across the API: they change with the pack, so a saved list would break; host ids are strings.
+- Fixed colours for the marks: refused, they are theme entries so the night theme can stay red only.
+
 ## Consequences
 
 - About 6 KB more wasm gzip (see [ADR 0005](0005-renderer-own-webgl2-behind-a-pure-core.md)).
