@@ -14,5 +14,6 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0008](0008-data-through-a-data-source-open-pack-format.md) | Data comes only through a data-source interface; the pack format is open | Accepted |
 | [0009](0009-sky-data-keeps-its-own-licences.md) | Sky data keeps its own licences; the star files are ESA CC BY-NC; MIT code does not relicense data | Accepted |
 | [0010](0010-layer-ids-are-additive-only.md) | Layer ids are a contract: additive only | Accepted |
+| [0011](0011-imagery-dss2-red-cutouts-as-a-separate-nc-sa-pack.md) | Imagery: DSS2 red cutouts as a separate NC-SA pack, true-scale WCS placement, night tint | Accepted |
 | [0012](0012-landscape-layer-procedural-default-equirectangular-panoramas-user-photos-stay-on-the-device.md) | Landscape layer: procedural default, equirectangular panoramas, user photos stay on the device | Accepted |
 | [0013](0013-horizon-view-the-ground-stays-level.md) | Horizon view: the zenith is up, the ground stays level; a drag turns the azimuth and changes the altitude (held between -10 and 89.99 degrees); the chart stays the default. |

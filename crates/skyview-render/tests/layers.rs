@@ -1,9 +1,9 @@
-//! A golden per layer, ON versus OFF, on the synthetic scene (`Scene::synthetic_rich`): each layer is proven to draw (its picture
+//! A golden per layer, ON versus OFF, on the synthetic scene (`Scene::synthetic_imagery`): each layer is proven to draw (its picture
 //! differs from the one without it) and to disappear (switched off again, the picture is the base picture). The pictures are
 //! compared by their FNV-1a hash, kept in tests/golden/layers.txt (`UPDATE_GOLDEN=1` rewrites it): 24 layers x 2 pictures of
 //! stored-deflate PNGs would be megabytes of binary files, and the hash pins every byte just the same.
 use skyview_core::*;
-use skyview_render::cpu::{fnv1a, to_png, CpuRenderer};
+use skyview_render::cpu::{fnv1a, to_png, CpuRenderer, GrayImage, ImageStore};
 
 fn none() -> Layers {
     let mut l = Layers::default();
@@ -12,19 +12,56 @@ fn none() -> Layers {
     }
     l
 }
-fn hash(r: &CpuRenderer, scene: &Scene, layers: Layers) -> u64 {
-    let mut v = scene.fixture_view();
+/// A synthetic cutout made in code (no survey data): a gradient with a bright disc off centre and a grid, so a wrong orientation,
+/// scale or flip shows. `size` pixels square.
+pub fn synthetic_cutout(size: u32) -> GrayImage {
+    let mut data = Vec::with_capacity((size * size) as usize);
+    for y in 0..size {
+        for x in 0..size {
+            let (fx, fy) = (x as f64 / size as f64, y as f64 / size as f64);
+            let mut v = 40.0 + 80.0 * fx;
+            let d = ((fx - 0.65).powi(2) + (fy - 0.35).powi(2)).sqrt();
+            if d < 0.12 {
+                v = 250.0;
+            }
+            if x % (size / 8) == 0 || y % (size / 8) == 0 {
+                v = v.max(150.0);
+            }
+            data.push(v as u8);
+        }
+    }
+    GrayImage {
+        w: size,
+        h: size,
+        data,
+    }
+}
+pub fn store_for(scene: &Scene) -> ImageStore {
+    scene
+        .images
+        .iter()
+        .enumerate()
+        .map(|(i, im)| (i as u32, synthetic_cutout(im.wcs.width as u32)))
+        .collect()
+}
+fn hash(r: &CpuRenderer, scene: &Scene, layers: Layers, imagery: bool) -> u64 {
+    let mut v = if imagery {
+        scene.imagery_view()
+    } else {
+        scene.fixture_view()
+    };
     v.layers = layers;
     let dl = build_draw_list(scene, &v, &Theme::default(), &|s, px| r.text_width(s, px));
-    fnv1a(&to_png(&r.render(&dl)))
+    fnv1a(&to_png(&r.render_with(&dl, &store_for(scene))))
 }
 
 #[test]
 fn each_layer_draws_and_disappears() {
-    let (r, scene) = (CpuRenderer::new(), Scene::synthetic_rich());
-    let base = hash(&r, &scene, none());
+    let (r, scene) = (CpuRenderer::new(), Scene::synthetic_imagery());
+    let base = hash(&r, &scene, none(), false);
     let mut lines = vec![format!("base {base:016x}")];
     for d in LAYER_DEFS {
+        let im = d.id == "imagery";
         let mut on = none();
         on.set(d.id, true);
         // a label, the compass and the selection ring are drawn on their parent layer
@@ -36,14 +73,17 @@ fn each_layer_draws_and_disappears() {
         }
         let mut off = on.clone();
         off.set(d.id, false);
-        let (h_on, h_off) = (hash(&r, &scene, on.clone()), hash(&r, &scene, off.clone()));
+        let (h_on, h_off) = (
+            hash(&r, &scene, on.clone(), im),
+            hash(&r, &scene, off.clone(), im),
+        );
         let mut parent = none();
         parent.stars = off.stars;
         parent.deep_sky_objects = off.deep_sky_objects;
         parent.fov = off.fov;
         assert_eq!(
             h_off,
-            hash(&r, &scene, parent),
+            hash(&r, &scene, parent, im),
             "{}: switched off it must leave nothing behind",
             d.id
         );
