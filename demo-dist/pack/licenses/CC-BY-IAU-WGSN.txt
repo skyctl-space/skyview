@@ -1,4 +1,0 @@
-IAU Catalog of Star Names (WGSN), https://www.iau.org/public/themes/naming_stars/
-Licence: Creative Commons Attribution (CC BY), as stated by the IAU in the file header.
-
-header of IAU-CSN.txt, read 2026-12-16: 'All IAU-produced products (Images, Videos, Texts) are released under Creative Commons Attribution (i.e. free to use in all perpetuity, world-wide, as long as the source is mentioned)'. The positions and magnitudes in the file come from the WGSN's own compilation; their upstream catalogue is not stated (open question, see docs/data-sources.md).

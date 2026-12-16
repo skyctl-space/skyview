@@ -9,3 +9,4 @@ examples/pkg-test/
 examples/react/bundle.js
 results/
 .cache/
+demo-dist/
