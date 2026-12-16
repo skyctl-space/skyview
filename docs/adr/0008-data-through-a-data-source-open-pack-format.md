@@ -1,6 +1,6 @@
 # 0008. Data comes only through a data-source interface; the pack format is open
 
-- Status: Proposed (until the pack format document and its reader are merged)
+- Status: Accepted
 - Date: 2026-12-16
 
 ## Context
@@ -21,4 +21,4 @@ SkyCtl runs offline in a field, on a Raspberry Pi. The component must work from 
 
 ## Consequences
 
-Status changes to Accepted when the format document, the reader and its property tests are merged. A pack and a reader in another language (SkyCtl's server) are possible from the document alone.
+The format is in [pack-format](../pack-format.md); the reader and its property tests are in `skyview-core`. A pack and a reader in another language (SkyCtl's server) are possible from the document alone.

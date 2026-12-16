@@ -11,4 +11,4 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0005](0005-renderer-own-webgl2-behind-a-pure-core.md) | Renderer A1: our own WebGL2 through web-sys, behind a pure core | Accepted |
 | [0006](0006-testability-first.md) | Testability first | Accepted |
 | [0007](0007-host-interface-and-themes.md) | State in, events out; a theme system whose night theme is strictly red | Accepted |
-| [0008](0008-data-through-a-data-source-open-pack-format.md) | Data comes only through a data-source interface; the pack format is open | Proposed (until the pack format document and its reader are merged) |
+| [0008](0008-data-through-a-data-source-open-pack-format.md) | Data comes only through a data-source interface; the pack format is open | Accepted |

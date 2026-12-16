@@ -8,3 +8,7 @@ description = "Pure sky-view core: projection, culling, label placement, hit-tes
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+sha2 = { version = "0.10", default-features = false }
+
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
