@@ -202,8 +202,27 @@ impl Scene {
     }
 }
 
+/// The frame the view's centre and its "up" belong to ([ADR 0013](../../../docs/adr/0013-horizon-view-the-ground-stays-level.md)).
+/// `Equatorial` is the chart: north is up. `Horizon` is the view from the ground: the zenith is up, the horizon never rolls, a
+/// horizontal drag changes the azimuth and a vertical one the altitude. The site (latitude, local sidereal time, radians) is the
+/// host's, the same one it gives the scene.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Frame {
+    Equatorial,
+    Horizon { lat: f64, lst: f64 },
+}
+
+/// The lowest altitude the centre of a horizon view can have (a little ground is shown) and the highest (just short of the zenith, so
+/// that the azimuth is always defined; at the zenith the azimuth keeps turning around the vertical).
+pub const ALT_MIN: f64 = -10.0 * PI / 180.0;
+pub const ALT_MAX: f64 = 89.99 * PI / 180.0;
+
 #[derive(Clone, Debug)]
 pub struct View {
+    /// How the view is oriented; see [`Frame`]. `ra0` and `dec0` are the centre in THIS frame: right ascension and declination for
+    /// `Equatorial`; for `Horizon` they are minus the azimuth (so that, as on a chart, east is to the left) and the altitude. Use
+    /// `centre_eq`, `centre_altaz` and their setters rather than reading them.
+    pub frame: Frame,
     pub ra0: f64,
     pub dec0: f64,
     /// pixels per unit of the stereographic plane
@@ -227,6 +246,7 @@ pub struct View {
 impl View {
     pub fn new(w: f64, h: f64) -> View {
         let mut v = View {
+            frame: Frame::Equatorial,
             ra0: 1.0,
             dec0: 0.3,
             scale: 1.0,
@@ -263,6 +283,7 @@ impl View {
     /// (x, y, local scale factor k)
     #[inline]
     fn project_sc(&self, ra: f64, sd: f64, cd: f64) -> Option<(f64, f64, f64)> {
+        let (ra, sd, cd) = self.to_frame(ra, sd, cd);
         let (sd0, cd0) = self.dec0.sin_cos();
         let dra = ra - self.ra0;
         let den = 1.0 + sd0 * sd + cd0 * cd * dra.cos();
@@ -276,7 +297,32 @@ impl View {
             k,
         ))
     }
+    /// (longitude-like, sin, cos of the latitude-like) of a sky point in the view's frame.
+    #[inline]
+    fn to_frame(&self, ra: f64, sd: f64, cd: f64) -> (f64, f64, f64) {
+        match self.frame {
+            Frame::Equatorial => (ra, sd, cd),
+            Frame::Horizon { lat, lst } => {
+                let (sp, cp) = lat.sin_cos();
+                let (sh, ch) = (lst - ra).sin_cos();
+                let (e, n) = (-cd * sh, sd * cp - cd * sp * ch);
+                (-e.atan2(n), sd * sp + cd * cp * ch, e.hypot(n))
+            }
+        }
+    }
+    /// A point of the view's frame (as `unproject_frame` gives it) as (ra, dec).
+    fn frame_point_to_eq(&self, a: f64, d: f64) -> (f64, f64) {
+        match self.frame {
+            Frame::Equatorial => (a, d),
+            Frame::Horizon { lat, lst } => altaz_to_eq(d, -a, lat, lst),
+        }
+    }
     pub fn unproject(&self, sx: f64, sy: f64) -> (f64, f64) {
+        let (a, d) = self.unproject_frame(sx, sy);
+        let (ra, dec) = self.frame_point_to_eq(a, d);
+        (ra.rem_euclid(2.0 * PI), dec)
+    }
+    fn unproject_frame(&self, sx: f64, sy: f64) -> (f64, f64) {
         let x = (self.w / 2.0 - sx) / self.scale;
         let y = (self.h / 2.0 - sy) / self.scale;
         let rho = x.hypot(y);
@@ -292,13 +338,90 @@ impl View {
         (ra.rem_euclid(2.0 * PI), dec)
     }
     pub fn pan_px(&mut self, dx: f64, dy: f64) {
-        let (ra, dec) = self.unproject(self.w / 2.0 - dx, self.h / 2.0 - dy);
-        self.ra0 = ra;
-        self.dec0 = dec.clamp(-1.55, 1.55);
+        let (px, mut py) = (self.w / 2.0 - dx, self.h / 2.0 - dy);
+        if let Frame::Horizon { .. } = self.frame {
+            // never over the zenith: a point above it on the screen is taken at the zenith's row, so the view stops short of it
+            // (and not on the other side of it, upside down); the azimuth keeps following the sideways move
+            let (sd0, cd0) = self.dec0.sin_cos();
+            py = py.max(self.h / 2.0 - self.scale * 2.0 * cd0 / (1.0 + sd0));
+        }
+        let (a, d) = self.unproject_frame(px, py);
+        self.ra0 = a;
+        self.dec0 = match self.frame {
+            Frame::Equatorial => d.clamp(-1.55, 1.55),
+            Frame::Horizon { .. } => d.clamp(ALT_MIN, ALT_MAX),
+        };
+    }
+    /// The centre of the view as (ra, dec) in radians.
+    pub fn centre_eq(&self) -> (f64, f64) {
+        let (ra, dec) = self.frame_point_to_eq(self.ra0, self.dec0);
+        (ra.rem_euclid(2.0 * PI), dec)
+    }
+    /// Look at (ra, dec), radians. In a horizon view the altitude is clamped to `ALT_MIN..=ALT_MAX`.
+    pub fn set_centre_eq(&mut self, ra: f64, dec: f64) {
+        let (sd, cd) = dec.sin_cos();
+        let (a, sa, ca) = self.to_frame(ra, sd, cd);
+        self.ra0 = a.rem_euclid(2.0 * PI);
+        self.dec0 = match self.frame {
+            Frame::Equatorial => dec.clamp(-1.55, 1.55),
+            Frame::Horizon { .. } => sa.atan2(ca).clamp(ALT_MIN, ALT_MAX),
+        };
+    }
+    /// The centre as (altitude, azimuth from north through east), radians, for a site; in a horizon view the view's own site.
+    pub fn centre_altaz(&self, lat: f64, lst: f64) -> (f64, f64) {
+        match self.frame {
+            Frame::Horizon { .. } => (self.dec0, (-self.ra0).rem_euclid(2.0 * PI)),
+            Frame::Equatorial => {
+                let (ra, dec) = self.centre_eq();
+                landscape::eq_to_altaz(ra, dec, lat, lst)
+            }
+        }
+    }
+    /// Look at an altitude and azimuth (radians) of the view's site (a horizon view only; otherwise it needs the site).
+    pub fn set_centre_altaz(&mut self, alt: f64, az: f64, lat: f64, lst: f64) {
+        let (ra, dec) = altaz_to_eq(alt, az, lat, lst);
+        self.set_centre_eq(ra, dec);
+    }
+    /// Change the frame, looking at the same place. A horizon view whose centre is below `ALT_MIN` is lifted to it.
+    pub fn set_frame(&mut self, frame: Frame) {
+        let (ra, dec) = self.centre_eq();
+        self.frame = frame;
+        self.set_centre_eq(ra, dec);
+    }
+    /// The site moved on (time passes): a horizon view keeps its azimuth and altitude, so the stars drift under it.
+    pub fn set_site(&mut self, lat: f64, lst: f64) {
+        if let Frame::Horizon { .. } = self.frame {
+            self.frame = Frame::Horizon { lat, lst };
+        }
+    }
+    /// The angle, in degrees clockwise, from "up the screen" to the direction of the zenith at the centre: 0 whenever the
+    /// horizon is level. Always 0 in a horizon view; in an equatorial view it is the parallactic-like turn of the chart.
+    pub fn roll_deg(&self, lat: f64, lst: f64) -> f64 {
+        let (alt, az) = self.centre_altaz(lat, lst);
+        let up = ((PI / 2.0 - alt) / 2.0).min(1e-2);
+        let (r0, d0) = altaz_to_eq(alt, az, lat, lst);
+        let (r1, d1) = altaz_to_eq(alt + up, az, lat, lst);
+        match (self.project(r0, d0), self.project(r1, d1)) {
+            (Some(a), Some(b)) => (b.0 - a.0).atan2(a.1 - b.1).to_degrees(),
+            _ => 0.0,
+        }
+    }
+    /// How far the direction of north is turned on the screen at (ra, dec), radians clockwise from up: 0 in an equatorial view.
+    pub fn north_angle(&self, ra: f64, dec: f64) -> f64 {
+        if self.frame == Frame::Equatorial {
+            return 0.0;
+        }
+        match (
+            self.project(ra, dec),
+            self.project(ra, (dec + 1e-4).min(PI / 2.0 - 1e-9)),
+        ) {
+            (Some(a), Some(b)) => (b.0 - a.0).atan2(a.1 - b.1),
+            _ => 0.0,
+        }
     }
     /// Exact drag: move the view so that the sky point `anchor` appears at (tx, ty).
     pub fn drag_to(&mut self, anchor: (f64, f64), tx: f64, ty: f64) {
-        for _ in 0..8 {
+        for _ in 0..40 {
             let Some((qx, qy)) = self.project(anchor.0, anchor.1) else {
                 return;
             };
@@ -653,7 +776,10 @@ pub fn build_draw_list(
                 y: q(y),
                 rx: q(rx),
                 ry: q(ry),
-                rot: (-pa.cos()).atan2(-pa.sin()),
+                rot: match view.frame {
+                    Frame::Equatorial => (-pa.cos()).atan2(-pa.sin()),
+                    _ => (-pa.cos()).atan2(-pa.sin()) + view.north_angle(ra, dec),
+                },
                 kind: o.kind,
             });
             n += 1;

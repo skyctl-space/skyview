@@ -21,7 +21,7 @@ export interface SkyPackInfo { notice: string; pack_version: string; generated: 
 export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | 'sun'; ra_deg: number; dec_deg: number; size_deg: number; phase?: number }
 /** tap and long press: `id` is a star id, or 1_000_000 + body id, or null for empty sky (ra/dec are then the sky point under the finger) */
 export interface SkyPick { id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
-export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: number }
+export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: number; mode?: 'horizon' | 'sky'; az_deg?: number; alt_deg?: number; roll_deg?: number }
 export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 export class SkyViewElement extends HTMLElement {
   static wasmUrl: URL; static fontUrl: URL;
@@ -31,6 +31,9 @@ export class SkyViewElement extends HTMLElement {
   refreshCssTheme(): void;
   bodies: SkyBody[];
   setView(raDeg: number, decDeg: number, fovDeg: number): void;
+  /** 'horizon': the zenith is up, the ground stays level, a drag turns the azimuth and changes the altitude (held between -10 and 89.99 degrees); 'sky' (default): the chart, north up. The same place stays in view. Needs setSite. */
+  viewMode: 'horizon' | 'sky';
+  setViewAltAz(altDeg: number, azDeg: number, fovDeg: number): void;
   /** the data-source interface: how the pack's files are fetched (default: fetch next to the `pack-base` attribute) */
   dataSource: ((path: string) => Promise<ArrayBuffer | Uint8Array>) | null;
   /** the layer state; assigning merges (partial update); the component never changes it itself */
