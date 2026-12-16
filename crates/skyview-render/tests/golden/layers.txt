@@ -18,7 +18,7 @@ grid_equatorial on e29c2dbe35ddda3c off ae8ad2d88c277e8a
 grid_altaz on dfb1729220278aa4 off ae8ad2d88c277e8a
 horizon on c45363673efeb8ec off ae8ad2d88c277e8a
 horizon_fill on eb8f6ed5b442e5c8 off ae8ad2d88c277e8a
-landscape on dab7554e8b6175e0 off ae8ad2d88c277e8a
+landscape on e679f9df3211518e off ae8ad2d88c277e8a
 cardinals on 3248e70d74ec53b2 off ae8ad2d88c277e8a
 fov on e60da7b35753cb58 off ae8ad2d88c277e8a
 fov_compass on 75e0d75e9fad66ae off e60da7b35753cb58

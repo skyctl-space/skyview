@@ -348,3 +348,25 @@ fn level_floor(p: &LandscapeParams, pano: bool) -> f64 {
         0.0
     }
 }
+
+#[test]
+fn a_tight_zoom_on_the_ground_far_below_the_horizon_has_no_holes() {
+    // found by the property test: a 2 degree view of the ground 49 degrees down was covered by quads too tall to keep
+    let scene = site_scene(0.0, 0.0);
+    let view = look(&scene, 0.0, -48.8, 2.0);
+    let d = build(
+        &scene,
+        &view,
+        &Theme::default(),
+        &LandscapeParams::default(),
+    );
+    for (x, y) in [
+        (0.0, 0.0),
+        (399.0, 0.0),
+        (0.0, 299.0),
+        (399.0, 299.0),
+        (200.0, 150.0),
+    ] {
+        assert!(d.on_ground(x, y), "a hole at ({x},{y})");
+    }
+}

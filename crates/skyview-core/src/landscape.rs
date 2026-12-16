@@ -287,6 +287,7 @@ pub fn build(scene: &Scene, view: &View, theme: &Theme, p: &LandscapeParams) -> 
     let k0 = (az_r.0 / step).floor() as i64;
     let k1 = (az_r.1 / step).ceil() as i64;
     let cols: Vec<f64> = (k0..=k1).map(|k| k as f64 * step).collect();
+    let with_skyline = alt_r.1 >= -step;
     // rows: picture altitudes for a panorama (anchored at 0 so the horizon is a row), fixed altitudes for the procedural ground
     let rows: Vec<f64> = match &p.pano {
         Some(pi) => {
@@ -307,9 +308,24 @@ pub fn build(scene: &Scene, view: &View, theme: &Theme, p: &LandscapeParams) -> 
             r.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
             r
         }
-        None => vec![
-            0.0, -1.5, -4.0, -8.0, -14.0, -22.0, -32.0, -45.0, -65.0, -90.0,
-        ],
+        None => {
+            // the ground under the skyline: rows every `step` degrees from the skyline (or from the top of the view, when the skyline
+            // is out of it) to the bottom of the view, so a quad is never taller than a few times the view's own scale
+            let lo = alt_r.0.max(-90.0);
+            let mut r = Vec::new();
+            let mut a = if with_skyline {
+                r.push(0.0); // the skyline row (its altitude depends on the azimuth)
+                -step
+            } else {
+                (alt_r.1.min(0.0) / step).floor() * step
+            };
+            while a > lo {
+                r.push(a);
+                a -= step;
+            }
+            r.push(lo.min(-step));
+            r
+        }
     };
     if rows.len() < 2 || cols.len() < 2 {
         return LandscapeDraw::default();
@@ -358,7 +374,11 @@ pub fn build(scene: &Scene, view: &View, theme: &Theme, p: &LandscapeParams) -> 
                     [1.0, 1.0, 1.0, 1.0],
                 ),
                 None => {
-                    let alt = if r == 0 { skyline_alt(az) } else { row };
+                    let alt = if r == 0 && with_skyline {
+                        skyline_alt(az)
+                    } else {
+                        row
+                    };
                     (alt, 0.0, proc_colour(alt))
                 }
             };
