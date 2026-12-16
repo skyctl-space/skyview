@@ -33,7 +33,7 @@ jobs:
   pack:
     name: pack (fetch, build twice, same sha256)
     runs-on: ubuntu-24.04
-    timeout-minutes: 150   # the first run after the DSS cutout list changes fetches about 250 cutouts, politely, one at a time
+    timeout-minutes: 150   # fetches from the mirror release first (ADR 0015: about a minute); without it (no release yet, a new file) the upstream sources are asked, the DSS cutouts politely one at a time (about 45 minutes)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: toolchain from rust-toolchain.toml
@@ -43,11 +43,25 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: .cache/skyview-pack, key: "skyview-downloads-${{ hashFiles('tools/pack/sources.json') }}" }
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: { path: .cache/skyview-dss, key: "skyview-dss-${{ hashFiles('tools/pack/dss2-red-cutouts.json') }}" }
-      - name: fetch the downloads (a second and third try resume, files already checked are kept)
-        run: for i in 1 2 3; do target/release/skyview-packer fetch --cache .cache/skyview-pack && exit 0; sleep 30; done; exit 1
-      - name: fetch the DSS2 red cutouts (one polite request at a time; cached by the list's hash; the first run is slow)
-        run: target/release/skyview-packer fetch-images --cache .cache/skyview-pack --cutouts .cache/skyview-dss
+        with: { path: .cache/skyview-dss, key: "skyview-dss-${{ hashFiles('tools/pack/dss2-red-cutouts.json', 'tools/pack/sources.json') }}" }
+      - name: fetch the downloads (from the mirror release first, ADR 0015; a hash that does not match the pin fails the job)
+        run: |
+          set -o pipefail
+          start=$(date +%s)
+          for i in 1 2 3; do target/release/skyview-packer fetch --cache .cache/skyview-pack | tee fetch.log && break; [ $i = 3 ] && exit 1; sleep 30; done
+          echo "downloads: $(( $(date +%s) - start )) s" | tee -a fetch-times.txt
+      - name: fetch the DSS2 red cutouts (from the mirror release first; the service only for what the release lacks, politely, one at a time)
+        run: |
+          set -o pipefail
+          start=$(date +%s)
+          target/release/skyview-packer fetch-images --cache .cache/skyview-pack --cutouts .cache/skyview-dss | tee fetch-images.log
+          echo "cutouts: $(( $(date +%s) - start )) s" | tee -a fetch-times.txt
+      - name: the files came from the mirror release, each checked against its pin
+        run: |
+          # a cache hit has nothing to fetch: then the log has no line either way, and the step only reports
+          echo "from the mirror: $(cat fetch.log fetch-images.log | grep -c '(mirror)'); upstream fallbacks: $(cat fetch.log fetch-images.log | grep -c 'the mirror has no')" | tee -a fetch-times.txt
+          if [ "$(cat fetch.log fetch-images.log | grep -c 'the mirror has no')" != 0 ]; then echo "::warning::the mirror release lacks some pinned files (see docs/data-sources.md, scripts/update-data-sources.sh)"; fi
+          cat fetch-times.txt >> "$GITHUB_STEP_SUMMARY"
       - run: |
           target/release/skyview-packer build --cache .cache/skyview-pack --cutouts .cache/skyview-dss --out pack-a --allow-non-commercial
           target/release/skyview-packer build --cache .cache/skyview-pack --cutouts .cache/skyview-dss --out pack-b --allow-non-commercial > /dev/null
