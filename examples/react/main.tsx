@@ -15,7 +15,7 @@ function App() {
         <button disabled={!picked} onClick={() => alert(`Go to RA ${picked!.ra_deg} Dec ${picked!.dec_deg}`)}>Go to</button>
       </div>
       <div style={{ flex: 1 }}>
-        <SkyView theme={theme} center={{ ra: 60, dec: 20, fov: 30 }} layers={{ grid: true }} fovRect={{ w: 1, h: 0.6, rotation: 20 }} mount={{ ra: 60, dec: 20 }} selected={picked?.id ?? null} listLabel="Labelled stars in view" onTap={setPicked} />
+        <SkyView theme={theme} center={{ ra: 60, dec: 20, fov: 30 }} layers={{ grid_equatorial: true }} fovRect={{ w: 1, h: 0.6, rotation: 20 }} mount={{ ra: 60, dec: 20 }} selected={picked?.id ?? null} listLabel="Labelled stars in view" onTap={setPicked} />
       </div>
     </div>
   );
