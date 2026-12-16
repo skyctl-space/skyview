@@ -33,7 +33,7 @@ macro_rules! layers {
 }
 
 layers! {
-    imagery: false, "sky", true, "survey and cutout images (needs an imagery source: not in the component yet)";
+    imagery: true, "sky", false, "pictures of objects (DSS cutouts from the pack) at their true position, size and orientation; they fade in when large enough on the screen";
     stars: true, "sky", false, "the stars";
     star_labels: true, "sky", false, "proper names of stars";
     constellation_lines: true, "sky", false, "constellation figures";

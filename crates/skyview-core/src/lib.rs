@@ -8,12 +8,14 @@ use std::f64::consts::PI;
 use std::fmt::Write as _;
 
 pub mod gesture;
+pub mod imagery;
 pub mod landscape;
 pub mod layers;
 pub mod pack;
 pub mod packfmt;
 pub mod search;
 pub mod theme;
+pub use imagery::{ImageDraw, ImageInfo, ImageryParams};
 pub use layers::{LayerDef, Layers, LAYER_DEFS};
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
 pub use theme::Theme;
@@ -69,6 +71,8 @@ pub struct Scene {
     pub polylines: Vec<Vec<(f64, f64)>>,
     pub boundaries: Vec<Vec<(f64, f64)>>,
     pub con_labels: Vec<ConLabel>,
+    /// the cutouts of the image file: where each one sits (the pixels stay with the host)
+    pub images: Vec<ImageInfo>,
     pub lat: f64,
     pub lst: f64,
 }
@@ -101,6 +105,7 @@ impl Scene {
             polylines: vec![],
             boundaries: vec![],
             con_labels: vec![],
+            images: vec![],
             lat: 45f64.to_radians(),
             lst: 0.0,
         }
@@ -110,6 +115,18 @@ impl Scene {
         let mut sc = Scene::from_pack(sky);
         let rad = |p: &(f64, f64)| (p.0.to_radians(), p.1.to_radians());
         sc.objects = sky.objects.clone();
+        for im in &sky.images {
+            let object = sc.objects.iter().position(|o| {
+                o.names
+                    .iter()
+                    .any(|n| im.names.iter().any(|m| m.eq_ignore_ascii_case(n)))
+            });
+            sc.images.push(ImageInfo {
+                names: im.names.clone(),
+                wcs: im.wcs,
+                object,
+            });
+        }
         for c in &sky.constellations {
             sc.polylines
                 .extend(c.lines.iter().map(|l| l.iter().map(rad).collect()));
@@ -177,6 +194,39 @@ impl Scene {
         s.lst = lst;
         s
     }
+    /// `synthetic_rich` with two made-up cutouts (no real survey data): a 4 degree field on object 3 rotated 25 degrees and a 2 degree
+    /// field on object 4 rotated -10 degrees, 256 and 128 pixels. The fixture of the imagery tests and goldens (see `imagery_view`).
+    pub fn synthetic_imagery() -> Scene {
+        let mut s = Scene::synthetic_rich();
+        for (k, field_deg, px, rot) in [(2usize, 4.0, 256u16, 25.0), (3, 2.0, 128, -10.0)] {
+            let o = &s.objects[k];
+            let wcs = packfmt::images::Wcs {
+                ra_deg: o.ra_deg.rem_euclid(360.0),
+                dec_deg: o.dec_deg,
+                scale_arcsec: field_deg * 3600.0 / px as f64,
+                rotation_deg: rot,
+                width: px,
+                height: px,
+            };
+            s.images.push(ImageInfo {
+                names: o.names.clone(),
+                wcs,
+                object: Some(k),
+            });
+        }
+        s
+    }
+    /// The view of `synthetic_imagery`: 10 degrees wide on the first cutout's object, so both cutouts are large enough to be drawn.
+    pub fn imagery_view(&self) -> View {
+        let mut v = self.fixture_view();
+        let o = &self.objects[2];
+        v.ra0 = o.ra_deg.to_radians();
+        v.dec0 = o.dec_deg.to_radians();
+        v.set_fov_deg(10.0);
+        v.mount = Some((v.ra0, v.dec0));
+        v.layers.horizon = false;
+        v
+    }
     /// The view of `synthetic_rich`: 100 degrees wide, mount, field rectangle and a selected object in the middle.
     pub fn fixture_view(&self) -> View {
         let mut v = View::new(320.0, 240.0);
@@ -220,6 +270,8 @@ pub struct View {
     /// the mount position (radians), None hides the crosshair and anchors the FOV rectangle to nothing
     pub mount: Option<(f64, f64)>,
     pub selected: Option<u32>,
+    /// the imagery controls: opacity, brightness, contrast, framing only
+    pub imagery: ImageryParams,
     /// the four cardinal letters (N, E, S, W) and the compass letters come from the host: the component holds no literal text of its own
     pub cardinals: [String; 4],
 }
@@ -240,6 +292,7 @@ impl View {
             landscape: landscape::LandscapeParams::default(),
             mount: Some((1.0, 0.3)),
             selected: None,
+            imagery: ImageryParams::default(),
             cardinals: ["N".into(), "E".into(), "S".into(), "W".into()],
         };
         v.set_fov_deg(60.0);
@@ -433,6 +486,8 @@ pub struct DrawList {
     pub horizon: Vec<Vec<[f64; 2]>>,
     pub bodies: Vec<BodyDraw>,
     pub objects: Vec<ObjDraw>,
+    /// pictures under everything else, in drawing order
+    pub images: Vec<ImageDraw>,
     pub boundaries: Vec<Vec<[f64; 2]>>,
     pub meridian: Vec<Vec<[f64; 2]>>,
     pub equator: Vec<Vec<[f64; 2]>>,
@@ -508,6 +563,7 @@ pub fn build_draw_list(
         theme: theme.clone(),
         ..Default::default()
     };
+    dl.images = imagery::build(scene, view, &view.imagery);
     let (lim, margin, dens) = (view.effective_mag_limit(), 8.0, theme.density);
     let font_px = theme.font_px * dens;
     let mut pos: Vec<Option<(f64, f64)>> = vec![None; scene.len()];
@@ -1089,6 +1145,24 @@ impl DrawList {
                     s,
                     "[{},{:.2},{:.2},{:.2},{:.2}]",
                     o.id, o.x, o.y, o.rx, o.ry
+                );
+            }
+            s.push(']');
+        }
+        if !self.images.is_empty() {
+            s.push_str(",\"images\":[");
+            for (i, d) in self.images.iter().enumerate() {
+                if i > 0 {
+                    s.push(',');
+                }
+                let _ = write!(
+                    s,
+                    "{{\"index\":{},\"name\":\"{}\",\"alpha\":{:.3},\"x\":{:.1},\"y\":{:.1}}}",
+                    d.index,
+                    d.name,
+                    d.alpha,
+                    d.pts[d.pts.len() / 2][0],
+                    d.pts[d.pts.len() / 2][1]
                 );
             }
             s.push(']');

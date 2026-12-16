@@ -6,9 +6,11 @@ export interface SkyTheme {
   background?: Rgb; star_mode?: 'mono' | 'spectral'; star_mono?: Rgb; star_spectral?: Rgb[];
   constellation_line?: Rgb; constellation_alpha?: number; label?: Rgb; horizon?: Rgb; grid?: Rgb;
   fov?: Rgb; crosshair?: Rgb; selection?: Rgb; body?: Rgb; object?: Rgb; boundary?: Rgb;
-  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb; landscape_tint?: Rgb; landscape_mono?: boolean;
+  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb; landscape_tint?: Rgb; image_tint?: Rgb; landscape_mono?: boolean;
   font_family?: string; font_px?: number; density?: number;
 }
+/** opacity 0..1, brightness -1..1 (added after the contrast), contrast 0..4 (around 0.5), framing_only: only the picture of the selected object and the one under the mount */
+export interface SkyImagery { opacity?: number; brightness?: number; contrast?: number; framing_only?: boolean }
 /** north_offset_deg: compass azimuth of the picture's centre column; level_deg: the picture's horizon is raised by it; tilt_deg/tilt_az_deg: the horizon is higher by tilt*cos(az-tilt_az); opacity 0..1; brightness 0..2 (multiplier); pano: set by setLandscapeImage (null = procedural) */
 export interface SkyLandscape { north_offset_deg?: number; level_deg?: number; tilt_deg?: number; tilt_az_deg?: number; opacity?: number; brightness?: number; pano?: { w: number; h: number; vspan_deg: number } | null }
 /** Layer ids are a contract (docs/layers.md): only ever added. Unknown ids are ignored. */
@@ -22,7 +24,7 @@ export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | '
 /** tap and long press: `id` is a star id, or 1_000_000 + body id, or null for empty sky (ra/dec are then the sky point under the finger) */
 export interface SkyPick { id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
 export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: number }
-export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
+export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-image': CustomEvent<{ index: number }>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 export class SkyViewElement extends HTMLElement {
   static wasmUrl: URL; static fontUrl: URL;
   readonly ready: Promise<SkyViewElement>;
@@ -36,6 +38,12 @@ export class SkyViewElement extends HTMLElement {
   /** the layer state; assigning merges (partial update); the component never changes it itself */
   layers: SkyLayers;
   readonly layerDefs: SkyLayerDef[];
+  /** the imagery controls (assigning merges; unknown keys are ignored, numbers are clamped) */
+  imagery: SkyImagery;
+  /** the pictures: how many the pack holds, which have a texture, which the last frame drew */
+  readonly images: { total: number; ready: number[]; drawn: { index: number; name: string; alpha: number; x: number; y: number }[] };
+  /** the picture under a point of the view (the pixel in the picture) or null */
+  imageAt(x: number, y: number): { index: number; name: string; x: number; y: number } | null;
   /** the landscape controls (assigning merges; an invalid pano throws) */
   landscape: SkyLandscape;
   /** use a decoded equirectangular picture as the landscape; only the GPU texture is kept (RangeError over 8192 x 4096 or narrower than tall) */

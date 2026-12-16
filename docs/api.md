@@ -15,6 +15,7 @@ Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-
 Types: `crates/skyview-wasm/js/sky-view.d.ts`.
 
 Landscape: property `landscape` (`{north_offset_deg, level_deg, tilt_deg, tilt_az_deg, opacity, brightness, pano}`, merged), `setLandscapeImage(bitmap, {vspanDeg})`, `clearLandscapeImage()`, event `sky-landscape`. See [layers](layers.md#landscape) and [landscapes](landscapes.md).
+Imagery: property `imagery` (`{opacity, brightness, contrast, framing_only}`, merged), read-only `images` (`{total, ready, drawn}`), `imageAt(x, y)`, event `sky-image` (a picture's texture is ready), attribute `no-images`. See [layers](layers.md#imagery).
 
 ## The wasm class `SkyView` (what the element calls)
 

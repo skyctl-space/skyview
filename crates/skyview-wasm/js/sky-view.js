@@ -2,7 +2,7 @@
 // events out as DOM CustomEvents, an accessible list of labelled objects in the shadow DOM, theme from JSON or CSS custom properties.
 import init, { SkyView } from './skyview_wasm.js';
 
-const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint' };
+const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint' };
 const TEMPLATE = document.createElement('template');
 TEMPLATE.innerHTML = `<style>
 :host { display: block; position: relative; min-height: 160px; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -26,7 +26,7 @@ export class SkyViewElement extends HTMLElement {
   dataSource = null;
   /** summary of the loaded pack (notice, synthetic, counts, sources) */
   packInfo = null;
-  #glCanvas = null; #pendingLandscape = null; #panoTex = null;
+  #glCanvas = null; #pendingLandscape = null; #panoTex = null; #imgPending = new Set(); #pendingImagery = null;
   #pendingLayers = null; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
@@ -63,9 +63,10 @@ export class SkyViewElement extends HTMLElement {
     if (this.#bodies.length) this.#sv.set_bodies(JSON.stringify(this.#bodies));
     this.#applyTheme();
     if (this.#site) this.#sv.set_site(...this.#site);
+    if (this.#pendingImagery) { this.#sv.set_imagery(JSON.stringify(this.#pendingImagery)); this.#pendingImagery = null; }
     if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
-    const loop = (t) => { if (!this.isConnected) return; this.#sv.tick(t); if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); } this.#raf = requestAnimationFrame(loop); };
+    const loop = (t) => { if (!this.isConnected) return; this.#sv.tick(t); if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); this.#serveImages(); } this.#raf = requestAnimationFrame(loop); };
     this.#raf = requestAnimationFrame(loop);
     this._ready(this);
   }
@@ -80,6 +81,30 @@ export class SkyViewElement extends HTMLElement {
       if (type === 'view') this.dispatchEvent(new CustomEvent('sky-view', { detail: d }));
       else this.dispatchEvent(new CustomEvent(type === 'tap' ? 'sky-tap' : 'sky-longpress', { detail: d, bubbles: true, composed: true }));
     });
+  }
+  /** The cutouts the last frame wants: decode them here (createImageBitmap, the platform's decoder: no codec in the wasm) and
+   * hand the core a texture. The core only does the geometry. */
+  #serveImages() {
+    for (const i of JSON.parse(this.#sv.image_wanted_json())) {
+      if (this.#imgPending.has(i)) continue;
+      this.#imgPending.add(i);
+      this.#uploadImage(i);
+    }
+  }
+  async #uploadImage(i) {
+    try {
+      const bytes = this.#sv.image_bytes(i);
+      const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+      const gl = this.#glCanvas.getContext('webgl2');
+      const tex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+      bmp.close();
+      this.#sv?.set_image_texture(i, tex);
+      this.dispatchEvent(new CustomEvent('sky-image', { detail: { index: i } }));
+    } catch { /* the picture stays out; a new pack load tries again */ }
   }
   #syncList() {
     const L = JSON.parse(this.#sv.labels_json());
@@ -124,7 +149,8 @@ export class SkyViewElement extends HTMLElement {
     const get = async (p) => { const b = this.dataSource ? await this.dataSource(p) : await fetch(new URL(p, root)).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.arrayBuffer(); }); return new Uint8Array(b); };
     try {
       const req = JSON.parse(sv.pack_manifest(await get('manifest.json')));
-      await Promise.all(req.filter((r) => !r.optional).map(async (r) => sv.pack_file(r.path, await get(r.path))));
+      // the picture file is optional in the manifest but loaded by default (attribute no-images: leave it out)
+      await Promise.all(req.filter((r) => !r.optional || (r.role === 'images' && !this.hasAttribute('no-images'))).map(async (r) => sv.pack_file(r.path, await get(r.path))));
       this.packInfo = JSON.parse(sv.pack_finish());
       this.dispatchEvent(new CustomEvent('sky-pack', { detail: this.packInfo }));
     } catch (err) { this.dispatchEvent(new CustomEvent('sky-pack-error', { detail: { message: String(err) } })); }
@@ -165,6 +191,13 @@ export class SkyViewElement extends HTMLElement {
   }
   /** back to the procedural landscape (the texture is released) */
   clearLandscapeImage() { this.#sv?.set_landscape(JSON.stringify({ pano: null })); this.#sv?.set_landscape_texture(undefined); if (this.#panoTex) { this.#glCanvas.getContext('webgl2').deleteTexture(this.#panoTex); this.#panoTex = null; } this.dispatchEvent(new CustomEvent('sky-landscape', { detail: null })); }
+  /** The imagery controls: {opacity 0..1, brightness -1..1, contrast 0..4, framing_only}. Assigning merges (unknown keys ignored). */
+  get imagery() { return this.#sv ? JSON.parse(this.#sv.imagery_json()) : { ...this.#pendingImagery }; }
+  set imagery(o) { if (this.#sv) this.#sv.set_imagery(JSON.stringify(o)); else this.#pendingImagery = { ...this.#pendingImagery, ...o }; }
+  /** The pictures: how many the pack holds, which have a texture, which the last frame drew (with their alpha) */
+  get images() { const sv = this.#sv; if (!sv) return { total: 0, ready: [], drawn: [] }; const total = sv.image_count(); const drawn = this.getState().images ?? []; return { total, ready: Array.from({ length: total }, (_, i) => i).filter((i) => sv.image_ready(i)), drawn }; }
+  /** the picture under a point of the view, {index, name, x, y} (pixel in the picture) or null */
+  imageAt(x, y) { return this.#sv ? JSON.parse(this.#sv.image_at(x, y)) : null; }
   /** the layer catalogue: [{id, default, group, later, doc}] */
   get layerDefs() { return this.#sv ? JSON.parse(this.#sv.layer_defs_json()) : []; }
   /** the centre and size of the view now */

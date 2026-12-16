@@ -172,6 +172,65 @@ impl SkyView {
     pub fn landscape_texture_ready(&self) -> bool {
         self.gl.has_pano_texture()
     }
+    /// The imagery controls as JSON, merged: `{"opacity":0.5,"brightness":0,"contrast":1,"framing_only":false}`; unknown keys are ignored.
+    pub fn set_imagery(&mut self, json: &str) -> Result<(), JsValue> {
+        self.view
+            .imagery
+            .merge_json(json)
+            .map_err(|e| JsValue::from_str(&e))?;
+        self.dirty = true;
+        Ok(())
+    }
+    pub fn imagery_json(&self) -> String {
+        self.view.imagery.to_json()
+    }
+    /// How many cutouts the loaded pack holds.
+    pub fn image_count(&self) -> usize {
+        self.scene.images.len()
+    }
+    /// The encoded bytes (WebP) of cutout `i`, for the host to decode (`createImageBitmap`); empty for an unknown index.
+    pub fn image_bytes(&self, i: u32) -> Vec<u8> {
+        self.reader
+            .sky()
+            .images
+            .get(i as usize)
+            .map(|m| m.data.clone())
+            .unwrap_or_default()
+    }
+    /// The cutouts the last frame wants and has no texture for yet: JSON `[index, ...]`.
+    pub fn image_wanted_json(&self) -> String {
+        let v: Vec<String> = self
+            .last
+            .images
+            .iter()
+            .filter(|d| !self.gl.has_texture(d.index))
+            .map(|d| d.index.to_string())
+            .collect();
+        format!("[{}]", v.join(","))
+    }
+    /// The host decoded cutout `index` and uploaded it as a texture (R or RGBA, the top row first).
+    pub fn set_image_texture(&mut self, index: u32, tex: web_sys::WebGlTexture) {
+        self.gl.set_texture(index, tex);
+        self.dirty = true;
+    }
+    /// Does cutout `index` have a texture?
+    pub fn image_ready(&self, index: u32) -> bool {
+        self.gl.has_texture(index)
+    }
+    /// The picture under a screen point as JSON `{index, name, x, y}` (the pixel in the picture) or `null`.
+    pub fn image_at(&self, x: f64, y: f64) -> String {
+        match imagery::hit(&self.scene, &self.view, &self.view.imagery, x, y) {
+            Some((i, px, py)) => format!(
+                "{{\"index\":{i},\"name\":\"{}\",\"x\":{px:.1},\"y\":{py:.1}}}",
+                self.scene.images[i]
+                    .names
+                    .first()
+                    .cloned()
+                    .unwrap_or_default()
+            ),
+            None => "null".into(),
+        }
+    }
     pub fn set_mag_limit(&mut self, m: f64) {
         self.view.mag_limit = if m.is_nan() { None } else { Some(m) };
         self.dirty = true;
@@ -218,7 +277,7 @@ impl SkyView {
         Ok(serde_json::json!({
             "notice": m.notice, "pack_version": m.pack_version, "generated": m.generated,
             "synthetic": m.files.iter().any(|f| f.synthetic),
-            "stars": sky.stars.len(), "objects": sky.objects.len(), "constellations": sky.constellations.len(),
+            "stars": sky.stars.len(), "objects": sky.objects.len(), "images": sky.images.len(), "constellations": sky.constellations.len(),
             "sources": m.sources.iter().map(|x| serde_json::json!({"id": x.id, "name": x.name, "spdx": x.spdx, "attribution": x.attribution, "url": x.url, "non_commercial": x.non_commercial})).collect::<Vec<_>>(),
             "files": m.files.iter().map(|f| serde_json::json!({"path": f.path, "role": f.role, "bytes": f.bytes, "spdx": f.spdx, "synthetic": f.synthetic})).collect::<Vec<_>>()
         }).to_string())
