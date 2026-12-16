@@ -1,13 +1,13 @@
 #!/bin/bash
 # Build the demo as a plain folder that any static web server can serve (also from a Raspberry Pi): index.html, demo.js, demo.css,
 # pkg/ (wasm, glue, font) and pack/ (the data pack), all with relative URLs, no server logic. HTTP is enough: no service worker,
-# no SharedArrayBuffer.   scripts/package-demo.sh [OUTDIR]   (default: demo-dist). With TEST=1 the CPU-raster wasm is used.
+# no SharedArrayBuffer.   scripts/package-demo.sh [OUTDIR]   (default: demo-dist). The release wasm must be built first (TEST=1 scripts/build-wasm.sh && scripts/assemble.sh; assemble needs both builds).
 set -e
 cd "$(dirname "$0")/.."
 OUT="${1:-demo-dist}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}"
 CACHE="${SKYVIEW_PACK_CACHE:-.cache/skyview-pack}"
-[ -f examples/pkg/skyview_wasm_bg.wasm ] || { TEST=${TEST:-0} scripts/build-wasm.sh && scripts/assemble.sh; }
+[ -f examples/pkg/skyview_wasm_bg.wasm ] || { TEST=1 scripts/build-wasm.sh && scripts/assemble.sh; }
 cargo build --release -p skyview-packer
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch --cache "$CACHE"
 rm -rf "$OUT"; mkdir -p "$OUT/pkg"
