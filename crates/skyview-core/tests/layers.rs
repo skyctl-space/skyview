@@ -148,15 +148,19 @@ fn kind_of_hit(h: &Hit) -> &'static str {
 
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(48))]
-    /// Toggling a layer never changes the answer of hit-testing when that answer belongs to another layer.
+    /// Toggling a layer never changes the answer of hit-testing when that answer belongs to another layer (the landscape is the
+    /// one layer that does take taps: on the ground, `tests/landscape.rs`).
     #[test]
-    fn toggling_a_layer_never_changes_the_hit_of_the_others(mask in 0u32..(1 << 24), which in 0usize..24, px in 0.0f64..320.0, py in 0.0f64..240.0) {
+    fn toggling_a_layer_never_changes_the_hit_of_the_others(mask in 0u32..(1 << 25), which in 0usize..25, px in 0.0f64..320.0, py in 0.0f64..240.0) {
         let scene = Scene::synthetic_rich();
         let mut l = none();
         for (i, d) in LAYER_DEFS.iter().enumerate() {
             l.set(d.id, mask >> i & 1 == 1);
         }
         let id = LAYER_DEFS[which].id;
+        // the one stated exception: the landscape takes the taps on the ground (tests/landscape.rs), so it is left out here
+        prop_assume!(id != "landscape");
+        l.set("landscape", false);
         let mut a = l.clone();
         a.set(id, true);
         let mut b = l;

@@ -6,11 +6,13 @@ export interface SkyTheme {
   background?: Rgb; star_mode?: 'mono' | 'spectral'; star_mono?: Rgb; star_spectral?: Rgb[];
   constellation_line?: Rgb; constellation_alpha?: number; label?: Rgb; horizon?: Rgb; grid?: Rgb;
   fov?: Rgb; crosshair?: Rgb; selection?: Rgb; body?: Rgb; object?: Rgb; boundary?: Rgb;
-  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb;
+  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb; landscape_tint?: Rgb; landscape_mono?: boolean;
   font_family?: string; font_px?: number; density?: number;
 }
+/** north_offset_deg: compass azimuth of the picture's centre column; level_deg: the picture's horizon is raised by it; tilt_deg/tilt_az_deg: the horizon is higher by tilt*cos(az-tilt_az); opacity 0..1; brightness 0..2 (multiplier); pano: set by setLandscapeImage (null = procedural) */
+export interface SkyLandscape { north_offset_deg?: number; level_deg?: number; tilt_deg?: number; tilt_az_deg?: number; opacity?: number; brightness?: number; pano?: { w: number; h: number; vspan_deg: number } | null }
 /** Layer ids are a contract (docs/layers.md): only ever added. Unknown ids are ignored. */
-export interface SkyLayers { imagery?: boolean; stars?: boolean; star_labels?: boolean; constellation_lines?: boolean; constellation_names?: boolean; constellation_boundaries?: boolean; deep_sky_objects?: boolean; deep_sky_labels?: boolean; planets?: boolean; satellites?: boolean; comets?: boolean; milky_way?: boolean; meridian?: boolean; equator?: boolean; ecliptic?: boolean; grid_equatorial?: boolean; grid_altaz?: boolean; horizon?: boolean; horizon_fill?: boolean; cardinals?: boolean; fov?: boolean; fov_compass?: boolean; mount_crosshair?: boolean; selection?: boolean; /** limiting magnitude of the stars, null for automatic */ mag_limit?: number | null }
+export interface SkyLayers { imagery?: boolean; stars?: boolean; star_labels?: boolean; constellation_lines?: boolean; constellation_names?: boolean; constellation_boundaries?: boolean; deep_sky_objects?: boolean; deep_sky_labels?: boolean; planets?: boolean; satellites?: boolean; comets?: boolean; milky_way?: boolean; meridian?: boolean; equator?: boolean; ecliptic?: boolean; grid_equatorial?: boolean; grid_altaz?: boolean; horizon?: boolean; horizon_fill?: boolean; landscape?: boolean; cardinals?: boolean; fov?: boolean; fov_compass?: boolean; mount_crosshair?: boolean; selection?: boolean; /** limiting magnitude of the stars, null for automatic */ mag_limit?: number | null }
 export interface SkyLayerDef { id: string; default: boolean; group: 'sky' | 'lines' | 'overlays'; /** true while the layer draws nothing yet */ later: boolean; doc: string }
 export interface SkySearchHit { id: number; kind: 'star' | 'object' | 'constellation'; matched: string; label: string; ra_deg: number; dec_deg: number }
 /** names are in the pack's order (primary id first); type_code is the pack's object type (docs/pack-format.md) */
@@ -20,7 +22,7 @@ export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | '
 /** tap and long press: `id` is a star id, or 1_000_000 + body id, or null for empty sky (ra/dec are then the sky point under the finger) */
 export interface SkyPick { id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
 export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: number }
-export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }> }
+export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 export class SkyViewElement extends HTMLElement {
   static wasmUrl: URL; static fontUrl: URL;
   readonly ready: Promise<SkyViewElement>;
@@ -34,6 +36,12 @@ export class SkyViewElement extends HTMLElement {
   /** the layer state; assigning merges (partial update); the component never changes it itself */
   layers: SkyLayers;
   readonly layerDefs: SkyLayerDef[];
+  /** the landscape controls (assigning merges; an invalid pano throws) */
+  landscape: SkyLandscape;
+  /** use a decoded equirectangular picture as the landscape; only the GPU texture is kept (RangeError over 8192 x 4096 or narrower than tall) */
+  setLandscapeImage(img: ImageBitmap | HTMLCanvasElement | OffscreenCanvas, opts?: { vspanDeg?: number }): Promise<void>;
+  /** back to the procedural landscape */
+  clearLandscapeImage(): void;
   readonly packInfo: SkyPackInfo | null;
   /** the centre and size of the view now */
   getView(): SkyViewChange;

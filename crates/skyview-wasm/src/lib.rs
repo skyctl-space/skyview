@@ -151,6 +151,27 @@ impl SkyView {
         self.view.selected = if id < 0.0 { None } else { Some(id as u32) };
         self.dirty = true;
     }
+    /// The landscape controls as JSON, merged (see docs/layers.md): `north_offset_deg`, `level_deg`, `tilt_deg`, `tilt_az_deg`,
+    /// `opacity`, `brightness` and `pano` (`null` or `{w, h, vspan_deg}`). An invalid value is an error and changes nothing.
+    pub fn set_landscape(&mut self, json: &str) -> Result<(), JsValue> {
+        self.view
+            .landscape
+            .merge_json(json)
+            .map_err(|e| JsValue::from_str(&e))?;
+        self.dirty = true;
+        Ok(())
+    }
+    pub fn landscape_json(&self) -> String {
+        self.view.landscape.to_json()
+    }
+    /// The host decoded the panorama and uploaded it as a texture; `None` removes it.
+    pub fn set_landscape_texture(&mut self, tex: Option<web_sys::WebGlTexture>) {
+        self.gl.set_pano_texture(tex);
+        self.dirty = true;
+    }
+    pub fn landscape_texture_ready(&self) -> bool {
+        self.gl.has_pano_texture()
+    }
     pub fn set_mag_limit(&mut self, m: f64) {
         self.view.mag_limit = if m.is_nan() { None } else { Some(m) };
         self.dirty = true;
