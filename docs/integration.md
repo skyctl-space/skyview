@@ -1,17 +1,41 @@
-# Integrating skyview into SkyCtl
+# Integrating skyview into a host app (the checklist)
 
-## Pinning a release
+For the people building a host (SkyCtl's web app, or any page). It says what the host must provide and what the component emits, and it is kept current: every pull request that changes the component's surface updates this page (the "Status" column). The host owns everything that is stored; the component draws, reports and never persists, never fetches, never asks the user for anything.
 
-A pushed tag `vX.Y.Z` makes a GitHub release with `skyview-X.Y.Z.tgz` and `skyview-X.Y.Z.tgz.sha256`. The package holds `skyview_wasm_bg.wasm`, `skyview_wasm.js`, `sky-view.js`, `sky-view.d.ts`, `DejaVuSansMono.ttf`, the font and project licences and a `SHA256SUMS`. SkyCtl pins it as it pins its vendor SDKs: a manifest with version, asset URL, size and sha256, a fetch script that downloads and verifies into a cache, and a web build that copies the files into `web/public/skyview/`. SkyCtl's CI then needs neither the Rust wasm target nor `wasm-bindgen-cli`. The licence files must be kept next to the font.
+## The host provides
 
-## Theme mapping
+| What | How | Status |
+|---|---|---|
+| The component | `<sky-view>` custom element (`crates/skyview-wasm/js/sky-view.js`, wasm next to it) | done |
+| Sky data | a pack folder (`pack-base`) or the data-source interface ([pack format](pack-format.md)); the host decides where the files come from, the component only reads what it is given | done |
+| The observer's place and time | `setSite(latDeg, lstDeg)`; the host keeps the clock and calls it when time moves | done |
+| Language of the few letters | `cardinals="N,E,S,W"`, `list-label`: the component has no literal text | done |
+| Theme | tokens (`theme` or CSS custom properties with `theme="css"`); night is red only | done |
+| The mount | `mount="ra,dec"`, `fov-rect="w,h,rotation"`, `mount-draggable` | done |
+| A landscape picture | a decoded bitmap through `setLandscapeImage`; never fetched by the component | done |
+| Which layers show | `layers` (ids are a contract, additive only, [layers](layers.md)) | done |
+| The view | `viewMode = 'horizon'` (the ground stays level) or `'sky'`; `setView`, `setViewAltAz` | done |
+| Typed coordinates | `SkyViewElement.parseCoord('ra'\|'dec'\|'deg', text)` and `formatCoord`: the host's forms use the same parser ([coordinates](coordinates.md)) | done |
+| User objects, an observation list, pick-a-point | host hands lists in; see below | planned (next pull requests) |
 
-SkyCtl has `data-theme` = `night` (default), `day` and `red`. One function maps them (see `skyThemeFromSkyctl` in `examples/react/SkyView.tsx`):
+## The component emits
 
-- `red` maps to the built-in `night` theme, never derived from tokens.
-- `night` maps to `default` with `background` from `--bg`, `label` from `--fg`, `constellation_line` and `grid` from `--muted`, `fov` from `--accent`, `crosshair` from `--danger`, and `density` 1.3 on a phone.
-- `day` maps to `light` with the same overrides.
+| Event | Payload | Status |
+|---|---|---|
+| `sky-tap`, `sky-longpress` | `SkyPick` (`id`, `is_body`, `ra_deg`, `dec_deg`, `x`, `y`, `dist_px`) | done |
+| `sky-view` | `ra_deg`, `dec_deg`, `fov_deg`, `mode`, `az_deg`, `alt_deg` (at most once a frame) | done |
+| `sky-mount` | `ra_deg`, `dec_deg` (the crosshair was dragged) | done |
+| `sky-pack`, `sky-pack-error` | what was loaded / why not | done |
+| `sky-image`, `sky-landscape` | a picture is ready / a landscape changed | done |
+| object selected, user object moved or removed, a point picked | see "planned" | planned |
 
-The shell reads the tokens with `getComputedStyle` and sets `el.theme = {...}` when `data-theme` changes (a `MutationObserver` on `<html>`), or sets `theme="css"` and the `--sky-*` variables in CSS and calls `refreshCssTheme()`.
+## State for tests and accessibility
 
-Note: the built-in `night` theme is pure red (G = B = 0, tested). A host red theme that carries green and blue in its tokens will look less red than the sky; the host may pass its own tokens as a JSON theme, but then the red-only guarantee no longer holds for that theme.
+`getState()` and `getView()` (`mode`, `az_deg`, `alt_deg`, `roll_deg`), `layerDefs`, `images`, `imageAt`: what was drawn, never pixels. A browser test of the host waits for these.
+
+## Rules the host can rely on
+
+- Nothing is written to `localStorage`, cookies or the network by the component. The demo may (and says so).
+- Layer ids, event names and the `SkyPick` shape change only by addition ([ADR 0010](adr/0010-layer-ids-are-additive-only.md)).
+- Data keeps its licence: the host shows the credits of the pack it loaded (`sky-pack` carries them); the non-commercial files are separate ([data sources](data-sources.md)).
+- The wasm is size-budgeted in CI (175,000 bytes gzip; the raises are recorded in [ADR 0005](adr/0005-renderer-own-webgl2-behind-a-pure-core.md)).
