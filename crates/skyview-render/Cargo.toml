@@ -9,7 +9,7 @@ description = "Backends for a skyview DrawList: the CPU raster (tiny-skia + font
 [dependencies]
 skyview-core = { path = "../skyview-core" }
 # default features off: no SIMD paths, so the same f32 code runs on every machine
-tiny-skia = { version = "0.11", default-features = false, features = ["std"] }
+tiny-skia = { version = "0.12", default-features = false, features = ["std"] }
 fontdue = { version = "0.9", default-features = false, features = ["hashbrown"] }
 
 [dev-dependencies]
