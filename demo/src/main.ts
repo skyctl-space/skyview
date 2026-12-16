@@ -289,6 +289,18 @@ async function loadLandscapes() {
     $('cr-landscapes').replaceChildren(...LS.list.map((l) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l.name; const t = document.createElement('a'); t.href = `landscapes/${l.license_file}`; t.target = '_blank'; t.rel = 'noopener noreferrer'; t.textContent = l.license_file; li.append(`${l.attribution} [${l.spdx}] `, a, ' ', t); return li; }));
   } catch { /* the demo works without them */ }
 }
+// the pictures: how strong, and whether only the framed targets show; the pack decides whether there are any
+const IMG_KEY = 'skyview-demo-imagery';
+function applyImagery() {
+  const o = { opacity: num('i-opacity'), framing_only: $<HTMLInputElement>('i-framing').checked };
+  sky.imagery = o;
+  try { localStorage.setItem(IMG_KEY, JSON.stringify(o)); } catch { /* nothing to remember */ }
+  const total = sky.images.total;
+  $('i-note').textContent = total ? `${total} pictures in the pack. They appear when you zoom in on an object.` : 'This pack has no pictures.';
+}
+try { const o = JSON.parse(localStorage.getItem(IMG_KEY) ?? '{}'); if (typeof o.opacity === 'number') $<HTMLInputElement>('i-opacity').value = String(o.opacity); $<HTMLInputElement>('i-framing').checked = o.framing_only === true; } catch { /* defaults */ }
+$('i-opacity').addEventListener('input', applyImagery);
+$('i-framing').onchange = applyImagery;
 $('l-all').onclick = () => setLayers(Object.fromEntries(defs.filter((d) => !d.later).map((d) => [d.id, true])));
 $('l-defaults').onclick = () => setLayers({ ...Object.fromEntries(defs.map((d) => [d.id, d.default])), mag_limit: null });
 $('l-mag-auto').onchange = () => setLayers({ mag_limit: $<HTMLInputElement>('l-mag-auto').checked ? null : num('l-mag') });
@@ -310,12 +322,14 @@ sky.addEventListener('sky-pack', (e) => {
   n.hidden = !e.detail.synthetic;
   n.textContent = 'Demo stars are synthetic: not a real sky';
   renderCredits(e.detail);
+  applyImagery();
   document.body.dataset.pack = 'ready';
 });
 // credits: everything comes from the pack's manifest, so a swapped pack shows its own credits with no code change
 function renderCredits(p: SkyPackInfo) {
   const nc = p.sources.filter((x) => x.non_commercial);
-  $('legal-text').textContent = nc.length ? 'Code: MIT. Star data: ESA, CC BY-NC 3.0 IGO: non-commercial use; see Credits' : 'Code: MIT. Data: own licences per file; see Credits';
+  const parts = [nc.some((x) => x.id.startsWith('esa-')) && 'Star data: ESA, CC BY-NC 3.0 IGO', nc.some((x) => x.id.startsWith('dss2')) && 'Pictures: DSS2 red, CC BY-NC-SA 4.0'].filter(Boolean);
+  $('legal-text').textContent = nc.length ? `Code: MIT. ${parts.join('. ')}: non-commercial use; see Credits` : 'Code: MIT. Data: own licences per file; see Credits';
   $('cr-notice').textContent = p.notice || 'The data files carry their own licences, listed below.';
   $('cr-sources').replaceChildren(...p.sources.map((x) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.name; li.append(`${x.attribution} [${x.spdx}${x.non_commercial ? ', non-commercial' : ''}] `, a); return li; }));
   const lic = p.files.filter((f) => f.role === 'license');
@@ -344,5 +358,7 @@ sky.ready.then(() => { sky.layers = { ...Object.fromEntries(sky.layerDefs.map((d
   layers: sky.layers,
   viewMode: { mode: sky.viewMode, skyFixed: VIEW.skyFixed },
   landscape: { choice: LS.choice, note: LS.note, loaded: LS.loaded, ...sky.landscape },
+  imagery: sky.imagery,
+  images: sky.images,
   sky: sky.getState(),
 });

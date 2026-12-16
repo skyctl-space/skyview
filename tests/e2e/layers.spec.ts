@@ -164,8 +164,8 @@ test('the choice is remembered across reloads (by the demo, not the component), 
   const r = await page.evaluate(() => { const s = document.querySelector('sky-view') as any; s.layers = { a_layer_from_the_future: true, meridian: true }; return s.layers; });
   expect(r).not.toHaveProperty('a_layer_from_the_future');
   expect(r.meridian).toBe(true);
-  // the component itself stores nothing: only the demo's key exists
-  expect(await page.evaluate(() => Object.keys(localStorage))).toEqual(['skyview-demo-layers'])  /* the view choice is written only when it is changed */;
+  // the component itself stores nothing: only the demo's own keys exist (the layers and the picture controls)
+  expect((await page.evaluate(() => Object.keys(localStorage))).sort()).toEqual(['skyview-demo-imagery', 'skyview-demo-layers']);
 });
 
 test('keyboard: the switches are reachable with Tab and toggle with Space', async ({ page }) => {

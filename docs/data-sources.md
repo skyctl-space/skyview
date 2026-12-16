@@ -62,6 +62,10 @@ Measured on the real set (247 cutouts of 256 x 256, read 2026-12-16; the image f
 
 Quality 75 keeps the faint stars and the galaxy arms visible at the 256 pixel size and is 5.1 MB; 50 saves 1 MB but smears faint stars, 85 and 90 add 1.5 to 2.5 MB for no visible gain at this size. The pictures range from 1.2 to 31 KB (a sparse field compresses to almost nothing, a dense globular cluster is the largest). Two builds give the same sha256 (checked). The list has 248 targets: 247 pictures, and **M 1 (NGC 1952, the Crab Nebula) has none**: the STScI service answers "the image file was not created" for it at every size tried (12, 16, 20 and 30 arc-minutes, 2026-12-16); the list records it as missing and the build says so.
 
+### Why there is no online detail layer (CDS HiPS)
+
+Read 2026-12-16: the CDS HiPS service of DSS colour answers with open CORS (`access-control-allow-origin: *`), its properties file says `hips_license = ODbL-1.0` and asks for the acknowledgement "Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS" plus a long `obs_ack`. A zoom-in layer from it would need a HEALPix tile renderer at true scale, tile caching rules, an ODbL notice and the acknowledgement on screen, and it would make the component fetch from the internet, which it never does (the host fetches and hands data in). That is not small, and the 247 bundled cutouts already cover the objects people look for. It is left out on purpose; a host that wants it can build it on the data-source interface.
+
 ## Using another star catalogue
 
 Add an entry to `tools/pack/sources.json` (`kind: "stars"`, an SPDX id on the allow-list, licence name, URL and attribution) and run

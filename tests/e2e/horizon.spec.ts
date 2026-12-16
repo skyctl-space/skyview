@@ -101,5 +101,7 @@ test('the switch toggles the mode, the choice is remembered by the demo, and the
   await sw(page, 'landscape').check();
   await expect.poll(async () => (await page.evaluate(() => (window as any).demoState().layers.landscape))).toBe(true);
   expect((await view(page)).mode).toBe('sky');
-  expect(await page.evaluate(() => Object.keys(localStorage).sort())).toEqual(['skyview-demo-layers', 'skyview-demo-view']);
+  const keys = await page.evaluate(() => Object.keys(localStorage));
+  expect(keys.every((k) => k.startsWith('skyview-demo-'))).toBe(true);
+  expect(keys).toEqual(expect.arrayContaining(['skyview-demo-layers', 'skyview-demo-view']));
 });
