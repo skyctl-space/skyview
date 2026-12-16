@@ -6,6 +6,7 @@
 | [Concepts](guide/concepts.md) | frames and projection, layers, themes, data packs, the host interface |
 | [API reference](guide/api-reference.md) | generated from `sky-view.d.ts`; the prose is [api.md](api.md) |
 | [Pack format](pack-format.md) | the open data format: manifest, stars, names, lines, objects, licences |
+| [Data sources](data-sources.md) | catalogues used and refused, their licences, how to reproduce the pack |
 | [Testing guide](guide/testing-guide.md) | run each test layer, update goldens and review the diff, add a gesture test; the strategy is [testing.md](testing.md) |
 | [Demo guide](guide/demo.md) | the demo app (planned; see the status there) |
 | [Contributing](guide/contributing.md) | the clean-room rule, the ADR process, releases and pinning |

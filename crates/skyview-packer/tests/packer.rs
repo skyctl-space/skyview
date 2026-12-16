@@ -1,0 +1,169 @@
+//! The packer is tested with small generated inputs (nothing is downloaded): determinism, fail-closed licences, parsers, and
+//! that what it writes is read back by the core reader.
+use serde_json::{json, Value};
+use skyview_core::packfmt::PackReader;
+use skyview_packer::*;
+use std::collections::HashMap;
+
+fn sources() -> Value {
+    json!({
+      "pack": { "name": "t", "pack_version": "t1", "generated": "2026-01-01", "notice": "synthetic stars" },
+      "sources": [
+        { "id": "synthetic-stars", "name": "s", "kind": "stars", "synthetic": true, "spdx": "CC0-1.0", "license": "CC0", "license_url": "u", "attribution": "a" },
+        { "id": "iau-wgsn", "name": "w", "kind": "named-stars", "spdx": "CC-BY-4.0", "license": "CC BY", "license_url": "u", "attribution": "a", "terms_read": "x" },
+        { "id": "d3-celestial", "name": "d", "kind": "lines", "spdx": "BSD-3-Clause", "license": "BSD", "license_url": "u", "attribution": "a", "license_file": "licenses/BSD.txt" },
+        { "id": "openngc", "name": "o", "kind": "objects", "spdx": "CC-BY-SA-4.0", "license": "SA", "license_url": "u", "attribution": "a", "separate_file": true, "license_file": "licenses/SA.txt" },
+        { "id": "real-cat", "name": "r", "kind": "stars", "spdx": "CC0-1.0", "license": "CC0", "license_url": "u", "attribution": "a" }
+      ]
+    })
+}
+fn wgsn() -> String {
+    let mut s = String::from("# header\n$ x\n");
+    for i in 0..120 {
+        s += &format!("{:<18}{:<18}HR {:<9} alf   α     Lyr Aa   _          {:>5.2}  V {:>6}  {:>6} {:>10.6} {:>10.6} 2016-07-20 \n", format!("Star{i}"), format!("Star{i}"), i, 1.0 + i as f64 / 20.0, 1000 + i, 5000 + i, (i * 3) as f64, (i as f64) - 60.0);
+    }
+    s
+}
+fn d3(kind: &str) -> String {
+    let abbrs: Vec<String> = (0..90)
+        .map(|i| {
+            format!(
+                "{}{}{}",
+                (b'A' + (i / 26) as u8) as char,
+                (b'a' + (i % 26) as u8) as char,
+                'x'
+            )
+        })
+        .collect();
+    let feats: Vec<Value> = abbrs
+        .iter()
+        .enumerate()
+        .map(|(i, a)| match kind {
+            "names" => json!({"id": a, "properties": {"desig": a, "name": format!("Name {a}")}, "geometry": {"type": "Point", "coordinates": [(i as f64) * 4.0 - 180.0, 10.0]}}),
+            "lines" => json!({"id": a, "geometry": {"type": "MultiLineString", "coordinates": [[[(i as f64), 1.0], [(i as f64) + 2.0, 3.0]]]}}),
+            _ => json!({"id": a, "geometry": {"type": "Polygon", "coordinates": [[[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 0.0]]]}}),
+        })
+        .collect();
+    json!({"type": "FeatureCollection", "features": feats}).to_string()
+}
+const NGC: &str = "Name;Type;RA;Dec;Const;MajAx;MinAx;PosAng;B-Mag;V-Mag;J-Mag;H-Mag;K-Mag;SurfBr;Hubble;Pax;Pm-RA;Pm-Dec;RadVel;Redshift;Cstar U-Mag;Cstar B-Mag;Cstar V-Mag;M;NGC;IC;Cstar Names;Identifiers;Common names;NED notes;OpenNGC notes;Sources\n\
+NGC0224;G;00:42:44.35;+41:16:08.6;And;199.53;70.79;35;4.36;3.44;;;;;SA(s)b;;;;-300;;;;;031;;;;PGC 002557,UGC 00454;Andromeda Galaxy,Great Andromeda Nebula;;;x\n\
+NGC6205;GCl;16:41:41.24;+36:27:35.5;Her;20;20;;6.3;5.8;;;;;;;;;;;;;;013;;;;;Hercules Globular Cluster;;;x\n\
+IC0001;**;00:08:27.05;+27:43:03.6;Peg;;;;;;;;;;;;;;;;;;;;;;;;;;;x\n\
+NGC0001;Dup;00:07:15.84;+27:42:29.1;Peg;;;;;;;;;;;;;;;;;;;;;;;;;;;x\n\
+NGC9999;NonEx;;;Peg;;;;;;;;;;;;;;;;;;;;;;;;;;;x\n";
+
+fn build_with(star: Option<(String, String)>) -> Res<Vec<(String, Vec<u8>)>> {
+    let files: HashMap<&str, Vec<u8>> = HashMap::from([
+        ("IAU-CSN.txt", wgsn().into_bytes()),
+        ("d3-constellations.json", d3("names").into_bytes()),
+        ("d3-constellations.lines.json", d3("lines").into_bytes()),
+        ("d3-constellations.bounds.json", d3("bounds").into_bytes()),
+        ("OpenNGC-NGC.csv", NGC.as_bytes().to_vec()),
+        (
+            "OpenNGC-addendum.csv",
+            NGC.lines().next().unwrap().as_bytes().to_vec(),
+        ),
+        ("OpenNGC-CC-BY-SA-4.0.txt", b"sa".to_vec()),
+        ("d3-LICENSE", b"bsd".to_vec()),
+    ]);
+    let doc = sources();
+    let f = move |n: &str| files.get(n).cloned().ok_or(format!("no {n}"));
+    build(&Inputs {
+        sources: &doc,
+        file: &f,
+        star_catalogue: star,
+        synthetic_count: 3000,
+    })
+}
+
+#[test]
+fn two_builds_give_the_same_bytes_and_the_reader_loads_them() {
+    let (a, b) = (build_with(None).unwrap(), build_with(None).unwrap());
+    assert_eq!(a, b);
+    let map: HashMap<String, Vec<u8>> = a.into_iter().collect();
+    let r = PackReader::load_with(
+        &|p| {
+            map.get(p)
+                .cloned()
+                .ok_or(skyview_core::packfmt::PackError::Invalid(p.into()))
+        },
+        true,
+    )
+    .unwrap();
+    let sky = r.sky();
+    assert!(sky.stars.len() > 3000, "synthetic plus named stars");
+    assert_eq!(sky.objects.len(), 3, "Dup and NonEx are dropped");
+    assert_eq!(sky.constellations.len(), 90);
+    assert_eq!(sky.names.len(), 120);
+    let m = r.manifest().unwrap();
+    assert!(m.notice.contains("synthetic"));
+    assert!(m
+        .files
+        .iter()
+        .filter(|f| f.role == "stars" && f.path != "stars-named.svs")
+        .all(|f| f.synthetic));
+    let obj = m.files.iter().find(|f| f.role == "objects").unwrap();
+    assert_eq!(obj.spdx, "CC-BY-SA-4.0");
+    assert_eq!(
+        obj.sources,
+        vec!["openngc"],
+        "the share-alike file names only its own source"
+    );
+}
+#[test]
+fn objects_get_their_ids_and_names() {
+    let o = parse_openngc(NGC).unwrap();
+    let m31 = o.iter().find(|x| x.names[0] == "NGC 224").unwrap();
+    assert!(
+        m31.names.contains(&"M 31".to_string())
+            && m31.names.contains(&"Andromeda Galaxy".to_string())
+            && m31.names.contains(&"PGC 002557".to_string())
+    );
+    assert_eq!(m31.constellation, Some("And"));
+    assert!((m31.ra_deg - 10.6848).abs() < 1e-3 && (m31.dec_deg - 41.2691).abs() < 1e-3);
+    assert_eq!(m31.mag, Some(3.44), "V magnitude first");
+    assert!(o.iter().any(|x| x.names[0] == "IC 1"));
+}
+#[test]
+fn a_source_without_a_licence_stops_the_build() {
+    let mut d = sources();
+    d["sources"][1]["spdx"] = "".into();
+    assert!(validate_sources(&d).unwrap_err().contains("spdx"));
+    let mut d = sources();
+    d["sources"][1]["spdx"] = "CC-BY-NC-3.0-IGO".into();
+    assert!(validate_sources(&d).unwrap_err().contains("allow-list"));
+    let mut d = sources();
+    d["sources"][3]["separate_file"] = false.into();
+    assert!(validate_sources(&d).unwrap_err().contains("share-alike"));
+    let mut d = sources();
+    d["sources"][0]["license_url"] = "".into();
+    assert!(validate_sources(&d).is_err());
+}
+#[test]
+fn a_real_star_catalogue_drops_in_and_the_synthetic_field_goes() {
+    let csv =
+        "id,ra_deg,dec_deg,mag,bv\n1,10.0,20.0,3.5,0.4\n2,11.0,21.0,8.0,\n3,12.0,22.0,9.5,1.1\n";
+    let files = build_with(Some(("real-cat".into(), csv.into()))).unwrap();
+    let map: HashMap<String, Vec<u8>> = files.into_iter().collect();
+    assert!(
+        map.contains_key("stars-L2.svs"),
+        "a deeper layer appears when there are stars for it"
+    );
+    let m = skyview_core::packfmt::Manifest::parse(&map["manifest.json"]).unwrap();
+    assert!(!m.files.iter().any(|f| f.synthetic));
+    assert!(m.notice.is_empty());
+    assert!(!map.contains_key("licenses/CC0-1.0-synthetic-stars.txt"));
+    // the catalogue's source must exist, be a star source, and be real
+    assert!(build_with(Some(("synthetic-stars".into(), csv.into()))).is_err());
+    assert!(build_with(Some(("nope".into(), csv.into()))).is_err());
+    assert!(build_with(Some(("real-cat".into(), "id,wrong\n".into()))).is_err());
+}
+#[test]
+fn wgsn_ids_use_the_hipparcos_number() {
+    let (st, nm) = parse_wgsn(&wgsn()).unwrap();
+    assert_eq!(st.len(), 120);
+    assert_eq!(st[0].id, 1000);
+    assert_eq!(nm[0].name, "Star0");
+    assert!(parse_wgsn("# nothing\n").is_err());
+}

@@ -47,6 +47,9 @@ pub struct FileEntry {
     /// `base` files are fetched at start-up; the others are optional layers
     #[serde(default)]
     pub optional: bool,
+    /// true when the data is generated, not observed (a demo placeholder): a host must say so on screen
+    #[serde(default)]
+    pub synthetic: bool,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -62,6 +65,9 @@ pub struct Manifest {
     /// which id the star `id` field holds (`HIP`)
     #[serde(default)]
     pub star_id_scheme: String,
+    /// text a host should show with the pack (for example that some stars are synthetic)
+    #[serde(default)]
+    pub notice: String,
     pub sources: Vec<Source>,
     pub files: Vec<FileEntry>,
 }

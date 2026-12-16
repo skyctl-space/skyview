@@ -8,3 +8,4 @@ examples/pkg/
 examples/pkg-test/
 examples/react/bundle.js
 results/
+.cache/

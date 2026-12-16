@@ -25,3 +25,7 @@ The CPU raster (tiny-skia, fontdue, the font) is compiled into the test build on
 ## npm packages (development and tests only; none ships in the package)
 
 React 18 and React DOM (MIT, used by the example), esbuild (MIT), TypeScript (Apache-2.0), binaryen (Apache-2.0, the `wasm-opt` tool), Playwright (Apache-2.0), pngjs (MIT).
+
+## Catalogue data (the pack builder's inputs)
+
+Not part of the code or of the release package. Each source, its licence as read, and the sources refused are in [docs/data-sources.md](docs/data-sources.md) and `tools/pack/sources.json`; `scripts/check-licences.mjs` fails the build if a source has no explicit licence on the allow-list. Share-alike data (OpenNGC, CC BY-SA 4.0) is a file of its own with its own licence text.

@@ -5,6 +5,7 @@
 //  3. a package folder or tarball (--package <dir> | --tarball <file>) contains the licence texts.
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 // SPDX ids allowed for DATA (not code: code is checked by cargo-deny and license-checker). CC-BY-SA is allowed only as its own file.
 export const DATA_ALLOW = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-3.0', 'CC-BY-SA-4.0', 'CC-BY-SA-3.0', 'ODbL-1.0', 'BSD-3-Clause', 'BSD-2-Clause', 'MIT', 'Apache-2.0', 'LicenseRef-ESA-public-use', 'LicenseRef-Public-Domain'];
@@ -37,5 +38,24 @@ const a = process.argv;
 const need = (names, where) => REQUIRED_TEXTS.forEach((t) => { if (!names.some((n) => n === t || n.endsWith('/' + t))) fail(`${where}: licence text ${t} missing`); });
 if (a.includes('--package')) { const d = a[a.indexOf('--package') + 1]; need(existsSync(d) ? readdirSync(d) : [], d); }
 if (a.includes('--tarball')) { const t = a[a.indexOf('--tarball') + 1]; need(execFileSync('tar', ['tzf', t], { encoding: 'utf8' }).split('\n'), t); }
+// 4. a built pack (--pack <dir>): every file is there with its sha256, every source is on the allow-list, a share-alike file
+// names only share-alike sources and ships its licence text, and a synthetic file is announced in the manifest notice
+if (a.includes('--pack')) {
+  const d = a[a.indexOf('--pack') + 1];
+  const m = JSON.parse(readFileSync(`${d}/manifest.json`, 'utf8'));
+  const sp = Object.fromEntries(m.sources.map((x) => [x.id, x]));
+  for (const x of m.sources) if (!DATA_ALLOW.includes(x.spdx) || !x.license || !x.attribution) fail(`pack source ${x.id}: bad licence fields`);
+  const licTexts = m.files.filter((f) => f.role === 'license');
+  for (const f of m.files) {
+    if (!existsSync(`${d}/${f.path}`)) { fail(`pack file ${f.path} missing`); continue; }
+    if (createHash('sha256').update(readFileSync(`${d}/${f.path}`)).digest('hex') !== f.sha256) fail(`pack file ${f.path}: sha256 differs from the manifest`);
+    if (f.role !== 'license' && !DATA_ALLOW.includes(f.spdx)) fail(`pack file ${f.path}: spdx ${f.spdx} not allowed`);
+    if (SHARE_ALIKE.test(f.spdx ?? '')) {
+      if (f.sources.some((i) => sp[i]?.spdx !== f.spdx)) fail(`share-alike file ${f.path} merges a source with other terms`);
+      if (!licTexts.some((l) => l.spdx === f.spdx && l.sources.some((i) => f.sources.includes(i)))) fail(`share-alike file ${f.path} has no licence text in the pack`);
+    }
+    if (f.synthetic && !m.notice) fail(`synthetic file ${f.path} but no manifest notice`);
+  }
+}
 if (bad) process.exit(1);
 console.log('licence checks ok');
