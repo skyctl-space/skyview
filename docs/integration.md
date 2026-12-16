@@ -16,18 +16,19 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 | Which layers show | `layers` (ids are a contract, additive only, [layers](layers.md)) | done |
 | The view | `viewMode = 'horizon'` (the ground stays level) or `'sky'`; `setView`, `setViewAltAz` | done |
 | Typed coordinates | `SkyViewElement.parseCoord('ra'\|'dec'\|'deg', text)` and `formatCoord`: the host's forms use the same parser ([coordinates](coordinates.md)) | done |
-| User objects, an observation list, pick-a-point | host hands lists in; see below | planned (next pull requests) |
+| User objects, an observation list, pick-a-point | `setUserObjects`, `setList`, `setPickMode`, host ids; see below | done |
 
 ## The component emits
 
 | Event | Payload | Status |
 |---|---|---|
-| `sky-tap`, `sky-longpress` | `SkyPick` (`id`, `is_body`, `ra_deg`, `dec_deg`, `x`, `y`, `dist_px`) | done |
+| `sky-tap`, `sky-longpress` | `SkyPick` (`host_id`, `id`, `is_body`, `ra_deg`, `dec_deg`, `x`, `y`, `dist_px`) | done |
 | `sky-view` | `ra_deg`, `dec_deg`, `fov_deg`, `mode`, `az_deg`, `alt_deg` (at most once a frame) | done |
 | `sky-mount` | `ra_deg`, `dec_deg` (the crosshair was dragged) | done |
 | `sky-pack`, `sky-pack-error` | what was loaded / why not | done |
 | `sky-image`, `sky-landscape` | a picture is ready / a landscape changed | done |
-| object selected, user object moved or removed, a point picked | see "planned" | planned |
+| `sky-pick` | `ra_deg`, `dec_deg` (J2000), `ra_date_deg`, `dec_date_deg` (of the date), `x`, `y`: pick mode is on and the sky was tapped | done |
+| a user object dragged to a new place | the host edits coordinates, or picks a point | not planned |
 
 ## State for tests and accessibility
 
@@ -38,4 +39,12 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 - Nothing is written to `localStorage`, cookies or the network by the component. The demo may (and says so).
 - Layer ids, event names and the `SkyPick` shape change only by addition ([ADR 0010](adr/0010-layer-ids-are-additive-only.md)).
 - Data keeps its licence: the host shows the credits of the pack it loaded (`sky-pack` carries them); the non-commercial files are separate ([data sources](data-sources.md)).
-- The wasm is size-budgeted in CI (175,000 bytes gzip; the raises are recorded in [ADR 0005](adr/0005-renderer-own-webgl2-behind-a-pure-core.md)).
+- The wasm is size-budgeted in CI (182,000 bytes gzip; the raises are recorded in [ADR 0005](adr/0005-renderer-own-webgl2-behind-a-pure-core.md)).
+
+## Objects, lists and picking a point
+
+- Your own objects: `el.setUserObjects([{ id: 'user:<uuid>', name, ra_deg, dec_deg, kind?, size_arcmin?, mag?, note? }])` (J2000, replaces all, throws with the object named). They are searchable (`el.search`, kind `user`), selectable, tappable (`sky-tap` has `host_id`) and drawn on the layer `user_objects`.
+- The list: `el.setList({ ids: ['user:..', 'dso:M 31', 'star:32349', 'body:Moon'], path: true, next: 0 })` draws numbered rings in order, the path and the next target (layer `observation_list`). The component keeps nothing: call it again when the list changes.
+- Pick a point for a Go to or a new object: `el.setPickMode(true)`; listen to `sky-pick` (`ra_deg`/`dec_deg` J2000 and `ra_date_deg`/`dec_date_deg` of the date); `el.setPickMode(false)` clears the crosshair.
+- Both layers are on by default; turn them off with `layers`. The night theme draws them in red only.
+- Not stored anywhere: if the person's objects must survive a reload, the host keeps them (SkyCtl keeps them in its own storage).

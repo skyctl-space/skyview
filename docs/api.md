@@ -9,7 +9,9 @@ Attributes (declarative state): `theme` (built-in name, JSON object, or `css`), 
 Properties and methods: `theme`, `refreshCssTheme()`, `bodies` (Moon, planets, Sun), `setView(ra, dec, fov)`, `setViewAltAz(alt, az, fov)`, `viewMode` (`'sky'` or `'horizon'`, see [layers](layers.md)), `fovDeg`, `getState()` (what is drawn, parsed JSON), `ready` (promise). Static helpers `SkyViewElement.coordsReady()`, `parseCoord(kind, text)` and `formatCoord(kind, deg, decimals)`: typed coordinates, see [coordinates](coordinates.md).
 Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-view` (`detail: SkyViewChange`, at most once per frame).
 
-`SkyPick = { id: number | null, is_body, ra_deg, dec_deg, x, y, dist_px }`. `id` is a star id from the pack, `1_000_000 + id` for a body, `null` for empty sky (then `ra_deg`/`dec_deg` are the sky point under the finger). This is the Go to payload.
+`SkyPick = { host_id: string | null, id: number | null, is_body, ra_deg, dec_deg, x, y, dist_px }`. `id` is a star id from the pack, `1_000_000 + id` for a body, `null` for empty sky (then `ra_deg`/`dec_deg` are the sky point under the finger). This is the Go to payload.
+
+User objects and lists: `setUserObjects(list)`, `setList({ids, path, next})`, `setPickMode(on)` with the event `sky-pick` (`{ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y}`), `setEpochJd(jd)`, `selectHostId(hid)`, `hostPosition(hid)`, `precess(ra, dec, toDate)`. Host ids are `user:<id>`, `dso:<name>`, `star:<number>`, `body:<name>`. See [layers](layers.md#user-objects-and-the-observation-list) and ADR 0014.
 
 Types: `crates/skyview-wasm/js/sky-view.d.ts`.
 
@@ -18,7 +20,7 @@ Imagery: property `imagery` (`{opacity, brightness, contrast, framing_only}`, me
 
 ## The wasm class `SkyView` (what the element calls)
 
-State in: `resize`, `set_theme`, `set_view`, `set_layers`, `set_bodies`, `set_fov_rect`, `set_mount`/`clear_mount`, `set_selected`, `set_mag_limit`, `load_pack`.
+State in: `set_user_objects`, `set_list`, `set_pick_mode`, `set_epoch_jd`, `select_host_id`, `resize`, `set_theme`, `set_view`, `set_layers`, `set_bodies`, `set_fov_rect`, `set_mount`/`clear_mount`, `set_selected`, `set_mag_limit`, `load_pack`.
 Input: `pointer_down(id, x, y, t)`, `pointer_move`, `pointer_up(id, t)`, `wheel`, `tick(t)`. Time is always an argument.
 Out: `set_on_event(fn)` (one callback, JSON strings), `draw_list_json()`, `labels_json()`, `pick_id(id)`.
 

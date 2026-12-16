@@ -1,7 +1,7 @@
 //! A1: our own WebGL2 renderer through web-sys. Stars are point sprites with a per-vertex colour (one draw call), lines are
 //! GL_LINES / strips; bodies, selection, crosshair and text go to a 2D canvas laid over the GL canvas (the browser's text
 //! engine with the host's web font: sharper than a glyph atlas for 9 px labels and no atlas code to maintain).
-use skyview_core::DrawList;
+use skyview_core::{DrawList, MarkKind};
 use wasm_bindgen::prelude::*;
 use web_sys::{
     CanvasRenderingContext2d, HtmlCanvasElement, WebGl2RenderingContext as GL, WebGlProgram,
@@ -407,6 +407,29 @@ impl GlRenderer {
         for o in &dl.objects {
             c.begin_path();
             let _ = c.ellipse(o.x, o.y, o.rx, o.ry, o.rot, 0.0, std::f64::consts::TAU);
+            c.stroke();
+        }
+        for m in &dl.marks {
+            let (col, w) = match m.kind {
+                MarkKind::User => (t.user_object, 1.6),
+                MarkKind::List => (t.list_marker, 1.6),
+                MarkKind::Next => (t.list_next, 2.4),
+                MarkKind::Path => (t.list_path, 1.0),
+                MarkKind::Pick => (t.pick, 1.6),
+            };
+            c.set_stroke_style_str(&rgb(col));
+            c.set_line_width(w * d);
+            c.begin_path();
+            for (i, p) in m.pts.iter().enumerate() {
+                if i == 0 {
+                    c.move_to(p[0], p[1]);
+                } else {
+                    c.line_to(p[0], p[1]);
+                }
+            }
+            if m.closed {
+                c.close_path();
+            }
             c.stroke();
         }
         if let Some([x, y, r]) = dl.selection {

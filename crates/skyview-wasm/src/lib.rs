@@ -22,6 +22,10 @@ pub struct SkyView {
     dirty: bool,
     view_changed: bool,
     reader: PackReader,
+    /// pick-a-point mode: a tap reports the point (`sky-pick`) instead of selecting
+    pick_mode: bool,
+    /// the Julian date for the of-date coordinates; 0 = the page clock
+    jd: f64,
 }
 
 fn emit(f: &Option<js_sys::Function>, json: String) {
@@ -49,6 +53,8 @@ impl SkyView {
             dirty: true,
             view_changed: false,
             reader: PackReader::new(),
+            pick_mode: false,
+            jd: 0.0,
         })
     }
 
@@ -346,6 +352,68 @@ impl SkyView {
         let v: Vec<serde_json::Value> = self.scene.search(query, limit as usize).into_iter().map(|h| serde_json::json!({"id": h.id, "kind": h.kind, "matched": h.matched, "label": h.label, "ra_deg": h.ra_deg, "dec_deg": h.dec_deg})).collect();
         serde_json::Value::Array(v).to_string()
     }
+    /// The host's own objects: JSON `[{id: "user:<id>", name, ra_deg, dec_deg, kind?, size_arcmin?, mag?, note?}]` (J2000). An error
+    /// leaves the previous ones in place. Replaces them all; an empty array removes them.
+    pub fn set_user_objects(&mut self, json: &str) -> Result<(), JsValue> {
+        let v = userobjects::parse_user_objects(json).map_err(|e| JsValue::from_str(&e))?;
+        self.scene.set_user_objects(v);
+        self.dirty = true;
+        Ok(())
+    }
+    /// The observation list: JSON `{ids: ["user:..", "dso:M 31", "star:32349", "body:Moon"], path: bool, next: index|null}`.
+    pub fn set_list(&mut self, json: &str) -> Result<(), JsValue> {
+        self.view.list = ListState::parse(json).map_err(|e| JsValue::from_str(&e))?;
+        self.dirty = true;
+        Ok(())
+    }
+    /// Pick-a-point mode: while on, a tap on the sky fires `pick` (J2000 and of the date) and shows a preview crosshair.
+    pub fn set_pick_mode(&mut self, on: bool) {
+        self.pick_mode = on;
+        if !on {
+            self.view.pick = None;
+        }
+        self.dirty = true;
+    }
+    /// The epoch for the of-date coordinates, as a Julian date; 0 (the default) uses the page clock.
+    pub fn set_epoch_jd(&mut self, jd: f64) {
+        self.jd = jd;
+    }
+    /// Make a host id selected (`user:..`, `dso:..`, `star:..`, `body:..`); false when it is unknown now.
+    pub fn select_host_id(&mut self, hid: &str) -> bool {
+        match self.scene.resolve_host_id(hid) {
+            Some(id) => {
+                self.view.selected = Some(id);
+                self.dirty = true;
+                true
+            }
+            None => false,
+        }
+    }
+    /// J2000 `[ra_deg, dec_deg]` of a host id, or "null" (a view can be pointed at a list entry with it).
+    pub fn host_position(&self, hid: &str) -> String {
+        self.scene
+            .position_of_host_id(hid)
+            .map_or("null".into(), |(a, d)| {
+                format!("[{:.5},{:.5}]", a.to_degrees(), d.to_degrees())
+            })
+    }
+    /// J2000 to the date and back: JSON `[ra_deg, dec_deg]`.
+    pub fn precess(&self, ra_deg: f64, dec_deg: f64, to_date: bool) -> String {
+        let (a, d) = userobjects::precess(
+            ra_deg.to_radians(),
+            dec_deg.to_radians(),
+            self.epoch_jd(),
+            to_date,
+        );
+        format!("[{:.5},{:.5}]", a.to_degrees(), d.to_degrees())
+    }
+    fn epoch_jd(&self) -> f64 {
+        if self.jd != 0.0 {
+            self.jd
+        } else {
+            js_sys::Date::now() / 86_400_000.0 + 2_440_587.5
+        }
+    }
     /// Info of one object (star, object or constellation id), JSON, or "null".
     pub fn info(&self, id: f64) -> String {
         self.scene
@@ -393,6 +461,13 @@ impl SkyView {
                     self.dirty = true;
                     self.view_changed = true;
                 }
+                GEvent::Tap { x, y } if self.pick_mode => {
+                    let (ra, dec) = self.view.unproject(x, y);
+                    self.view.pick = Some((ra, dec));
+                    self.dirty = true;
+                    let (dra, ddec) = userobjects::precess(ra, dec, self.epoch_jd(), true);
+                    emit(&self.on_event, format!("{{\"type\":\"pick\",\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"ra_date_deg\":{:.5},\"dec_date_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1}}}", ra.to_degrees(), dec.to_degrees(), dra.to_degrees(), ddec.to_degrees()));
+                }
                 GEvent::Tap { x, y } => emit(&self.on_event, self.hit_json("tap", x, y)),
                 GEvent::LongPress { x, y } => {
                     emit(&self.on_event, self.hit_json("longpress", x, y))
@@ -402,8 +477,8 @@ impl SkyView {
     }
     fn hit_json(&self, kind: &str, x: f64, y: f64) -> String {
         match hit_test(&self.scene, &self.last, x, y, 24.0) {
-            Some(h) => format!("{{\"type\":\"{kind}\",\"id\":{},\"is_body\":{},\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":{:.2}}}", h.id, h.is_body, h.ra.to_degrees(), h.dec.to_degrees(), h.dist_px),
-            None => { let (ra, dec) = self.view.unproject(x, y); format!("{{\"type\":\"{kind}\",\"id\":null,\"is_body\":false,\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":0}}", ra.to_degrees(), dec.to_degrees()) }
+            Some(h) => format!("{{\"type\":\"{kind}\",\"host_id\":{},\"id\":{},\"is_body\":{},\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":{:.2}}}", self.scene.host_id(h.id).map_or("null".to_string(), |s| format!("\"{}\"", s.replace('"', ""))), h.id, h.is_body, h.ra.to_degrees(), h.dec.to_degrees(), h.dist_px),
+            None => { let (ra, dec) = self.view.unproject(x, y); format!("{{\"type\":\"{kind}\",\"host_id\":null,\"id\":null,\"is_body\":false,\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":0}}", ra.to_degrees(), dec.to_degrees()) }
         }
     }
 
@@ -472,7 +547,12 @@ impl SkyView {
     }
     /// Emit the tap event for a known object id (what the accessible list uses): its own coordinates, not a pixel hit.
     pub fn pick_id(&mut self, id: u32) {
-        let hit = if id >= CON_ID_BASE {
+        let hit = if id >= USER_ID_BASE {
+            self.scene
+                .user_objects
+                .get((id - USER_ID_BASE) as usize)
+                .map(|o| (false, o.ra_deg, o.dec_deg))
+        } else if id >= CON_ID_BASE {
             self.scene
                 .con_labels
                 .get((id - CON_ID_BASE) as usize)
