@@ -36,6 +36,16 @@ export class SkyViewElement extends HTMLElement {
   /** 'horizon': the zenith is up, the ground stays level, a drag turns the azimuth and changes the altitude (held between -10 and 89.99 degrees); 'sky' (default): the chart, north up. The same place stays in view. Needs setSite. */
   viewMode: 'horizon' | 'sky';
   setViewAltAz(altDeg: number, azDeg: number, fovDeg: number): void;
+  /** The host's own objects (J2000), replacing the previous ones; throws on a bad one. */
+  setUserObjects(list: SkyUserObject[]): void;
+  /** The observation list: host ids in order, an optional path between them, the index of the next target. */
+  setList(list: { ids: string[]; path?: boolean; next?: number | null }): void;
+  /** Pick-a-point mode: a tap fires `sky-pick` and shows a preview crosshair. */
+  setPickMode(on: boolean): void;
+  setEpochJd(jd: number): void;
+  selectHostId(hid: string): boolean;
+  hostPosition(hid: string): [number, number] | null;
+  precess(raDeg: number, decDeg: number, toDate?: boolean): [number, number];
   /** the data-source interface: how the pack's files are fetched (default: fetch next to the `pack-base` attribute) */
   dataSource: ((path: string) => Promise<ArrayBuffer | Uint8Array>) | null;
   /** the layer state; assigning merges (partial update); the component never changes it itself */
@@ -66,3 +76,6 @@ export class SkyViewElement extends HTMLElement {
   addEventListener(type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions): void;
 }
 declare global { interface HTMLElementTagNameMap { 'sky-view': SkyViewElement } }
+
+export interface SkyUserObject { id: string; name: string; ra_deg: number; dec_deg: number; kind?: string; size_arcmin?: number; mag?: number; note?: string }
+export interface SkyPick { ra_deg: number; dec_deg: number; ra_date_deg: number; dec_date_deg: number; x: number; y: number }

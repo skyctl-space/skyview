@@ -15,10 +15,12 @@ pub mod pack;
 pub mod packfmt;
 pub mod search;
 pub mod theme;
+pub mod userobjects;
 pub use imagery::{ImageDraw, ImageInfo, ImageryParams};
 pub use layers::{LayerDef, Layers, LAYER_DEFS};
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
 pub use theme::Theme;
+pub use userobjects::{ListState, UserObject, USER_ID_BASE};
 
 pub const BODY_ID_BASE: u32 = 1_000_000;
 /// ids of deep-sky objects (index in `Scene::objects`) and constellation labels
@@ -73,6 +75,8 @@ pub struct Scene {
     pub con_labels: Vec<ConLabel>,
     /// the cutouts of the image file: where each one sits (the pixels stay with the host)
     pub images: Vec<ImageInfo>,
+    /// the host's own objects (ADR 0014)
+    pub user_objects: Vec<UserObject>,
     pub lat: f64,
     pub lst: f64,
 }
@@ -106,6 +110,7 @@ impl Scene {
             boundaries: vec![],
             con_labels: vec![],
             images: vec![],
+            user_objects: vec![],
             lat: 45f64.to_radians(),
             lst: 0.0,
         }
@@ -289,6 +294,10 @@ pub struct View {
     /// the mount position (radians), None hides the crosshair and anchors the FOV rectangle to nothing
     pub mount: Option<(f64, f64)>,
     pub selected: Option<u32>,
+    /// the observation list the host is working through (ADR 0014)
+    pub list: ListState,
+    /// pick mode: the point the person tapped last (J2000 radians), drawn as a preview crosshair; None when not picking
+    pub pick: Option<(f64, f64)>,
     /// the imagery controls: opacity, brightness, contrast, framing only
     pub imagery: ImageryParams,
     /// the four cardinal letters (N, E, S, W) and the compass letters come from the host: the component holds no literal text of its own
@@ -312,6 +321,8 @@ impl View {
             landscape: landscape::LandscapeParams::default(),
             mount: Some((1.0, 0.3)),
             selected: None,
+            list: ListState::default(),
+            pick: None,
             imagery: ImageryParams::default(),
             cardinals: ["N".into(), "E".into(), "S".into(), "W".into()],
         };
@@ -625,6 +636,34 @@ pub struct DrawList {
     pub culled: usize,
     /// the landscape's triangles (empty when the layer is off)
     pub landscape: landscape::LandscapeDraw,
+    /// the host's own objects that were drawn, for taps (the marker is in `marks`)
+    pub user: Vec<UserDraw>,
+    /// outlines of the user objects, the observation list (markers, path, next target) and the pick preview, in drawing order
+    pub marks: Vec<MarkDraw>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct UserDraw {
+    pub id: u32,
+    pub x: f64,
+    pub y: f64,
+    pub r: f64,
+}
+/// What a mark is, which picks its colour from the theme: a user object, a list marker, the next target, the path between list
+/// markers, the pick preview.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MarkKind {
+    User,
+    List,
+    Next,
+    Path,
+    Pick,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct MarkDraw {
+    pub kind: MarkKind,
+    pub closed: bool,
+    pub pts: Vec<[f64; 2]>,
 }
 
 /// Text measurement: (text, font px) -> width px. The browser passes `measureText`, the CPU raster passes the font's metrics.
@@ -844,6 +883,115 @@ pub fn build_draw_list(
             }
         }
     }
+    // the host's own objects (diamonds), the observation list (rings, numbers, the path, the next target) and the pick preview
+    let ring = |x: f64, y: f64, r: f64, n: usize| -> Vec<[f64; 2]> {
+        (0..n)
+            .map(|k| {
+                let a = k as f64 / n as f64 * 2.0 * PI;
+                [q(x + r * a.cos()), q(y + r * a.sin())]
+            })
+            .collect()
+    };
+    if view.layers.user_objects {
+        for (i, o) in scene.user_objects.iter().enumerate() {
+            let (ra, dec) = (o.ra_deg.to_radians(), o.dec_deg.to_radians());
+            let Some((x, y, k)) = view.project_sc(ra, dec.sin(), dec.cos()) else {
+                continue;
+            };
+            if x < -40.0 || y < -40.0 || x > view.w + 40.0 || y > view.h + 40.0 {
+                continue;
+            }
+            let size = o
+                .size_arcmin
+                .map_or(0.0, |s| (s / 60.0).to_radians() / 2.0 * view.scale * k);
+            let r = size.max(5.5 * dens);
+            dl.user.push(UserDraw {
+                id: USER_ID_BASE + i as u32,
+                x: q(x),
+                y: q(y),
+                r: q(r),
+            });
+            dl.marks.push(MarkDraw {
+                kind: MarkKind::User,
+                closed: true,
+                pts: vec![
+                    [q(x), q(y - r)],
+                    [q(x + r), q(y)],
+                    [q(x), q(y + r)],
+                    [q(x - r), q(y)],
+                ],
+            });
+        }
+    }
+    // the list: (position on screen, the sky position) of each id that is known now, with its place in the list
+    let mut listed: Vec<(usize, (f64, f64))> = Vec::new();
+    if view.layers.observation_list {
+        for (i, hid) in view.list.ids.iter().enumerate() {
+            if let Some(p) = scene.position_of_host_id(hid) {
+                if let Some((x, y)) = view.project(p.0, p.1) {
+                    listed.push((i, (x, y)));
+                }
+            }
+        }
+        if view.list.path {
+            let known: Vec<(f64, f64)> = view
+                .list
+                .ids
+                .iter()
+                .filter_map(|h| scene.position_of_host_id(h))
+                .collect();
+            for w in known.windows(2) {
+                let mut pieces: Vec<Vec<[f64; 2]>> = Vec::new();
+                polyline_break(
+                    userobjects::great_circle(w[0], w[1])
+                        .into_iter()
+                        .map(|p| view.project(p.0, p.1)),
+                    view,
+                    &mut pieces,
+                );
+                for pts in pieces {
+                    dl.marks.push(MarkDraw {
+                        kind: MarkKind::Path,
+                        closed: false,
+                        pts,
+                    });
+                }
+            }
+        }
+        for &(i, (x, y)) in &listed {
+            if x < -40.0 || y < -40.0 || x > view.w + 40.0 || y > view.h + 40.0 {
+                continue;
+            }
+            let kind = if view.list.next == Some(i) {
+                MarkKind::Next
+            } else {
+                MarkKind::List
+            };
+            let r = if kind == MarkKind::Next { 15.0 } else { 10.0 } * dens;
+            dl.marks.push(MarkDraw {
+                kind,
+                closed: true,
+                pts: ring(x, y, r, if kind == MarkKind::Next { 24 } else { 16 }),
+            });
+        }
+    }
+    if let Some((ra, dec)) = view.pick {
+        if let Some((x, y)) = view.project(ra, dec) {
+            let (g, l) = (4.0 * dens, 14.0 * dens);
+            for (a, b) in [
+                ([x - l, y], [x - g, y]),
+                ([x + g, y], [x + l, y]),
+                ([x, y - l], [x, y - g]),
+                ([x, y + g], [x, y + l]),
+            ] {
+                dl.marks.push(MarkDraw {
+                    kind: MarkKind::Pick,
+                    closed: false,
+                    pts: vec![[q(a[0]), q(a[1])], [q(b[0]), q(b[1])]],
+                });
+            }
+        }
+    }
     // labels: bodies first, then the named stars brightest first; four places around the object, first free one wins
     {
         let mut placed: Vec<(f64, f64, f64, f64)> = Vec::new();
@@ -852,6 +1000,17 @@ pub fn build_draw_list(
             .iter()
             .map(|b| (b.id, b.name.clone(), b.x, b.y, b.r))
             .collect();
+        for u in &dl.user {
+            cands.push((
+                u.id,
+                scene.user_objects[(u.id - USER_ID_BASE) as usize]
+                    .name
+                    .clone(),
+                u.x,
+                u.y,
+                u.r,
+            ));
+        }
         for &i in scene.label_stars.iter().filter(|_| view.layers.star_labels) {
             if let (Some((x, y)), Some(n)) = (pos[i], &scene.names[i]) {
                 cands.push((
@@ -913,6 +1072,22 @@ pub fn build_draw_list(
                 break;
             }
         }
+    }
+    // the order numbers of the list, always shown (they are the point of it), beside the rings
+    for &(i, (x, y)) in &listed {
+        if x < -40.0 || y < -40.0 || x > view.w + 40.0 || y > view.h + 40.0 {
+            continue;
+        }
+        let text = (i + 1).to_string();
+        let w = text_width(&text, font_px);
+        dl.labels.push(LabelDraw {
+            id: u32::MAX - i as u32,
+            text,
+            x: (x + 8.0 * dens).round(),
+            y: (y - 8.0 * dens - font_px).round(),
+            w,
+            h: font_px,
+        });
     }
     if let Some(m) = view.mount {
         if view.layers.fov {
@@ -1095,6 +1270,7 @@ pub fn build_draw_list(
                     .find(|o| o.id == id)
                     .map(|o| (o.x, o.y, o.rx))
             })
+            .or_else(|| dl.user.iter().find(|u| u.id == id).map(|u| (u.x, u.y, u.r)))
             .or_else(|| {
                 dl.stars
                     .iter()
@@ -1130,6 +1306,15 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
         let d = (b.x - x).hypot(b.y - y);
         if d <= radius_px.max(b.r) && best.is_none_or(|p| d < p.0) {
             best = Some((d, b.id, true));
+        }
+    }
+    // the host's own objects come before a star or a catalogue object under the same marker: someone placed them on purpose
+    if best.is_none() {
+        for u in &dl.user {
+            let d = (u.x - x).hypot(u.y - y);
+            if d <= radius_px.max(u.r) && best.is_none_or(|b| d < b.0) {
+                best = Some((d, u.id, false));
+            }
         }
     }
     if best.is_none() {
@@ -1170,6 +1355,16 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
                 dist_px: d,
             })
         } else {
+            if id >= USER_ID_BASE {
+                let o = scene.user_objects.get((id - USER_ID_BASE) as usize)?;
+                return Some(Hit {
+                    id,
+                    is_body,
+                    ra: o.ra_deg.to_radians(),
+                    dec: o.dec_deg.to_radians(),
+                    dist_px: d,
+                });
+            }
             if id >= DSO_ID_BASE {
                 let o = scene.objects.get((id - DSO_ID_BASE) as usize)?;
                 return Some(Hit {
@@ -1254,7 +1449,33 @@ impl DrawList {
             }
             None => s.push_str("null"),
         }
-        s.push_str(",\"selection\":");
+        // only when there is something: the draw list JSON of a view without user objects or a list is as it always was
+        if self.user.is_empty() && self.marks.is_empty() {
+            s.push_str(",\"selection\":");
+        } else {
+            s.push_str(",\"user\":[");
+            for (i, u) in self.user.iter().enumerate() {
+                if i > 0 {
+                    s.push(',');
+                }
+                let _ = write!(s, "[{},{:.2},{:.2},{:.2}]", u.id, u.x, u.y, u.r);
+            }
+            s.push_str("],\"marks\":[");
+            for (i, m) in self.marks.iter().enumerate() {
+                if i > 0 {
+                    s.push(',');
+                }
+                let k = match m.kind {
+                    MarkKind::User => "user",
+                    MarkKind::List => "list",
+                    MarkKind::Next => "next",
+                    MarkKind::Path => "path",
+                    MarkKind::Pick => "pick",
+                };
+                let _ = write!(s, "{{\"kind\":\"{k}\",\"points\":{}}}", m.pts.len());
+            }
+            s.push_str("],\"selection\":");
+        }
         match self.selection {
             Some(c) => {
                 let _ = write!(s, "[{:.2},{:.2},{:.2}]", c[0], c[1], c[2]);

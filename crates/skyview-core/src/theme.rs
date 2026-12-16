@@ -37,6 +37,12 @@ pub struct Theme {
     pub landscape_mono: bool,
     /// the picture colour of a cutout's brightest value (a grey picture is multiplied by it): white by day, red only at night
     pub image_tint: Rgb,
+    /// the host's own objects, the observation list's rings, its next target and its path, the pick preview
+    pub user_object: Rgb,
+    pub list_marker: Rgb,
+    pub list_next: Rgb,
+    pub list_path: Rgb,
+    pub pick: Rgb,
     /// the label font (the host loads it; the CPU raster uses the pinned font file)
     pub font_family: String,
     /// label size in CSS px before `density`
@@ -86,6 +92,11 @@ impl Default for Theme {
             landscape_tint: [255, 255, 255],
             landscape_mono: false,
             image_tint: [255, 255, 255],
+            user_object: h("#ff9a4a"),
+            list_marker: h("#4ad0c8"),
+            list_next: h("#ffd23a"),
+            list_path: h("#4a8ab0"),
+            pick: h("#ff5a9a"),
             font_family: "SkyviewMono".into(),
             font_px: 9.0,
             density: 1.0,
@@ -121,6 +132,11 @@ impl Theme {
             landscape_tint: [255, 0, 0],
             landscape_mono: true,
             image_tint: [255, 0, 0],
+            user_object: [255, 0, 0],
+            list_marker: [200, 0, 0],
+            list_next: [255, 0, 0],
+            list_path: [130, 0, 0],
+            pick: [255, 0, 0],
             ..Theme::default()
         }
     }
@@ -234,6 +250,11 @@ impl Theme {
             self.cardinal,
             self.landscape_tint,
             self.image_tint,
+            self.user_object,
+            self.list_marker,
+            self.list_next,
+            self.list_path,
+            self.pick,
         ];
         v.extend(self.star_spectral);
         v

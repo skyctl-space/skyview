@@ -24,6 +24,11 @@ fn dl_of_view(scene: &Scene, layers: Layers, imagery: bool) -> DrawList {
         scene.fixture_view()
     };
     v.layers = layers;
+    v.list = ListState {
+        ids: vec!["user:t1".into(), "user:t2".into(), "user:t3".into()],
+        path: true,
+        next: Some(1),
+    };
     build_draw_list(scene, &v, &Theme::default(), &tw)
 }
 /// A number that changes when the layer's own output changes: the JSON of the draw list plus the counts the JSON leaves out.
@@ -99,9 +104,27 @@ fn unknown_ids_are_ignored_and_old_ids_still_work() {
     );
 }
 
+/// Three user objects of the host around the middle of the view (a test fixture: the shared scenes have none, so their goldens stay).
+fn with_user_objects(mut scene: Scene, v: &View) -> Scene {
+    let (ra, dec) = v.centre_eq();
+    let mk = |n: u32, dra: f64, ddec: f64| UserObject {
+        id: format!("user:t{n}"),
+        name: format!("T{n}"),
+        ra_deg: (ra.to_degrees() + dra).rem_euclid(360.0),
+        dec_deg: dec.to_degrees() + ddec,
+        kind: "custom".into(),
+        size_arcmin: Some(30.0),
+        mag: None,
+        note: String::new(),
+    };
+    scene.set_user_objects(vec![mk(1, 0.0, 0.0), mk(2, 2.0, 1.0), mk(3, -3.0, 1.5)]);
+    scene
+}
+
 #[test]
 fn every_layer_draws_when_on_and_disappears_when_off() {
     let scene = Scene::synthetic_imagery();
+    let scene = with_user_objects(scene, &Scene::synthetic_imagery().imagery_view());
     for d in LAYER_DEFS {
         let im = d.id == "imagery";
         let base = sig(&dl_of_view(&scene, none(), im));
@@ -160,8 +183,9 @@ proptest! {
     /// Toggling a layer never changes the answer of hit-testing when that answer belongs to another layer (the landscape is the
     /// one layer that does take taps: on the ground, `tests/landscape.rs`).
     #[test]
-    fn toggling_a_layer_never_changes_the_hit_of_the_others(mask in 0u32..(1 << 25), which in 0usize..25, px in 0.0f64..320.0, py in 0.0f64..240.0) {
+    fn toggling_a_layer_never_changes_the_hit_of_the_others(mask in 0u32..(1 << 27), which in 0usize..27, px in 0.0f64..320.0, py in 0.0f64..240.0) {
         let scene = Scene::synthetic_rich();
+        let scene = with_user_objects(scene, &Scene::synthetic_rich().fixture_view());
         let mut l = none();
         for (i, d) in LAYER_DEFS.iter().enumerate() {
             l.set(d.id, mask >> i & 1 == 1);

@@ -17,4 +17,5 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0011](0011-imagery-dss2-red-cutouts-as-a-separate-nc-sa-pack.md) | Imagery: DSS2 red cutouts as a separate NC-SA pack, true-scale WCS placement, night tint | Accepted |
 | [0012](0012-landscape-layer-procedural-default-equirectangular-panoramas-user-photos-stay-on-the-device.md) | Landscape layer: procedural default, equirectangular panoramas, user photos stay on the device | Accepted |
 | [0013](0013-horizon-view-the-ground-stays-level.md) | Horizon view: the zenith is up, the ground stays level; a drag turns the azimuth and changes the altitude (held between -10 and 89.99 degrees); the chart stays the default. |
+| [0014](0014-user-objects-the-observation-list-and-pick-a-point.md) | User objects, the observation list and pick-a-point: host ids, two layers, `sky-pick` with precession | Accepted |
 | [0015](0015-source-files-are-mirrored-in-a-release-with-pinned-hashes.md) | Source files are mirrored in a public release with pinned hashes; the packer asks it first | Accepted |

@@ -51,13 +51,30 @@ fn hash(r: &CpuRenderer, scene: &Scene, layers: Layers, imagery: bool) -> u64 {
         scene.fixture_view()
     };
     v.layers = layers;
+    v.list = ListState {
+        ids: vec!["user:t1".into(), "user:t2".into(), "user:t3".into()],
+        path: true,
+        next: Some(1),
+    };
     let dl = build_draw_list(scene, &v, &Theme::default(), &|s, px| r.text_width(s, px));
     fnv1a(&to_png(&r.render_with(&dl, &store_for(scene))))
 }
 
 #[test]
 fn each_layer_draws_and_disappears() {
-    let (r, scene) = (CpuRenderer::new(), Scene::synthetic_imagery());
+    let (r, mut scene) = (CpuRenderer::new(), Scene::synthetic_imagery());
+    let (ra, dec) = scene.imagery_view().centre_eq();
+    let mk = |n: u32, dra: f64, ddec: f64| UserObject {
+        id: format!("user:t{n}"),
+        name: format!("T{n}"),
+        ra_deg: (ra.to_degrees() + dra).rem_euclid(360.0),
+        dec_deg: dec.to_degrees() + ddec,
+        kind: "custom".into(),
+        size_arcmin: Some(30.0),
+        mag: None,
+        note: String::new(),
+    };
+    scene.set_user_objects(vec![mk(1, 0.0, 0.0), mk(2, 2.0, 1.0), mk(3, -3.0, 1.5)]);
     let base = hash(&r, &scene, none(), false);
     let mut lines = vec![format!("base {base:016x}")];
     for d in LAYER_DEFS {

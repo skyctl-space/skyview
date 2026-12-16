@@ -24,3 +24,5 @@ fov on e60da7b35753cb58 off ae8ad2d88c277e8a
 fov_compass on 75e0d75e9fad66ae off e60da7b35753cb58
 mount_crosshair on d1cbe2d9414ae07a off ae8ad2d88c277e8a
 selection on 00328a98945948d6 off f3039b3403e178f5
+user_objects on eae6247b1aab4824 off ae8ad2d88c277e8a
+observation_list on bd112baefa3971df off ae8ad2d88c277e8a

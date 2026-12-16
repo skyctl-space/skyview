@@ -43,6 +43,8 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 | `fov_compass` | overlays | off | north and east arrows at the rectangle | `fov` |
 | `mount_crosshair` | overlays | on | the mount crosshair | `crosshair` |
 | `selection` | overlays | on | the ring around the selected object | `selection` |
+| `user_objects` | overlays | on | the host's own objects (by name and J2000 coordinates) as diamonds, searchable and selectable; see [User objects and the observation list](#user-objects-and-the-observation-list) | `user_object` |
+| `observation_list` | overlays | on | the host's observation list: numbered rings in order, an optional path and the next target highlighted | `list_marker`, `list_next`, `list_path` |
 
 Notes:
 
@@ -77,6 +79,19 @@ The `imagery` layer draws the pack's cutouts (DSS2 red, a separate non-commercia
 ## The view: horizon or sky-fixed
 
 `element.viewMode = 'horizon'` makes the view the one from the ground ([ADR 0013](adr/0013-horizon-view-the-ground-stays-level.md)): the zenith is up, the horizon is level, a horizontal drag turns the azimuth and a vertical drag changes the altitude, which is held between -10 and 89.99 degrees (no roll, no upside-down; at the zenith the azimuth keeps turning). `'sky'` (the default) is the chart, north up. It needs `setSite`; the same place stays in view when the mode changes. `setViewAltAz(alt, az, fov)` looks at a place of the local sky. `getView()` and the `sky-view` event carry `mode`, `az_deg`, `alt_deg` and `roll_deg` (how far the zenith is turned from up at the centre: always 0 in a horizon view). The demo switches to the horizon view when the Landscape layer is on and offers "Sky-fixed (north up)" to go back; it remembers the choice, the component does not.
+
+## User objects and the observation list
+
+The host hands in its own objects and the list it is working through (ADR 0014); the component stores nothing.
+
+```js
+el.setUserObjects([{ id: 'user:3f2a', name: 'Backyard cluster', ra_deg: 83.8, dec_deg: -5.4, kind: 'cluster', size_arcmin: 30, mag: 6, note: '' }]); // J2000
+el.setList({ ids: ['user:3f2a', 'dso:M 42', 'star:32349', 'body:Moon'], path: true, next: 1 });
+el.setPickMode(true);                       // a tap now fires `sky-pick` and shows a preview crosshair
+el.addEventListener('sky-pick', (e) => e.detail); // {ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y}
+```
+
+Host ids are `user:<id>`, `dso:<primary name>`, `star:<number>`, `body:<name>`; `sky-tap` carries `host_id`. An id the pack does not know now is skipped and leaves a gap in the numbers. `selectHostId`, `hostPosition` and `precess` (IAU 1976, of the date) help the host.
 
 ## Tests
 

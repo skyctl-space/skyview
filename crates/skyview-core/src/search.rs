@@ -1,11 +1,11 @@
 //! Search by name or identifier ("M13", "NGC 224", "Vega", "Orion") and the info of one object, as plain data for a host.
-use crate::{Scene, CON_ID_BASE, DSO_ID_BASE};
+use crate::{Scene, CON_ID_BASE, DSO_ID_BASE, USER_ID_BASE};
 use serde_json::{json, Value};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct SearchHit {
     pub id: u32,
-    /// "star", "object" or "constellation"
+    /// "star", "object", "constellation" or "user" (the host's own object)
     pub kind: &'static str,
     /// the name that matched
     pub matched: String,
@@ -100,6 +100,22 @@ impl Scene {
                 ));
             }
         }
+        for (i, u) in self.user_objects.iter().enumerate() {
+            if let Some(sc) = score(&key(&u.name), &q) {
+                found.push((
+                    sc,
+                    u.mag.unwrap_or(0.0) - 100.0,
+                    SearchHit {
+                        id: USER_ID_BASE + i as u32,
+                        kind: "user",
+                        matched: u.name.clone(),
+                        label: u.name.clone(),
+                        ra_deg: u.ra_deg,
+                        dec_deg: u.dec_deg,
+                    },
+                ));
+            }
+        }
         found.sort_by(|a, b| {
             a.0.cmp(&b.0)
                 .then(a.1.total_cmp(&b.1))
@@ -121,6 +137,13 @@ impl Scene {
 
     /// Everything a host needs for an info card. `type_code` is the pack's object type (see `docs/pack-format.md`).
     pub fn info(&self, id: u32) -> Option<Value> {
+        if id >= USER_ID_BASE {
+            let u = self.user_objects.get((id - USER_ID_BASE) as usize)?;
+            return Some(json!({
+                "id": id, "host_id": u.id, "kind": "user", "names": [u.name], "type_code": u.kind, "mag": u.mag,
+                "major_arcmin": u.size_arcmin, "note": u.note, "ra_deg": u.ra_deg, "dec_deg": u.dec_deg
+            }));
+        }
         if (DSO_ID_BASE..CON_ID_BASE).contains(&id) {
             let o = self.objects.get((id - DSO_ID_BASE) as usize)?;
             return Some(json!({

@@ -1,6 +1,6 @@
 //! CPU raster backend: the golden-image path. tiny-skia draws the shapes (anti-aliased, f32, no SIMD), fontdue draws the text
 //! from the one pinned font file with integer-rounded glyph positions. Same DrawList in, same bytes out.
-use skyview_core::{DrawList, Theme};
+use skyview_core::{DrawList, MarkKind, Theme};
 use std::collections::HashMap;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
@@ -443,6 +443,16 @@ impl CpuRenderer {
                 })
                 .collect();
             Self::polyline(&mut pm, &pts, false, t.object, 0.9, 1.0 * d);
+        }
+        for m in &dl.marks {
+            let (c, w) = match m.kind {
+                MarkKind::User => (t.user_object, 1.6),
+                MarkKind::List => (t.list_marker, 1.6),
+                MarkKind::Next => (t.list_next, 2.4),
+                MarkKind::Path => (t.list_path, 1.0),
+                MarkKind::Pick => (t.pick, 1.6),
+            };
+            Self::polyline(&mut pm, &m.pts, m.closed, c, 1.0, w * d);
         }
         if let Some([x, y, r]) = dl.selection {
             let mut pb = PathBuilder::new();

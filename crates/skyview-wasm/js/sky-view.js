@@ -2,7 +2,7 @@
 // events out as DOM CustomEvents, an accessible list of labelled objects in the shadow DOM, theme from JSON or CSS custom properties.
 import init, { SkyView } from './skyview_wasm.js';
 
-const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint' };
+const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint', user_object: '--sky-user-object', list_marker: '--sky-list-marker', list_next: '--sky-list-next', list_path: '--sky-list-path', pick: '--sky-pick' };
 const TEMPLATE = document.createElement('template');
 TEMPLATE.innerHTML = `<style>
 :host { display: block; position: relative; min-height: 160px; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -26,7 +26,7 @@ export class SkyViewElement extends HTMLElement {
   dataSource = null;
   /** summary of the loaded pack (notice, synthetic, counts, sources) */
   packInfo = null;
-  #glCanvas = null; #viewMode = null; #pendingLandscape = null; #panoTex = null; #imgPending = new Set(); #pendingImagery = null;
+  #glCanvas = null; #viewMode = null; #userObjects = null; #list = null; #pendingLandscape = null; #panoTex = null; #imgPending = new Set(); #pendingImagery = null;
   #pendingLayers = null; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
@@ -64,6 +64,8 @@ export class SkyViewElement extends HTMLElement {
     this.#applyTheme();
     if (this.#site) this.#sv.set_site(...this.#site);
     if (this.#viewMode) this.#sv.set_view_mode(this.#viewMode);
+    if (this.#userObjects) this.#sv.set_user_objects(JSON.stringify(this.#userObjects));
+    if (this.#list) this.#sv.set_list(JSON.stringify(this.#list));
     if (this.#pendingImagery) { this.#sv.set_imagery(JSON.stringify(this.#pendingImagery)); this.#pendingImagery = null; }
     if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
@@ -80,6 +82,7 @@ export class SkyViewElement extends HTMLElement {
     // wasm object is still borrowed while it is delivering the event
     queueMicrotask(() => {
       if (type === 'view') this.dispatchEvent(new CustomEvent('sky-view', { detail: d }));
+      else if (type === 'pick') this.dispatchEvent(new CustomEvent('sky-pick', { detail: d, bubbles: true, composed: true }));
       else this.dispatchEvent(new CustomEvent(type === 'tap' ? 'sky-tap' : 'sky-longpress', { detail: d, bubbles: true, composed: true }));
     });
   }
@@ -212,6 +215,17 @@ export class SkyViewElement extends HTMLElement {
   get viewMode() { return this.#sv ? this.#sv.view_mode() : (this.#viewMode ?? 'sky'); }
   set viewMode(m) { this.#viewMode = m; if (this.#sv) this.#sv.set_view_mode(m); }
   /** look at an altitude and azimuth (degrees) of the site */
+  /** The host's own objects, replacing the previous ones: [{id: 'user:..', name, ra_deg, dec_deg, kind?, size_arcmin?, mag?, note?}] (J2000). Throws on a bad one. */
+  setUserObjects(list) { this.#userObjects = list; this.#sv?.set_user_objects(JSON.stringify(list)); }
+  /** The observation list: {ids: ['user:..', 'dso:M 31', ...], path?: boolean, next?: index}. */
+  setList(list) { this.#list = list; this.#sv?.set_list(JSON.stringify(list)); }
+  /** Pick-a-point mode: a tap fires 'sky-pick' ({ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y}) and shows a preview crosshair. */
+  setPickMode(on) { this.#sv?.set_pick_mode(!!on); this.toggleAttribute('picking', !!on); }
+  /** Epoch of the of-date coordinates as a Julian date (default: now). */
+  setEpochJd(jd) { this.#sv?.set_epoch_jd(jd); }
+  selectHostId(hid) { return this.#sv ? this.#sv.select_host_id(hid) : false; }
+  hostPosition(hid) { return this.#sv ? JSON.parse(this.#sv.host_position(hid)) : null; }
+  precess(raDeg, decDeg, toDate = true) { return this.#sv ? JSON.parse(this.#sv.precess(raDeg, decDeg, toDate)) : null; }
   setViewAltAz(altDeg, azDeg, fovDeg) { this.#sv.set_view_altaz(altDeg, azDeg, fovDeg); }
   setSite(latDeg, lstDeg) { this.#site = [latDeg, lstDeg]; this.#sv?.set_site(latDeg, lstDeg); }
   #setViewFromAttrs() { const g = (a, d) => (this.hasAttribute(a) ? +this.getAttribute(a) : d); this.#sv.set_view(g('ra', 60), g('dec', 20), g('fov', 60)); }
