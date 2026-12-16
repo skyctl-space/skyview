@@ -27,7 +27,7 @@ test('the pack loads (a real sky, no synthetic label), the footer says the data 
   expect(s.pack!.synthetic).toBe(false);
   expect(s.pack!.stars).toBeGreaterThan(100000);
   expect(s.pack!.objects).toBeGreaterThan(10000);
-  await expect(page.getByTestId('legal')).toHaveText('Code: MIT. Star data: ESA, CC BY-NC 3.0 IGO: non-commercial use; see Credits');
+  await expect(page.getByTestId('legal')).toHaveText('Code: MIT. Star data: ESA, CC BY-NC 3.0 IGO. Pictures: DSS2 red, CC BY-NC-SA 4.0: non-commercial use; see Credits');
   const sc = await page.evaluate(() => ({ h: document.documentElement.scrollHeight - innerHeight, w: document.documentElement.scrollWidth - innerWidth }));
   expect(sc.h).toBeLessThanOrEqual(0); expect(sc.w).toBeLessThanOrEqual(0);
   expect(errors).toEqual([]);
@@ -47,6 +47,10 @@ test('Credits: the panel opens from the footer and names every source of sources
   }
   expect(text).toContain('The skyview code is MIT.');
   expect(text).toContain('ESA CC BY-NC 3.0 IGO');
+  // the pictures' source is in sources.json, so it must be in the Credits with its credit line and its licence text file
+  expect(doc.sources.some((x: any) => x.id === 'dss2-red')).toBe(true);
+  expect(text).toContain('Digitized Sky Survey (DSS2 red), STScI/NASA');
+  expect(text).toContain('LICENSE-DATA-images-DSS2.txt');
   await page.click('#cr-close');
   await expect(panel).toBeHidden();
 });
