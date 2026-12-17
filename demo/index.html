@@ -109,7 +109,9 @@
     <label>Longitude (deg, east +) <input id="s-lon" type="number" step="0.1" min="-180" max="180" value="-100" inputmode="decimal"></label>
   </div>
   <label>Time (UTC) <input id="s-time" type="datetime-local" value="2026-12-21T04:00"></label>
-  <div class="row"><button id="s-now" type="button">Use the clock now</button></div>
+  <div class="row"><button id="s-now" type="button">Use the clock now</button><button id="s-geo" type="button" data-testid="geo-button">Use my location</button></div>
+  <p id="s-geo-msg" class="muted" role="status" data-testid="geo-msg">The button asks your browser for your position once. It stays on this page: it is not sent anywhere and not stored unless you tick the box below.</p>
+  <label class="sw"><input type="checkbox" id="s-remember" data-testid="site-remember"> Remember this place in this browser</label>
   <p class="muted">An example site, not a real place. Local sidereal time: <span id="s-lst" data-testid="lst"></span></p>
 </section>
 
@@ -128,7 +130,7 @@
 <section class="panel" id="panel-layers" role="dialog" aria-label="Layers" hidden>
   <div class="row presets">
     <button id="l-all" type="button" data-testid="layers-all">All on</button>
-    <button id="l-defaults" type="button" data-testid="layers-defaults">Defaults</button>
+    <button id="l-defaults" type="button" data-testid="layers-defaults">Reset to defaults</button>
     <button id="l-close" type="button">Close</button>
   </div>
   <div id="l-groups" data-testid="layers-groups"></div>
