@@ -57,9 +57,16 @@ impl SkyView {
         gl_canvas: HtmlCanvasElement,
         overlay: HtmlCanvasElement,
     ) -> Result<SkyView, JsValue> {
+        let scene = Scene::synthetic();
+        let mut view = View::new(390.0, 700.0);
+        // the ground is always level (ADR 0020): the view is a horizon view from the start, at the scene's site
+        view.set_frame(skyview_core::Frame::Horizon {
+            lat: scene.lat,
+            lst: scene.lst,
+        });
         Ok(SkyView {
-            scene: Scene::synthetic(),
-            view: View::new(390.0, 700.0),
+            scene,
+            view,
             theme: Theme::default(),
             gl: GlRenderer::new(gl_canvas, overlay)?,
             gestures: Gestures::default(),
@@ -357,27 +364,16 @@ impl SkyView {
             self.view.roll_deg(self.scene.lat, self.scene.lst)
         )
     }
-    /// "horizon" (the zenith is up, the ground stays level: a drag turns the azimuth and changes the altitude) or "sky" (the chart:
-    /// north is up). Looks at the same place after the change.
+    /// Always "horizon": the ground is kept level (zenith up, horizon horizontal) whatever the host asks (ADR 0020).
     pub fn view_mode(&self) -> String {
-        match self.view.frame {
-            skyview_core::Frame::Horizon { .. } => "horizon".into(),
-            _ => "sky".into(),
-        }
+        "horizon".into()
     }
+    /// Deprecated and ignored (ADR 0020): "horizon" and "sky" are both accepted, the view stays a level one; anything else is an error.
     pub fn set_view_mode(&mut self, mode: &str) -> Result<(), JsValue> {
-        let f = match mode {
-            "horizon" => skyview_core::Frame::Horizon {
-                lat: self.scene.lat,
-                lst: self.scene.lst,
-            },
-            "sky" => skyview_core::Frame::Equatorial,
-            _ => return Err(JsValue::from_str("mode is horizon or sky")),
-        };
-        self.view.set_frame(f);
-        self.dirty = true;
-        self.view_changed = true;
-        Ok(())
+        match mode {
+            "horizon" | "sky" => Ok(()),
+            _ => Err(JsValue::from_str("mode is horizon or sky")),
+        }
     }
     /// Look at an altitude and azimuth of the site, degrees (the altitude is held between -10 and just under 90 in a horizon view).
     pub fn set_view_altaz(

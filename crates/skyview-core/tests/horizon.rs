@@ -190,3 +190,82 @@ proptest! {
         prop_assert!((p.0 - x).hypot(p.1 - y) < 1e-6, "{p:?}");
     }
 }
+
+// ---- ADR 0020: the ground is always level; time moves the sky, never the ground ----
+
+#[test]
+fn the_view_can_look_below_the_horizon_down_to_the_nadir_and_the_zenith_stays_up() {
+    let (lat, lst) = site();
+    // looking at an object 60 degrees below the horizon is possible (it used to stop at -10)
+    let mut v = horizon_view(200.0, -60.0, 50.0, lat, lst);
+    let (alt, _) = v.centre_altaz(lat, lst);
+    assert!(
+        (alt.to_degrees() + 60.0).abs() < 1e-9,
+        "alt {}",
+        alt.to_degrees()
+    );
+    assert!(v.roll_deg(lat, lst).abs() < 1e-6);
+    // drag far up the screen: the view looks down and stops short of the nadir, never over it
+    for _ in 0..60 {
+        let a = v.unproject(200.0, 150.0);
+        v.drag_to(a, 200.0, 5.0);
+        assert!(v.roll_deg(lat, lst).abs() < 1e-6);
+    }
+    let (alt, _) = v.centre_altaz(lat, lst);
+    assert!(
+        alt >= ALT_MIN - 1e-12 && alt < -80f64.to_radians(),
+        "alt {}",
+        alt.to_degrees()
+    );
+    // sideways at the nadir still turns the azimuth around the vertical
+    let (_, az0) = v.centre_altaz(lat, lst);
+    let a = v.unproject(300.0, 150.0);
+    v.drag_to(a, 100.0, 150.0);
+    let (_, az1) = v.centre_altaz(lat, lst);
+    assert!(((az1 - az0 + PI).rem_euclid(2.0 * PI) - PI).abs() > 0.3);
+    assert!(v.roll_deg(lat, lst).abs() < 1e-6);
+}
+
+proptest! {
+    #[test]
+    fn zenith_stays_up_for_any_pan_and_tilt_including_below_the_horizon(az in 0.0..360.0f64, alt in -89.0..89.0f64, fov in 5.0..120.0f64, lat in -80.0..80.0f64, lst in 0.0..360.0f64,
+            drags in prop::collection::vec((0.0..400.0f64, 0.0..300.0f64, 0.0..400.0f64, 0.0..300.0f64), 1..20)) {
+        let (lat, lst) = (lat.to_radians(), lst.to_radians());
+        let mut v = horizon_view(az, alt, fov, lat, lst);
+        for (x, y, tx, ty) in drags {
+            let a = v.unproject(x, y);
+            v.drag_to(a, tx, ty);
+            prop_assert!(v.roll_deg(lat, lst).abs() < 1e-6);
+            let (alt, _) = v.centre_altaz(lat, lst);
+            prop_assert!((ALT_MIN - 1e-12..=ALT_MAX + 1e-12).contains(&alt));
+        }
+    }
+}
+
+#[test]
+fn a_time_step_moves_the_objects_and_not_the_horizon() {
+    let (lat, lst) = site();
+    let mut v = horizon_view(150.0, 20.0, 60.0, lat, lst);
+    // a star, and a point on the horizon (alt 0, az 160) that is on screen
+    let (sra, sdec) = (lst + 0.1, 0.2);
+    let star0 = v.project(sra, sdec).unwrap();
+    let (hra, hdec) = altaz_to_eq(0.0, 160f64.to_radians(), lat, lst);
+    let hor0 = v.project(hra, hdec).unwrap();
+    // a quarter of an hour passes: the sidereal time advances by 3.76 degrees
+    let lst2 = lst + 3.76f64.to_radians();
+    v.set_site(lat, lst2);
+    let star1 = v.project(sra, sdec).unwrap();
+    let (hra2, hdec2) = altaz_to_eq(0.0, 160f64.to_radians(), lat, lst2);
+    let hor1 = v.project(hra2, hdec2).unwrap();
+    assert!(
+        (hor1.0 - hor0.0).hypot(hor1.1 - hor0.1) < 1e-6,
+        "the horizon moved: {hor0:?} -> {hor1:?}"
+    );
+    assert!(
+        (star1.0 - star0.0).hypot(star1.1 - star0.1) > 5.0,
+        "the star did not move: {star0:?} -> {star1:?}"
+    );
+    // and the centre keeps its altitude and azimuth
+    let (alt, az) = v.centre_altaz(lat, lst2);
+    assert!((alt.to_degrees() - 20.0).abs() < 1e-9 && (az.to_degrees() - 150.0).abs() < 1e-9);
+}

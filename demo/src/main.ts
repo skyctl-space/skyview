@@ -66,7 +66,10 @@ function showTime(d: { time_ms: number | null; live: boolean; lst_deg: number | 
   renderAltitude();
 }
 sky.addEventListener('sky-time', (e) => showTime(e.detail));
-sky.addEventListener('sky-time', () => { const i = S.selected; if (i && (i.kind === 'satellite' || i.kind === 'comet')) { S.selected = sky.info(i.id); renderCard(); } });
+sky.addEventListener('sky-time', () => { const i = S.selected; if (i && (i.kind === 'satellite' || i.kind === 'comet' || i.kind === 'body')) { S.selected = sky.info(i.id); renderCard(); } });
+// The sky is level (ADR 0020): a place or a time that arrives after the view was set keeps the altitude and azimuth, so the opening look
+// (the ra, dec and fov attributes, with the mount in the middle) is set again once the site is known.
+function keepOpeningView() { const g = (a: string, d: number) => (sky.hasAttribute(a) ? Number(sky.getAttribute(a)) : d); sky.setView(g('ra', 60), g('dec', 20), g('fov', 60)); }
 function applySite() {
   const lat = num('s-lat'), lon = num('s-lon'), t = timeMs();
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90) return;
@@ -91,7 +94,7 @@ function renderCard() {
   $('c-name').textContent = nameOf(i) || (i.kind === 'star' ? starDesignation(i.id) : 'Unnamed');
   $('c-sub').textContent = i.names.filter((n) => n !== nameOf(i)).slice(0, 4).join(' · ') || '';
   const add = (k: string, v: string) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; facts.append(dt, dd); };
-  add('Kind', i.kind === 'object' ? TYPES[i.type_code ?? 0] ?? 'Other' : i.kind === 'star' ? 'Star' : i.kind === 'satellite' ? 'Satellite' : i.kind === 'comet' ? 'Comet' : 'Constellation');
+  add('Kind', i.kind === 'object' ? TYPES[i.type_code ?? 0] ?? 'Other' : i.kind === 'star' ? 'Star' : i.kind === 'satellite' ? 'Satellite' : i.kind === 'comet' ? 'Comet' : i.kind === 'body' ? (i.body_kind === 'sun' ? 'Sun' : i.body_kind === 'moon' ? 'Moon' : 'Planet') : 'Constellation');
   if (i.mag != null && i.mag < 90) add(i.kind === 'comet' ? 'Magnitude (estimate)' : 'Magnitude', i.mag.toFixed(1));
   if (i.kind === 'satellite' || i.kind === 'comet') {
     add('Elements epoch', `${i.epoch ?? ''}${i.age_days != null ? ` (${Math.abs(i.age_days).toFixed(1)} days ${i.age_days < 0 ? 'ahead' : 'old'})` : ''}`);
@@ -238,6 +241,7 @@ function moveItem(k: number, d: number) {
 function hostIdOfSelected(): { id: string; label: string } | null {
   const i = S.selected; if (!i) return null;
   if (i.kind === 'star') return { id: `star:${i.id}`, label: nameOf(i) || starDesignation(i.id) };
+  if (i.kind === 'body') return { id: `body:${nameOf(i)}`, label: nameOf(i) };
   if (i.kind !== 'object') return null;
   const u = LST.objects.find((o) => o.name === nameOf(i) && Math.abs(o.ra_deg - i.ra_deg) < 1e-6 && Math.abs(o.dec_deg - i.dec_deg) < 1e-6);
   if (u) return { id: u.id, label: u.name };
@@ -387,17 +391,8 @@ function syncLayerUI() {
   const r = $<HTMLInputElement>('l-mag'); r.disabled = auto; if (!auto) r.value = String(st.mag_limit);
   $('l-mag-out').textContent = auto ? 'auto' : `${st.mag_limit}`;
 }
-function setLayers(o: SkyLayers) { sky.layers = o; saveLayers(); syncLayerUI(); applyViewMode(); }
-// ---- the view: with the landscape on the ground stays level (horizon view); "sky-fixed" is the chart, north up. Remembered by the demo only ----
-const VIEW_KEY = 'skyview-demo-view';
-const VIEW = { skyFixed: (() => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) ?? '{}').skyFixed === true; } catch { return false; } })() };
-function applyViewMode() {
-  const want = !VIEW.skyFixed && sky.layers.landscape ? 'horizon' : 'sky';
-  if (sky.viewMode !== want) sky.viewMode = want;
-  $<HTMLInputElement>('v-skyfixed').checked = VIEW.skyFixed;
-  $('v-note').textContent = want === 'horizon' ? 'Horizon view: the ground stays level; drag to turn and tilt.' : VIEW.skyFixed ? 'Sky-fixed: north is up.' : 'Sky-fixed: north is up (the landscape layer is off).';
-}
-$('v-skyfixed').onchange = () => { VIEW.skyFixed = $<HTMLInputElement>('v-skyfixed').checked; try { localStorage.setItem(VIEW_KEY, JSON.stringify(VIEW)); } catch { /* nothing to remember */ } applyViewMode(); };
+function setLayers(o: SkyLayers) { sky.layers = o; saveLayers(); syncLayerUI(); }
+// the ground is always kept level (ADR 0020): there is no view mode to choose, so the demo has nothing to remember about it
 function buildLayerUI() {
   defs = sky.layerDefs;
   const box = $('l-groups');
@@ -574,7 +569,7 @@ addEventListener('online', setOnline); addEventListener('offline', setOnline);
 // ---- start ----
 applyTheme(); applyField(); applySite(); setMount(S.mount.ra, S.mount.dec); renderCard();
 void loadLandscapes();
-sky.ready.then(() => { defs = sky.layerDefs; sky.layers = { ...demoDefaults(), ...loadLayers() }; buildLayerUI(); applySite(); applyViewMode(); });
+sky.ready.then(() => { defs = sky.layerDefs; sky.layers = { ...demoDefaults(), ...loadLayers() }; buildLayerUI(); applySite(); keepOpeningView(); });
 
 // the state export tests read: what the host knows, not pixels
 (window as unknown as { demoState: () => unknown }).demoState = () => ({
@@ -583,7 +578,7 @@ sky.ready.then(() => { defs = sky.layerDefs; sky.layers = { ...demoDefaults(), .
   fov: sky.getView().fov_deg, view: sky.getView(), pack: S.pack && { synthetic: S.pack.synthetic, stars: S.pack.stars, objects: S.pack.objects, constellations: S.pack.constellations },
   site: { lat: num('s-lat'), lon: num('s-lon'), time: $<HTMLInputElement>('s-time').value },
   layers: sky.layers,
-  viewMode: { mode: sky.viewMode, skyFixed: VIEW.skyFixed },
+  viewMode: { mode: sky.viewMode },
   landscape: { choice: LS.choice, note: LS.note, loaded: LS.loaded, ...sky.landscape },
   sky: sky.getState(),
   lists: { objects: LST.objects.map((o) => ({ id: o.id, name: o.name, ra_deg: o.ra_deg, dec_deg: o.dec_deg })), list: LST.list.slice(), next: listNext ?? 0, path: LST.path },

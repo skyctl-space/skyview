@@ -319,6 +319,31 @@ fn the_draw_list_json_is_stable_and_conforms_to_the_golden() {
     );
 }
 
+/// The same scene seen as the element sees it (ADR 0020): a level horizon view at the scene's site, looking at the same point. The
+/// browser test `the browser draws the same stars as the native core` compares the wasm build against this file.
+#[test]
+fn the_horizon_draw_list_json_conforms_to_its_golden() {
+    let s = scene();
+    let mut v = View::new(320.0, 240.0);
+    v.set_frame(Frame::Horizon {
+        lat: s.lat,
+        lst: s.lst,
+    });
+    v.set_fov_deg(70.0);
+    let json = build_draw_list(&s, &v, &Theme::default(), &tw).to_json();
+    let path = format!(
+        "{}/tests/golden/drawlist_horizon_wide.json",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    if std::env::var("UPDATE_GOLDEN").is_ok() {
+        std::fs::write(&path, &json).unwrap();
+    }
+    assert_eq!(
+        json,
+        std::fs::read_to_string(&path).expect("run with UPDATE_GOLDEN=1")
+    );
+}
+
 // ---- the Moon's phase: the lit polygon and the bright limb's screen direction ----
 
 fn polygon_area(p: &[[f64; 2]]) -> f64 {
@@ -450,4 +475,40 @@ fn the_bright_limb_stays_right_in_a_horizon_view() {
         (b + FRAC_PI_2).abs() > 0.1,
         "north is no longer straight up in the east: the sky is turned"
     );
+}
+
+#[test]
+fn search_finds_the_sun_the_moon_and_the_planets_by_name_and_alias_and_info_answers() {
+    let mut s = Scene::synthetic();
+    s.bodies = serde_json::from_str(r#"[{"id":1,"name":"Sun","kind":"sun","ra_deg":257.0,"dec_deg":-23.4,"size_deg":0.53},{"id":2,"name":"Moon","kind":"moon","ra_deg":57.3,"dec_deg":17.2,"size_deg":0.52,"phase":0.4},{"id":6,"name":"Jupiter","kind":"planet","ra_deg":58.0,"dec_deg":17.4,"size_deg":0.0137}]"#).unwrap();
+    for (q, label, kind_id) in [
+        ("Moon", "Moon", 2),
+        ("moon", "Moon", 2),
+        ("Luna", "Moon", 2),
+        ("Jupiter", "Jupiter", 6),
+        ("jup", "Jupiter", 6),
+        ("Sun", "Sun", 1),
+        ("Sol", "Sun", 1),
+    ] {
+        let h = s.search(q, 5);
+        let h = h.first().unwrap_or_else(|| panic!("{q}: nothing found"));
+        assert_eq!(
+            (h.kind, h.label.as_str(), h.id),
+            ("body", label, BODY_ID_BASE + kind_id),
+            "{q}"
+        );
+    }
+    // the position is the body's own (so it follows the time the component fed it)
+    let m = &s.search("Moon", 1)[0];
+    assert_eq!((m.ra_deg, m.dec_deg), (57.3, 17.2));
+    s.bodies[1].ra_deg = 80.0;
+    assert_eq!(s.search("Moon", 1)[0].ra_deg, 80.0);
+    // a planet the host did not feed is not found; no bodies, no hits
+    assert!(s.search("Neptune", 5).iter().all(|h| h.kind != "body"));
+    let info = s.info(BODY_ID_BASE + 2).unwrap();
+    assert_eq!(info["kind"], "body");
+    assert_eq!(info["host_id"], "body:Moon");
+    assert_eq!(info["names"][0], "Moon");
+    assert!((info["major_arcmin"].as_f64().unwrap() - 31.2).abs() < 1e-9);
+    assert_eq!(s.resolve_host_id("body:Moon"), Some(BODY_ID_BASE + 2));
 }

@@ -1,6 +1,6 @@
 # 0013. Horizon view: the ground stays level
 
-- Status: Accepted
+- Status: Accepted (items 1 and 7 superseded by [0020](0020-the-ground-is-always-level-and-bodies-are-searchable.md): the horizon view is the only one)
 - Date: 2026-12-16
 
 ## Context

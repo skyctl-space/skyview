@@ -1,5 +1,5 @@
 //! Search by name or identifier ("M13", "NGC 224", "Vega", "Orion") and the info of one object, as plain data for a host.
-use crate::{Scene, CON_ID_BASE, DSO_ID_BASE, USER_ID_BASE};
+use crate::{Scene, BODY_ID_BASE, CON_ID_BASE, DSO_ID_BASE, USER_ID_BASE};
 use serde_json::{json, Value};
 
 #[derive(Clone, Debug, PartialEq)]
@@ -116,6 +116,33 @@ impl Scene {
                 ));
             }
         }
+        // the Sun, the Moon and the planets, computed by the component or fed by the host (`scene.bodies` holds whichever is in
+        // force), by name and with the common aliases; ranked ahead of anything else with the same match
+        for b in &self.bodies {
+            let aliases: &[&str] = match b.name.as_str() {
+                "Sun" => &["Sol"],
+                "Moon" => &["Luna"],
+                _ => &[],
+            };
+            let best = std::iter::once(b.name.as_str())
+                .chain(aliases.iter().copied())
+                .filter_map(|n| score(&key(n), &q).map(|s| (s, n)))
+                .min_by_key(|(s, _)| *s);
+            if let Some((sc, n)) = best {
+                found.push((
+                    sc,
+                    -100.0,
+                    SearchHit {
+                        id: BODY_ID_BASE + b.id,
+                        kind: "body",
+                        matched: n.to_string(),
+                        label: b.name.clone(),
+                        ra_deg: b.ra_deg,
+                        dec_deg: b.dec_deg,
+                    },
+                ));
+            }
+        }
         self.moving_search(&q, |sc, t| {
             found.push((
                 sc,
@@ -167,6 +194,13 @@ impl Scene {
                 "id": id, "kind": "object", "names": o.names, "type_code": o.kind, "mag": o.mag,
                 "major_arcmin": o.major_arcmin, "minor_arcmin": o.minor_arcmin, "pa_deg": o.pa_deg,
                 "constellation": o.constellation, "ra_deg": o.ra_deg, "dec_deg": o.dec_deg
+            }));
+        }
+        if (BODY_ID_BASE..DSO_ID_BASE).contains(&id) {
+            let b = self.bodies.iter().find(|b| BODY_ID_BASE + b.id == id)?;
+            return Some(json!({
+                "id": id, "host_id": format!("body:{}", b.name), "kind": "body", "body_kind": b.kind, "names": [b.name],
+                "major_arcmin": b.size_deg * 60.0, "phase": b.phase, "ra_deg": b.ra_deg, "dec_deg": b.dec_deg
             }));
         }
         if id >= CON_ID_BASE {
