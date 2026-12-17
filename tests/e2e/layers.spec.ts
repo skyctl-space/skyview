@@ -133,7 +133,8 @@ test('presets: All on switches every available layer on, Defaults restores the d
   for (const x of d.filter((y) => y.later)) expect(all[x.id], `${x.id} has nothing to draw`).toBe(x.default);
   await page.getByTestId('layers-defaults').click();
   const back = await layers(page);
-  for (const x of d) expect(back[x.id], x.id).toBe(x.default);
+  // Reset to defaults is the demo's defaults: the component's, plus the ground, the meridian and the RA/Dec grid
+  for (const x of d) expect(back[x.id], x.id).toBe(['landscape', 'meridian', 'grid_equatorial'].includes(x.id) ? true : x.default);
 });
 
 test('the star limit: automatic by default, a level when set, null again with the checkbox', async ({ page }) => {

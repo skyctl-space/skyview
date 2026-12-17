@@ -5,7 +5,9 @@ export default defineConfig({
   timeout: 90_000,
   workers: 1,
   reporter: [['list']],
-  use: { baseURL: 'http://127.0.0.1:18411', locale: 'en-US' },
+  // the demo opens with a fuller sky (ground, meridian, RA/Dec grid); the older tests were written against the component's own defaults, so they start
+  // from them (tests/e2e/component-layers.json); site-defaults.spec.ts starts clean and tests the demo's own
+  use: { baseURL: 'http://127.0.0.1:18411', locale: 'en-US', storageState: 'tests/e2e/component-layers.json' },
   webServer: [
     { command: 'python3 scripts/serve.py 18411', url: 'http://127.0.0.1:18411/ping', reuseExistingServer: false, timeout: 20_000 },
     // the packaged demo (scripts/package-demo.sh), served as plain static files, exactly as a Pi or GitHub Pages would

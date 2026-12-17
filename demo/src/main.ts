@@ -295,12 +295,45 @@ $('c-centre').onclick = () => { if (S.selected) sky.setView(S.selected.ra_deg, S
 for (const id of ['s-lat', 's-lon', 's-time']) $(id).addEventListener('input', applySite);
 $('s-now').onclick = () => { $<HTMLInputElement>('s-time').value = new Date().toISOString().slice(0, 16); applySite(); };
 
+// ---- the place: typed, or "Use my location" (one ask, on a press; kept only if the person ticks the box) ----
+const SITE_KEY = 'skyview-demo-site';
+function saveSite() {
+  try { if ($<HTMLInputElement>('s-remember').checked) localStorage.setItem(SITE_KEY, JSON.stringify({ lat: num('s-lat'), lon: num('s-lon') })); else localStorage.removeItem(SITE_KEY); } catch { /* nothing to remember */ }
+}
+try {
+  const o = JSON.parse(localStorage.getItem(SITE_KEY) ?? 'null');
+  if (o && Number.isFinite(o.lat) && Number.isFinite(o.lon) && Math.abs(o.lat) <= 90 && Math.abs(o.lon) <= 180) { $<HTMLInputElement>('s-lat').value = String(o.lat); $<HTMLInputElement>('s-lon').value = String(o.lon); $<HTMLInputElement>('s-remember').checked = true; }
+} catch { /* a bad saved place is ignored */ }
+for (const id of ['s-lat', 's-lon']) $(id).addEventListener('input', saveSite);
+$('s-remember').onchange = saveSite;
+const GEO_MANUAL = ' You can type your latitude and longitude above instead.';
+$('s-geo').onclick = () => {
+  const msgEl = $('s-geo-msg'), btn = $<HTMLButtonElement>('s-geo');
+  if (!('geolocation' in navigator)) { msgEl.textContent = `This browser cannot tell where you are.${GEO_MANUAL}`; return; }
+  if (!window.isSecureContext) { msgEl.textContent = `Your browser only gives a position to a secure page (https).${GEO_MANUAL}`; return; }
+  btn.disabled = true; msgEl.textContent = 'Asking your browser for your position (it may ask you first)...';
+  navigator.geolocation.getCurrentPosition((p) => {
+    btn.disabled = false;
+    const lat = Math.round(p.coords.latitude * 100) / 100, lon = Math.round(p.coords.longitude * 100) / 100;
+    if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) { msgEl.textContent = `The browser gave a position that makes no sense.${GEO_MANUAL}`; return; }
+    $<HTMLInputElement>('s-lat').value = String(lat); $<HTMLInputElement>('s-lon').value = String(lon);
+    applySite(); saveSite();
+    msgEl.textContent = `Using ${lat}, ${lon} (rounded to about a kilometre). ${$<HTMLInputElement>('s-remember').checked ? 'Remembered in this browser.' : 'Not stored: it is gone when you close the page.'}`;
+  }, (e) => {
+    btn.disabled = false;
+    msgEl.textContent = (e.code === 1 ? 'Your browser did not give the position (permission denied).' : e.code === 3 ? 'Finding your position took too long.' : 'Your position is not available now.') + GEO_MANUAL;
+  }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 0 });
+};
+
 // ---- layers ----
 // The component keeps no state outside the page: THIS demo remembers the choice in localStorage; the component never stores anything.
 const STORE = 'skyview-demo-layers';
 const GROUPS: Record<string, string> = { sky: 'Sky', lines: 'Lines', overlays: 'Overlays' };
 const LABELS: Record<string, string> = { landscape: 'Landscape', allsky: 'All-sky pictures', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
 let defs: SkyLayerDef[] = [];
+// The component's own defaults are a contract and stay as they are; THIS demo opens with a fuller sky: the ground, the local meridian and the RA/Dec grid on as well.
+const DEMO_ON = ['landscape', 'meridian', 'grid_equatorial'];
+const demoDefaults = (): Record<string, boolean> => ({ ...Object.fromEntries(defs.map((d) => [d.id, d.default])), ...Object.fromEntries(DEMO_ON.map((k) => [k, true])) });
 function loadLayers(): SkyLayers {
   try { const o = JSON.parse(localStorage.getItem(STORE) ?? '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
 }
@@ -433,7 +466,7 @@ try { const v = localStorage.getItem(CDS_KEY); $<HTMLInputElement>('a-cds').chec
 $('a-cds').onchange = applyCds;
 sky.ready.then(() => { applyLists(); if ($<HTMLInputElement>('a-cds').checked) applyCds(); });
 $('l-all').onclick = () => setLayers(Object.fromEntries(defs.filter((d) => !d.later).map((d) => [d.id, true])));
-$('l-defaults').onclick = () => setLayers({ ...Object.fromEntries(defs.map((d) => [d.id, d.default])), mag_limit: null });
+$('l-defaults').onclick = () => setLayers({ ...demoDefaults(), mag_limit: null });
 $('l-mag-auto').onchange = () => setLayers({ mag_limit: $<HTMLInputElement>('l-mag-auto').checked ? null : num('l-mag') });
 $('l-mag').addEventListener('input', () => setLayers({ mag_limit: num('l-mag') }));
 const layersBtn = $('layers-open');
@@ -477,7 +510,7 @@ addEventListener('online', setOnline); addEventListener('offline', setOnline);
 // ---- start ----
 applyTheme(); applyField(); applySite(); setMount(S.mount.ra, S.mount.dec); renderCard();
 void loadLandscapes();
-sky.ready.then(() => { sky.layers = { ...Object.fromEntries(sky.layerDefs.map((d) => [d.id, d.default])), horizon_fill: false, ...loadLayers() }; buildLayerUI(); applySite(); applyViewMode(); });
+sky.ready.then(() => { defs = sky.layerDefs; sky.layers = { ...demoDefaults(), ...loadLayers() }; buildLayerUI(); applySite(); applyViewMode(); });
 
 // the state export tests read: what the host knows, not pixels
 (window as unknown as { demoState: () => unknown }).demoState = () => ({
