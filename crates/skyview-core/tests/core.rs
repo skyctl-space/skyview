@@ -318,3 +318,136 @@ fn the_draw_list_json_is_stable_and_conforms_to_the_golden() {
         std::fs::read_to_string(&path).expect("run with UPDATE_GOLDEN=1")
     );
 }
+
+// ---- the Moon's phase: the lit polygon and the bright limb's screen direction ----
+
+fn polygon_area(p: &[[f64; 2]]) -> f64 {
+    let n = p.len();
+    (0..n)
+        .map(|i| p[i][0] * p[(i + 1) % n][1] - p[(i + 1) % n][0] * p[i][1])
+        .sum::<f64>()
+        .abs()
+        / 2.0
+}
+
+fn centroid_x(p: &[[f64; 2]]) -> f64 {
+    p.iter().map(|q| q[0]).sum::<f64>() / p.len() as f64
+}
+
+#[test]
+fn the_lit_polygon_has_the_lit_area_and_sits_on_the_limb_side() {
+    let r = 100.0;
+    for &phase in &[0.1, 0.25, 0.5, 0.75, 0.9] {
+        // the bright limb on the right of the screen (angle 0)
+        let p = phase_lit_polygon(0.0, 0.0, r, phase, 0.0);
+        let want = phase * std::f64::consts::PI * r * r;
+        assert!(
+            (polygon_area(&p) - want).abs() / want < 0.01,
+            "phase {phase}"
+        );
+        assert!(centroid_x(&p) > 0.0, "lit on the right, phase {phase}");
+        // turned by 180 degrees (limb on the left) it is lit on the left; by 90 degrees (down the screen) it is lit below
+        let l = phase_lit_polygon(0.0, 0.0, r, phase, std::f64::consts::PI);
+        assert!(centroid_x(&l) < 0.0, "lit on the left, phase {phase}");
+        let d = phase_lit_polygon(0.0, 0.0, r, phase, std::f64::consts::FRAC_PI_2);
+        assert!(
+            d.iter().map(|q| q[1]).sum::<f64>() > 0.0,
+            "lit below, phase {phase}"
+        );
+    }
+    // a quarter is a half disc: the terminator is a straight line through the centre
+    let q = phase_lit_polygon(0.0, 0.0, r, 0.5, 0.0);
+    assert!(
+        q.iter().all(|p| p[0] > -1e-9),
+        "first quarter: nothing past the centre line"
+    );
+    // a crescent stays inside the half disc on its side; a gibbous Moon reaches past the centre line
+    let c = phase_lit_polygon(0.0, 0.0, r, 0.2, 0.0);
+    assert!(c.iter().all(|p| p[0] > -1e-9));
+    let g = phase_lit_polygon(0.0, 0.0, r, 0.8, 0.0);
+    assert!(g.iter().any(|p| p[0] < -10.0));
+    // whole or dark: nothing to draw
+    assert!(phase_lit_polygon(0.0, 0.0, r, 1.0, 0.0).is_empty());
+    assert!(phase_lit_polygon(0.0, 0.0, r, 0.0, 0.0).is_empty());
+}
+
+fn moon(ra_deg: f64, dec_deg: f64, phase: f64, limb: Option<f64>) -> Scene {
+    let mut s = Scene::synthetic();
+    s.bodies = vec![Body {
+        id: 1,
+        name: "Moon".into(),
+        kind: "moon".into(),
+        ra_deg,
+        dec_deg,
+        size_deg: 0.52,
+        phase,
+        limb_deg: limb,
+    }];
+    s
+}
+
+fn limb_px(v: &View, s: &Scene) -> Option<f64> {
+    let dl = build_draw_list(s, v, &Theme::default(), &|t, px| tw(t, px));
+    assert_eq!(dl.bodies.len(), 1);
+    dl.bodies[0].limb_px
+}
+
+#[test]
+fn the_bright_limb_follows_the_view() {
+    use std::f64::consts::{FRAC_PI_2, PI};
+    let mut v = View::new(400.0, 400.0);
+    v.set_fov_deg(10.0);
+    v.set_centre_eq(80f64.to_radians(), 10f64.to_radians());
+    let at = |limb: f64| limb_px(&v, &moon(80.0, 10.0, 0.3, Some(limb))).unwrap();
+    // north is up the screen, east to the left, so west (position angle 270) is to the right
+    assert!((at(0.0) + FRAC_PI_2).abs() < 0.02, "north up");
+    assert!(at(270.0).abs() < 0.02, "west right");
+    assert!((at(90.0).abs() - PI).abs() < 0.02, "east left");
+    assert!((at(180.0) - FRAC_PI_2).abs() < 0.02, "south down");
+    // no limb from the host: nothing to orient
+    assert!(limb_px(&v, &moon(80.0, 10.0, 0.3, None)).is_none());
+}
+
+#[test]
+fn the_bright_limb_stays_right_in_a_horizon_view() {
+    use std::f64::consts::FRAC_PI_2;
+    let (lat, lst) = (45f64.to_radians(), 1.0f64);
+    let mut v = View::new(400.0, 400.0);
+    v.set_frame(Frame::Horizon { lat, lst });
+    v.set_fov_deg(10.0);
+    // the Moon on the meridian, south of the zenith: looking south, west is on the right and the zenith is up
+    let (alt, az) = (30f64.to_radians(), std::f64::consts::PI);
+    v.set_centre_altaz(alt, az, lat, lst);
+    let (ra, dec) = altaz_to_eq(alt, az, lat, lst);
+    let s = moon(ra.to_degrees(), dec.to_degrees(), 0.3, Some(270.0));
+    assert!(
+        limb_px(&v, &s).unwrap().abs() < 0.02,
+        "west is to the right"
+    );
+    let s = moon(ra.to_degrees(), dec.to_degrees(), 0.3, Some(0.0));
+    assert!(
+        (limb_px(&v, &s).unwrap() + FRAC_PI_2).abs() < 0.02,
+        "north (up toward the zenith) is up"
+    );
+    // the same Moon in the east, looking east: the celestial north pole is to the left of "up", so the limb
+    // that faced west (the lit side of a waxing Moon, away from the setting Sun) turns with the sky
+    let az_e = FRAC_PI_2;
+    v.set_centre_altaz(alt, az_e, lat, lst);
+    let (ra, dec) = altaz_to_eq(alt, az_e, lat, lst);
+    let a = limb_px(
+        &v,
+        &moon(ra.to_degrees(), dec.to_degrees(), 0.3, Some(270.0)),
+    )
+    .unwrap();
+    let b = limb_px(&v, &moon(ra.to_degrees(), dec.to_degrees(), 0.3, Some(0.0))).unwrap();
+    // the two directions stay a quarter turn apart (north then west is a right angle on screen) and differ from the south case
+    let d = (a - b).rem_euclid(2.0 * std::f64::consts::PI);
+    assert!(
+        (d - FRAC_PI_2).abs() < 0.05 || (d - 3.0 * FRAC_PI_2).abs() < 0.05,
+        "d {d}"
+    );
+    assert!(
+        (b + FRAC_PI_2).abs() > 0.1,
+        "north is no longer straight up in the east: the sky is turned"
+    );
+}

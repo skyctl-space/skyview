@@ -1,7 +1,7 @@
 //! A1: our own WebGL2 renderer through web-sys. Stars are point sprites with a per-vertex colour (one draw call), lines are
 //! GL_LINES / strips; bodies, selection, crosshair and text go to a 2D canvas laid over the GL canvas (the browser's text
 //! engine with the host's web font: sharper than a glyph atlas for 9 px labels and no atlas code to maintain).
-use skyview_core::{DrawList, MarkKind};
+use skyview_core::{phase_lit_polygon, DrawList, MarkKind};
 use wasm_bindgen::prelude::*;
 use web_sys::{
     CanvasRenderingContext2d, HtmlCanvasElement, WebGl2RenderingContext as GL, WebGlProgram,
@@ -487,23 +487,23 @@ impl GlRenderer {
         let _ = c.set_transform(self.dpr, 0.0, 0.0, self.dpr, 0.0, 0.0);
         c.clear_rect(0.0, 0.0, dl.w, dl.h);
         for b in &dl.bodies {
+            let lit = match b.limb_px {
+                Some(l) => phase_lit_polygon(b.x, b.y, b.r, b.phase, l),
+                None => Vec::new(),
+            };
+            c.set_global_alpha(if lit.is_empty() { 1.0 } else { 0.22 });
             c.set_fill_style_str(&rgb(t.body));
             c.begin_path();
             let _ = c.arc(b.x, b.y, b.r, 0.0, std::f64::consts::TAU);
             c.fill();
-            if b.phase < 0.999 {
-                c.set_fill_style_str(&format!(
-                    "rgba({},{},{},0.85)",
-                    t.background[0], t.background[1], t.background[2]
-                ));
+            c.set_global_alpha(1.0);
+            if let Some((first, rest)) = lit.split_first() {
                 c.begin_path();
-                let _ = c.arc(
-                    b.x + b.r * (1.0 - b.phase) * 1.6,
-                    b.y,
-                    b.r,
-                    0.0,
-                    std::f64::consts::TAU,
-                );
+                c.move_to(first[0], first[1]);
+                for q in rest {
+                    c.line_to(q[0], q[1]);
+                }
+                c.close_path();
                 c.fill();
             }
         }
