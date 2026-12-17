@@ -464,6 +464,14 @@ async function loadLandscapes() {
     $('cr-landscapes').replaceChildren(...LS.list.map((l) => { const li = document.createElement('li'), a = document.createElement('a'); const h = httpsOnly(l.url); if (h) a.href = h; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l.name; const t = document.createElement('a'); t.href = `landscapes/${l.license_file}`; t.target = '_blank'; t.rel = 'noopener noreferrer'; t.textContent = l.license_file; li.append(`${l.attribution} [${l.spdx}] `, a, ' ', t); return li; }));
   } catch { /* the demo works without them */ }
 }
+// The sky picture, one look (ADR 0016, addendum): the pack's Gaia map at a wide field, its dim sky darkened so it is not grey, which
+// eases into the DSS2 colour tiles as the field narrows (between 40 and 15 degrees; their dim parts a little lifted on the way, so the
+// two are close in brightness where they cross). The Gaia map alone where the colour pack is absent.
+const FADE = { from: 40, to: 15 };
+function skyLook() {
+  sky.setSurveyLook(0, { gamma: 1.5, gain: 0.8, far: { gain: 1 }, from: 60, to: 25 });
+  sky.setSurveyLook(1, { far: { opacity: 0, gamma: 0.72 }, ...FADE });
+}
 // The sky picture: the DSS2 colour pack (a separate folder, `colour/`, with its own licence and manifest; ADR 0016 addendum) where it
 // is there, else the data pack's own Gaia tiles. Everything comes from this page's own server: no request goes anywhere else. The
 // component's host survey (`addSurvey`) asks for one tile file at a time, only for what the screen shows.
@@ -484,7 +492,8 @@ async function loadSky() {
   let colour: ColourPack | null = null;
   try { const r = await fetch('colour/manifest.json'); if (r.ok) colour = await r.json() as ColourPack; } catch { /* no colour pack */ }
   await sky.ready;
-  if (colour?.format === 'skyview-colour-tiles') { sky.setAttribute('no-images', ''); addColour(colour); }   // the Gaia tiles are not downloaded then
+  if (colour?.format === 'skyview-colour-tiles') { addColour(colour); }
+  skyLook();
   sky.setAttribute('pack-base', 'pack/');
 }
 // what earlier versions of this page kept for the online pictures

@@ -24,6 +24,10 @@ export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | '
 /** What a tap or long press found: the object under the finger, or the empty sky point (then `id` and `host_id` are null). */
 export interface SkyPick { host_id: string | null; id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
 export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: number; mode?: 'horizon' | 'sky'; az_deg?: number; alt_deg?: number; roll_deg?: number }
+/** Blended over what is under with `opacity`, colours raised to `gamma` (above 1 darkens the dim parts) and multiplied by `gain`. */
+export interface SkyTone { opacity?: number; gamma?: number; gain?: number }
+/** A tone, or two that change with the field: `far` at `from` degrees wide and wider, the outer values at `to` and narrower. */
+export interface SkySurveyLook extends SkyTone { far?: SkyTone; from?: number; to?: number }
 /** `sky-survey-state`: a host survey's source failed (`unavailable`, with the reason) or works again (`ok`). Fired once per change, not per tile. */
 export interface SkySurveyState { survey: number; state: 'unavailable' | 'ok'; message?: string }
 export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
@@ -82,6 +86,8 @@ export class SkyViewElement extends HTMLElement {
   /** Add a survey of HiPS-style tiles; `source(order, npix)` resolves to an ImageBitmap, Blob, bytes or null. Ids 1..255 (0 is the pack's). */
   addSurvey(def: SkySurvey, source: (order: number, npix: number) => Promise<ImageBitmap | Blob | Uint8Array | null>): void;
   removeSurvey(id: number): void;
+  /** How a survey's pictures are shown (id 0: the pack's own). */
+  setSurveyLook(id: number, look: SkySurveyLook): void;
   readonly tileStats: { ready: number; fading: number; memory_bytes: number; drawn: number; finest_drawn: number } | null;
   /** The observation list: host ids in order, an optional path between them, the index of the next target. */
   setList(list: { ids: string[]; path?: boolean; next?: number | null }): void;

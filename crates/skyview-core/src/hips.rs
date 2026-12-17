@@ -42,6 +42,49 @@ pub const ASK_FINER: i32 = 1;
 /// A tile pixel may be this many screen pixels before the next order is wanted (a little blur is fine, and a high order costs).
 pub const SHARPNESS: f64 = 1.25;
 
+/// How a survey's pictures are shown: blended over what is under with `opacity`, the colours raised to `gamma` (above 1 darkens the
+/// dim parts, below 1 lifts them) and multiplied by `gain`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tone {
+    pub opacity: f64,
+    pub gamma: f64,
+    pub gain: f64,
+}
+impl Default for Tone {
+    fn default() -> Self {
+        Tone {
+            opacity: 1.0,
+            gamma: 1.0,
+            gain: 1.0,
+        }
+    }
+}
+
+/// A survey's look, which may change with the field of view: `far` at `from_deg` wide and wider, `near` at `to_deg` and narrower,
+/// eased between (no step anywhere, whoever changed the view). Equal tones: the same look at every field.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SurveyLook {
+    pub far: Tone,
+    pub near: Tone,
+    pub from_deg: f64,
+    pub to_deg: f64,
+}
+impl SurveyLook {
+    pub fn at(&self, fov_deg: f64) -> Tone {
+        if self.from_deg <= self.to_deg {
+            return self.near;
+        }
+        let x = ((self.from_deg - fov_deg) / (self.from_deg - self.to_deg)).clamp(0.0, 1.0);
+        let t = x * x * (3.0 - 2.0 * x);
+        let mix = |a: f64, b: f64| a + (b - a) * t;
+        Tone {
+            opacity: mix(self.far.opacity, self.near.opacity),
+            gamma: mix(self.far.gamma, self.near.gamma),
+            gain: mix(self.far.gain, self.near.gain),
+        }
+    }
+}
+
 /// A tile on the screen: `(n + 1)^2` points, row `b` of column `a` at `pts[b * (n + 1) + a]`, the tile's `(u, v) = (a / n, b / n)`
 /// of `healpix::pix_point`; the texture coordinate of that vertex is `(s, t) = (v, u)` (the picture's column runs along `v`, its
 /// row along `u`). `alpha` fades a tile in over its parent.
@@ -57,6 +100,11 @@ pub struct TileDraw {
     pub feather: [bool; 4],
     /// light to add (see `Survey::overlay`), not a picture to replace the ground with
     pub overlay: bool,
+    /// the survey's look at this field
+    pub tone: Tone,
+    /// a see-through survey: each pixel is blended ONCE (these tiles come finest first, and a parent must not show through its
+    /// child a second time)
+    pub once: bool,
 }
 
 /// The visibility (0 to 1) of mesh vertex `(a, b)` of a tile with `n` cells a side, given its feathered edges.
@@ -234,10 +282,19 @@ fn push_tile(
                 alpha: (a as f64).clamp(0.0, 1.0),
                 feather,
                 overlay: false,
+                tone: Tone::default(),
+                once: false,
             });
         }
     }
     complete
+}
+
+fn tone_of(scene: &Scene, view: &View, survey: u8) -> Tone {
+    scene
+        .looks
+        .get(&survey)
+        .map_or_else(Tone::default, |l| l.at(view.fov_deg()))
 }
 
 /// What to draw this frame, bottom first (a coarse ancestor, then the finer tiles over it, then the overlays).
@@ -255,6 +312,11 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
         if ideal_order(view, s.tile_w) + (KEEP_FINER as i32) < s.order_min as i32 {
             continue;
         }
+        let tone = tone_of(scene, view, s.id);
+        if tone.opacity <= 0.0 {
+            continue;
+        }
+        let see_through = !s.overlay && tone.opacity < 1.0;
         let order = chosen_order(view, s);
         if s.overlay {
             // the finest ready tile of each place, light only: no parent under it (it would add twice), no feathered edge (it is
@@ -311,6 +373,8 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
                         alpha: (a as f64).clamp(0.0, 1.0),
                         feather: [false; 4],
                         overlay: true,
+                        tone,
+                        once: false,
                     });
                 }
             }
@@ -341,7 +405,12 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
                 let Some(&a) = scene.tiles_ready.get(&key) else {
                     continue;
                 };
-                if rank == 0 && key.1 as u32 == order && a >= 0.999 && ideal <= order as i32 {
+                if !see_through
+                    && rank == 0
+                    && key.1 as u32 == order
+                    && a >= 0.999
+                    && ideal <= order as i32
+                {
                     fine_sharp = fine_sharp.max(s.order_max);
                 }
                 let complete = push_tile(scene, view, s, key, a, &mut drawn, &mut layer);
@@ -374,6 +443,18 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
             push_tile(scene, view, s, key, a, &mut drawn, &mut layer);
         }
         layer.sort_by_key(|t| t.key.1);
+        if see_through {
+            layer.reverse();
+        }
+        for t in &mut layer {
+            t.tone = tone;
+            if see_through {
+                // one blend a pixel: nothing under a tile of this survey is there to fade into
+                t.once = true;
+                t.alpha = 1.0;
+                t.feather = [false; 4];
+            }
+        }
         out.extend(layer);
     }
     out.truncate(MAX_DRAWN);
@@ -387,7 +468,9 @@ pub fn missing(scene: &Scene, view: &View, cap: usize) -> Vec<TileKey> {
     let mut out: Vec<(u8, usize, TileKey)> = Vec::new();
     let mut seen: HashSet<TileKey> = HashSet::new();
     for s in &scene.surveys {
-        if ideal_order(view, s.tile_w) + ASK_FINER < s.order_min as i32 {
+        if ideal_order(view, s.tile_w) + ASK_FINER < s.order_min as i32
+            || tone_of(scene, view, s.id).opacity <= 0.0
+        {
             continue;
         }
         let order = chosen_order(view, s);

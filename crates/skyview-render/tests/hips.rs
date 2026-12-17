@@ -225,3 +225,57 @@ fn the_edge_of_a_detailed_region_melts_into_the_coarse_picture() {
     );
     golden("hips_boundary", &img);
 }
+
+#[test]
+fn a_see_through_survey_is_blended_once_a_pixel_and_fades_with_the_field() {
+    let grey = |v: u8| RgbImage {
+        w: 4,
+        h: 4,
+        data: vec![v; 48],
+    };
+    let r = CpuRenderer::new();
+    let mut s = scene(3, 3);
+    s.surveys.push(Survey {
+        id: 1,
+        order_min: 0,
+        order_max: 3,
+        tile_w: 64,
+        overlay: false,
+    });
+    for o in 0..=3u32 {
+        for p in 0..healpix::npix(o) {
+            s.tiles_ready.insert((1, o as u8, p as u32), 1.0);
+        }
+    }
+    let half = Tone {
+        opacity: 0.0,
+        ..Tone::default()
+    };
+    s.looks.insert(
+        1,
+        SurveyLook {
+            far: half,
+            near: Tone::default(),
+            from_deg: 60.0,
+            to_deg: 30.0,
+        },
+    );
+    let store = |dl: &DrawList| -> TileStore {
+        dl.tiles
+            .iter()
+            .map(|t| (t.key, grey(if t.key.0 == 0 { 100 } else { 200 })))
+            .collect()
+    };
+    let at = |fov: f64| {
+        let dl = draw(&s, &view(fov));
+        let img = r.render_with_tiles(&dl, &store(&dl));
+        (img.rgba[0], dl)
+    };
+    let (far, dl) = at(70.0);
+    assert!(dl.tiles.iter().all(|t| t.key.0 == 0));
+    assert_eq!(far, 100);
+    let (mid, dl) = at(45.0);
+    assert!(dl.tiles.iter().any(|t| t.once));
+    assert!((149..=151).contains(&mid), "{mid}");
+    assert_eq!(at(20.0).0, 200);
+}

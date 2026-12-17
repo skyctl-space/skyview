@@ -78,6 +78,8 @@ export class SkyViewElement extends HTMLElement {
     this.addEventListener('wheel', (e) => { e.preventDefault(); this.#sv.wheel(e.deltaY, ...o(e)); }, { passive: false });
     for (const a of SkyViewElement.observedAttributes) if (this.hasAttribute(a)) this.attributeChangedCallback(a, null, this.getAttribute(a));
     if (this.#hostBodies) { try { this.#sv.set_bodies(JSON.stringify(this.#bodies)); } catch (e) { this.#bodies = []; this.#hostBodies = false; console.warn('<sky-view> bodies dropped:', e?.message ?? e); } }
+    for (const a of this.#looks.values()) this.#sv.set_survey_look(...a);
+    this.#looks.clear();
     this.#applyTheme();
     if (this.#site) { try { this.#sv.set_site(...this.#site); } catch (e) { this.#site = null; console.warn('<sky-view> setSite dropped:', e?.message ?? e); } }
     if (this.#satellites) { try { this.#sv.set_satellites(this.#satellites); } catch (e) { this.#satellites = null; console.warn('<sky-view> setSatellites dropped:', e?.message ?? e); } }
@@ -124,11 +126,19 @@ export class SkyViewElement extends HTMLElement {
   }
   // ---- all-sky tiles (ADR 0016): the host (or the pack) supplies pictures, the core says which. No fetch code here. ----
   #lastLoopError = '';
-  #surveyState = new Map(); #packTiles = false; #surveys = new Map(); #tilePending = new Set(); #tileFailed = new Map(); #tileLast = 0;
+  #looks = new Map(); #surveyState = new Map(); #packTiles = false; #surveys = new Map(); #tilePending = new Set(); #tileFailed = new Map(); #tileLast = 0;
   /** Add a survey of HiPS-style tiles: `def` = {id (1..255), order_min, order_max, tile_w}; `source(order, npix)` returns a Promise of
    * an ImageBitmap, a Blob, bytes, or null when the tile does not exist. The host does the fetching (and any cache); a failed tile is
    * not asked for again for 30 s, at most 6 are in flight. The pack's own offline survey is id 0. */
   addSurvey(def, source) { this.#surveys.set(def.id, { def, source }); this.#syncSurveys(); }
+  /** How a survey is shown (0: the pack's own): `{opacity, gamma, gain}`; with `far: {..}, from, to` it is `far` at `from` degrees of
+   * field and wider and eases into the values above at `to` and narrower. A missing number is 1. Throws on a non-finite one. */
+  setSurveyLook(id, look) {
+    const near = { opacity: 1, gamma: 1, gain: 1, ...look }, far = { ...near, ...look?.far };
+    const a = [id, far.opacity, far.gamma, far.gain, near.opacity, near.gamma, near.gain, look?.from ?? 0, look?.to ?? 0];
+    if (a.some((v) => !Number.isFinite(v))) throw new TypeError('setSurveyLook: numbers only');
+    if (this.#sv) this.#sv.set_survey_look(...a); else this.#looks.set(id, a);
+  }
   removeSurvey(id) { this.#surveys.delete(id); this.#surveyState.delete(id); this.#syncSurveys(); }
   #syncSurveys() {
     if (!this.#sv) return;

@@ -101,15 +101,25 @@ test('without the colour pack the demo keeps the Gaia tiles and asks no other se
   expect(outside).toEqual([]);
 });
 
-test('with the colour pack the demo draws its tiles, does not download the Gaia tiles, and shows the credit', async ({ page }) => {
+test('the one look: Gaia at a wide field, the colour tiles as it narrows, with their credit', async ({ page }) => {
   const asked: string[] = [];
   page.on('request', (r) => asked.push(r.url()));
   await page.route('**/colour/manifest.json', (r) => r.fulfill({ json: { format: 'skyview-colour-tiles', tile_w: 16, order_min: 0, base_order: 3, order_max: 5, above_base: { 4: [], 5: [] } } }));
   await page.route('**/colour/Norder*/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: png(16, [80, 60, 40]) }));
   await start(page);
+  const view = (fov: number) => page.evaluate((f) => (document.querySelector('sky-view') as any).setView(83.8, -5.4, f), fov);
+  const colour = () => asked.filter((u) => u.includes('/colour/Norder')).length;
+  // wide: the pack's Gaia tiles, and not one colour tile is asked for
+  await view(100);
+  await expect.poll(() => asked.some((u) => u.includes('tiles-sky-1.svt'))).toBe(true);
+  await expect.poll(() => page.evaluate(() => (document.querySelector('sky-view') as any).tileStats?.drawn ?? 0), { timeout: 30_000 }).toBeGreaterThan(0);
+  const before = colour();
+  await page.waitForTimeout(800);
+  expect(colour()).toBe(before);
+  // narrow (setView, not a gesture): the colour tiles arrive
+  await view(20);
+  await expect.poll(colour, { timeout: 30_000 }).toBeGreaterThan(before);
   await expect.poll(() => page.evaluate(() => (document.querySelector('sky-view') as any).tileStats?.ready ?? 0), { timeout: 30_000 }).toBeGreaterThan(8);
-  expect(asked.some((u) => u.includes('/colour/Norder'))).toBe(true);
-  expect(asked.some((u) => /tiles-sky-\d\.svt/.test(u))).toBe(false);
   await page.getByTestId('credits-open').click();
   await expect(page.getByTestId('credits-colour')).toContainText('Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS');
   await expect(page.getByTestId('legal')).toContainText('non-commercial');

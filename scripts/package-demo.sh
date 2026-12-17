@@ -12,12 +12,14 @@ CUTOUTS="${SKYVIEW_CUTOUTS:-.cache/skyview-dss}"   # the DSS2 red cutouts (slow 
 [ -f examples/pkg/skyview_wasm_bg.wasm ] || { TEST=1 scripts/build-wasm.sh && scripts/assemble.sh; }
 cargo build --release -p skyview-packer
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch --cache "$CACHE"
-"$CARGO_TARGET_DIR/release/skyview-packer" fetch-images --cache "$CACHE" --cutouts "$CUTOUTS"
+# with the colour pack the Gaia tiles go without the DSS2 red detail (the colour tiles are the detail), so no cutout is needed
+DETAIL=""
+if [ "${SKYVIEW_COLOUR:-}" = 1 ]; then DETAIL="--no-detail"; else "$CARGO_TARGET_DIR/release/skyview-packer" fetch-images --cache "$CACHE" --cutouts "$CUTOUTS"; fi
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch-gaia --cache "$CACHE"
 # the colour tiles come from the CDS master, one request at a time (slow the first time; kept, converted to WebP, in the cache)
 if [ "${SKYVIEW_COLOUR:-}" = 1 ]; then "$CARGO_TARGET_DIR/release/skyview-packer" fetch-colour --cache "$CACHE" --out "$COLOUR"; fi
 rm -rf "$OUT"; mkdir -p "$OUT/pkg"
-"$CARGO_TARGET_DIR/release/skyview-packer" build --cache "$CACHE" --cutouts "$CUTOUTS" --out "$OUT/pack" --allow-non-commercial --no-images --tiles > /dev/null
+"$CARGO_TARGET_DIR/release/skyview-packer" build --cache "$CACHE" --cutouts "$CUTOUTS" --out "$OUT/pack" --allow-non-commercial --no-images --tiles $DETAIL > /dev/null
 cp examples/pkg/skyview_wasm_bg.wasm examples/pkg/skyview_wasm.js examples/pkg/sky-view.js examples/pkg/DejaVuSansMono.ttf examples/pkg/DejaVu-LICENSE.txt "$OUT/pkg/"
 cp LICENSE THIRD_PARTY_LICENSES.md "$OUT/"
 cp demo/index.html demo/demo.css "$OUT/"
