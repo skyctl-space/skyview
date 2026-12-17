@@ -29,7 +29,9 @@ export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | '
 /** What a tap or long press found: the object under the finger, or the empty sky point (then `id` and `host_id` are null). */
 export interface SkyPick { host_id: string | null; id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
 export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: number; mode?: 'horizon' | 'sky'; az_deg?: number; alt_deg?: number; roll_deg?: number }
-export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
+/** `sky-survey-state`: a host survey's source failed (`unavailable`, with the reason) or works again (`ok`). Fired once per change, not per tile. */
+export interface SkySurveyState { survey: number; state: 'unavailable' | 'ok'; message?: string }
+export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
 export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
 export class SkyViewElement extends HTMLElement {

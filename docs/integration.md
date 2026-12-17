@@ -26,6 +26,7 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 | `sky-view` | `ra_deg`, `dec_deg`, `fov_deg`, `mode`, `az_deg`, `alt_deg` (at most once a frame) | done |
 | `sky-mount` | `ra_deg`, `dec_deg` (the crosshair was dragged) | done |
 | `sky-pack`, `sky-pack-error` | what was loaded / why not | done |
+| `sky-survey-state` | `{survey, state: 'unavailable' \| 'ok', message?}`: a host survey's source failed (offline, an error) or works again; once per change, quiet (see below) | done |
 | `sky-landscape` | a landscape changed | done |
 | `sky-pick` | `ra_deg`, `dec_deg` (J2000), `ra_date_deg`, `dec_date_deg` (of the date), `x`, `y`: pick mode is on and the sky was tapped | done |
 | a user object dragged to a new place | the host edits coordinates, or picks a point | not planned |
@@ -55,6 +56,29 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 - `element.addSurvey({id: 1..255, order_min, order_max, tile_w}, source)` adds a survey whose tiles the **host** fetches: `source(order, npix)` returns a promise of an `ImageBitmap`, a `Blob`, bytes or `null` (the tile does not exist; throw for a network error). `removeSurvey(id)` takes it away. The component has no fetch code for tiles, keeps no tile in storage, asks at most 6 at a time and never the same one twice at once.
 - A host that fetches from a server (the demo does, by default and with an off switch, from the CDS in Strasbourg) owns the politeness (limits, cache, credit) and tells its visitor who sees the requests.
 - `element.tileStats` gives `{ready, fading, memory_bytes, drawn, finest_drawn}`. The layer id is `allsky`.
+
+## Feeding tiles from the host
+
+The component never fetches a picture. A host that has a HiPS (or any HEALPix tile store: the SkyCtl server's own cache, a CDN, the browser's Cache API) gives the component a function and the component asks it for exactly the tiles it needs.
+
+```js
+const sky = document.querySelector('sky-view');
+// def: { id: 1..255, order_min, order_max, tile_w, overlay? } ; id 0 and 2 are the pack's own surveys
+sky.addSurvey({ id: 5, order_min: 5, order_max: 9, tile_w: 512 }, async (order, npix) => {
+  const r = await fetch(`/hips/DSSColor/Norder${order}/Dir${Math.floor(npix / 10000) * 10000}/Npix${npix}.jpg`);
+  if (r.status === 404) return null;            // the tile does not exist (a sparse survey): nothing finer is asked for under it
+  if (!r.ok) throw new Error(`HTTP ${r.status}`); // the host cannot answer now: see "unavailable" below
+  return r.blob();                              // or an ImageBitmap, or a Uint8Array of the encoded picture
+});
+sky.addEventListener('sky-survey-state', (e) => { /* { survey: 5, state: 'unavailable' | 'ok', message? } */ });
+sky.removeSurvey(5);
+```
+
+- **The call.** `source(order, npix)` is asked with the HEALPix NESTED pixel `npix` of `order` (a tile is a square picture; the component does the projection and the mipmaps). It returns a promise of an `ImageBitmap`, a `Blob`, bytes (JPEG, PNG or WebP) or `null`. It is called at most 6 at a time, coarse tiles first, nearest the middle first, and never twice for a tile that is loaded or in flight. The orders the component asks for follow the zoom between `order_min` and `order_max`; a tile of the next orders is asked for only when the coarser one is there.
+- **Three answers.** A picture: the tile is drawn (fading in over its parent). `null`: the tile does not exist, remembered for the session. A thrown error or a rejected promise: the host cannot answer now (offline, a server error, a rate limit); that tile is not asked for again for 30 seconds and the picture simply stays as it was (the coarser tiles, the pack's offline base under them): nothing is cleared, nothing blocks a frame.
+- **Quiet state.** The first failure of a survey fires `sky-survey-state` with `state: 'unavailable'` and the error's message; it does not fire again for the next failed tiles, and fires `{state: 'ok'}` when a tile arrives again. It is not an error event and writes nothing to the console, so the host can turn it into one discreet notice (the demo does not show one: it has the offline base) and clear it on `ok`.
+- **Orders.** `tile_w` is the width in pixels of one tile picture (512 for the CDS surveys, 64 for the pack's own); `order_min` is where the survey starts (a survey that starts finer than the field wants keeps what it has loaded for two orders and asks for its first order one order early, so the picture does not fall back to the soft base the moment the field passes it).
+- **Politeness, caching, credit and the privacy of the request are the host's** (a SkyCtl server tile route should send `Cache-Control` and answer from disk). `element.tileStats` gives `{ready, fading, memory_bytes, drawn, finest_drawn}` for the host's own display or tests.
 
 ## The demo's own objects and list (a host example)
 
