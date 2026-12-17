@@ -214,6 +214,20 @@ pub fn cd_to_scale_rotation(cd: [[f64; 2]; 2]) -> Option<(f64, f64)> {
 /// The picture of a cutout: a square crop around the reference pixel, reduced to `SIDE` x `SIDE` by exact area averaging,
 /// stretched, grey, 8 bit, top row first; and its WCS.
 pub fn render(f: &Fits) -> Res<(Vec<u8>, Wcs)> {
+    let (img, wcs) = reduce(f)?;
+    Ok((stretch(&img, Stretch::Cutout)?, wcs))
+}
+
+/// The cutout for the detail tiles: the same reduction, a gentle stretch from the raw values (see `Stretch::Tile`) so a bright core
+/// keeps its structure instead of saturating.
+pub fn render_tile(f: &Fits) -> Res<(Vec<u8>, Wcs)> {
+    let (img, wcs) = reduce(f)?;
+    Ok((stretch(&img, Stretch::Tile)?, wcs))
+}
+
+/// The reduced picture: the square crop around the reference pixel, area-averaged to `SIDE` x `SIDE` raw values, rows from the
+/// bottom (FITS order), and its WCS.
+fn reduce(f: &Fits) -> Res<(Vec<f64>, Wcs)> {
     let (scale_native, rot) =
         cd_to_scale_rotation(f.cd).ok_or("the cutout is mirrored or has a bad CD matrix")?;
     // the reference pixel must be the centre (FITS 1-based: (n + 1) / 2): the format places the centre
@@ -257,27 +271,6 @@ pub fn render(f: &Fits) -> Res<(Vec<u8>, Wcs)> {
             img[oy * SIDE + ox] = acc / ratio;
         }
     }
-    // the stretch: black at the 1st percentile, white at the 99.8th, then the soft curve y = (1 + k) x / (1 + k x)
-    let mut sorted: Vec<f64> = img.clone();
-    sorted.sort_by(|a, b| a.total_cmp(b));
-    let (lo, hi) = (sorted[SIDE * SIDE / 100], sorted[SIDE * SIDE * 998 / 1000]);
-    if hi.partial_cmp(&lo) != Some(std::cmp::Ordering::Greater) {
-        return Err("a flat cutout".into());
-    }
-    let k = 12.0;
-    let grey: Vec<u8> = img
-        .iter()
-        .map(|v| {
-            let x = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
-            ((1.0 + k) * x / (1.0 + k * x) * 255.0).round() as u8
-        })
-        .collect();
-    // FITS rows run from the bottom: flip, so the top row comes first
-    let mut out = vec![0u8; SIDE * SIDE];
-    for y in 0..SIDE {
-        out[y * SIDE..(y + 1) * SIDE]
-            .copy_from_slice(&grey[(SIDE - 1 - y) * SIDE..(SIDE - y) * SIDE]);
-    }
     let wcs = Wcs {
         ra_deg: f.crval.0.rem_euclid(360.0),
         dec_deg: f.crval.1,
@@ -287,7 +280,48 @@ pub fn render(f: &Fits) -> Res<(Vec<u8>, Wcs)> {
         height: SIDE as u16,
     };
     wcs.check().map_err(|e| e.to_string())?;
-    Ok((out, wcs))
+    Ok((img, wcs))
+}
+
+enum Stretch {
+    /// the cutouts of the pack's old picture file: black at the 1st percentile, white at the 99.8th, a strong soft curve
+    Cutout,
+    /// the detail tiles: black at the 5th percentile, white at the 99.95th, `asinh(6 x) / asinh(6)`: faint nebulosity stays dim and a
+    /// bright core keeps its structure (the strong curve above saturates M 42 and M 31 into one white disc)
+    Tile,
+}
+
+/// Stretch the raw values to 8 bit grey and flip, so the top row comes first.
+fn stretch(img: &[f64], mode: Stretch) -> Res<Vec<u8>> {
+    let mut sorted: Vec<f64> = img.to_vec();
+    sorted.sort_by(|a, b| a.total_cmp(b));
+    let n = SIDE * SIDE;
+    let (lo, hi) = match mode {
+        Stretch::Cutout => (sorted[n / 100], sorted[n * 998 / 1000]),
+        Stretch::Tile => (sorted[n / 20], sorted[n * 9995 / 10000]),
+    };
+    if hi.partial_cmp(&lo) != Some(std::cmp::Ordering::Greater) {
+        return Err("a flat cutout".into());
+    }
+    let k = 12.0;
+    let grey: Vec<u8> = img
+        .iter()
+        .map(|v| {
+            let x = ((v - lo) / (hi - lo)).clamp(0.0, 1.0);
+            let y = match mode {
+                Stretch::Cutout => (1.0 + k) * x / (1.0 + k * x),
+                Stretch::Tile => (6.0 * x).asinh() / 6.0f64.asinh(),
+            };
+            (y * 255.0).round() as u8
+        })
+        .collect();
+    // FITS rows run from the bottom: flip, so the top row comes first
+    let mut out = vec![0u8; SIDE * SIDE];
+    for y in 0..SIDE {
+        out[y * SIDE..(y + 1) * SIDE]
+            .copy_from_slice(&grey[(SIDE - 1 - y) * SIDE..(SIDE - y) * SIDE]);
+    }
+    Ok(out)
 }
 
 pub fn encode_webp(grey: &[u8], side: usize, quality: f32) -> Vec<u8> {
