@@ -6,7 +6,7 @@
 //! `missing`: coarse first, nearest the middle first, never more than the cap. A failed or slow tile never blocks a frame.
 use crate::healpix;
 use crate::{Scene, View};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// (survey id, order, npix)
 pub type TileKey = (u8, u8, u32);
@@ -25,13 +25,20 @@ pub struct Survey {
 }
 
 /// Most tiles drawn in a frame and most a frame asks the host for.
-pub const MAX_DRAWN: usize = 420;
+pub const MAX_DRAWN: usize = 520;
 pub const WANT_CAP: usize = 48;
 /// Coverage comes first: the whole screen is covered by tiles of ONE order that is coarse enough to need at most `COVER_CAP` of them,
 /// and the nearest the middle are refined in steps of `TIER_CAP` tiles per finer order. A wide field never shows a blob of detail around
 /// the middle with the rest of the sky bare (it did while the finest order was cut to the nearest tiles).
 pub const COVER_CAP: usize = 128;
 pub const TIER_CAP: usize = 48;
+/// A ready tile that is up to this many orders finer than the field wants is still drawn (scaled down, mipmapped) while it is on the
+/// screen: zooming out by a step or two never swaps a sharp picture for its soft parent. A survey that starts up to this many orders
+/// finer than the field wants is kept too, for the same reason.
+pub const KEEP_FINER: u32 = 2;
+/// A survey that starts this many orders finer than the field wants still asks for its first order (the online colour tiles start
+/// at order 5: a field a little wider than that must not fall back to the soft base the moment it passes it).
+pub const ASK_FINER: i32 = 1;
 /// A tile pixel may be this many screen pixels before the next order is wanted (a little blur is fine, and a high order costs).
 pub const SHARPNESS: f64 = 1.25;
 
@@ -193,6 +200,46 @@ fn extent(pts: &[[f64; 2]]) -> f64 {
     (x1 - x0).max(y1 - y0)
 }
 
+/// Add one ready tile (with its feathered edges) to a layer once; true when it is opaque with all its edges covered, so nothing under
+/// it shows.
+fn push_tile(
+    scene: &Scene,
+    view: &View,
+    s: &Survey,
+    key: TileKey,
+    a: f32,
+    drawn: &mut HashSet<TileKey>,
+    layer: &mut Vec<TileDraw>,
+) -> bool {
+    let oo = key.1 as u32;
+    let q = key.2 as u64;
+    let nb = neighbours(oo, q);
+    let mut feather = [false; 4];
+    for i in 0..4 {
+        feather[i] = oo > s.order_min as u32
+            && scene
+                .tiles_ready
+                .get(&(s.id, key.1, nb[i] as u32))
+                .is_none_or(|v| *v < 0.999);
+    }
+    let complete = a >= 0.999 && !feather.iter().any(|f| *f);
+    if drawn.insert(key) {
+        // the same cell count for every tile of an order, so neighbours share their edge vertices (no gap, no T-junction)
+        let n = mesh_cells(oo);
+        if let Some(pts) = mesh(view, oo, q, n) {
+            layer.push(TileDraw {
+                key,
+                n,
+                pts,
+                alpha: (a as f64).clamp(0.0, 1.0),
+                feather,
+                overlay: false,
+            });
+        }
+    }
+    complete
+}
+
 /// What to draw this frame, bottom first (a coarse ancestor, then the finer tiles over it, then the overlays).
 pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
     let mut out: Vec<TileDraw> = Vec::new();
@@ -203,8 +250,9 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
     order_of.sort_by_key(|s| s.overlay); // the pictures that replace first, the light that is added after them
     let mut fine_sharp = 0u8; // the finest order a replacing survey is sharp at
     for s in order_of {
-        // a survey that starts at a fine order (finer detail on top of another survey) says nothing while the screen is coarser
-        if ideal_order(view, s.tile_w) < s.order_min as i32 {
+        // a survey that starts at a fine order (finer detail on top of another survey) says nothing while the screen is much coarser
+        // (a step or two coarser still keeps what is loaded: see KEEP_FINER)
+        if ideal_order(view, s.tile_w) + (KEEP_FINER as i32) < s.order_min as i32 {
             continue;
         }
         let order = chosen_order(view, s);
@@ -216,38 +264,54 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
             }
             let mut layer: Vec<TileDraw> = Vec::new();
             let vis = visible(view, order, WANT_CAP * 4);
-            // a coarser tile covers the finer ones, so it is drawn only where no finer tile of the place is ready (it would add twice)
-            let finer_ready = |o: u32, q: u64| {
-                vis.iter().any(|&p| {
-                    (o + 1..=order).any(|f| {
-                        let a = (p as u64) >> (2 * (order - f));
-                        (a >> (2 * (f - o))) == q
-                            && scene.tiles_ready.contains_key(&(s.id, f as u8, a as u32))
-                    })
-                })
-            };
-            let mut seen: HashSet<TileKey> = HashSet::new();
-            for p in vis.iter().copied() {
-                for o in (s.order_min as u32..=order).rev() {
-                    let q = (p as u64) >> (2 * (order - o));
-                    let key: TileKey = (s.id, o as u8, q as u32);
-                    let Some(&a) = scene.tiles_ready.get(&key) else {
-                        continue;
-                    };
-                    if seen.insert(key) && !finer_ready(o, q) {
-                        let n = mesh_cells(o);
-                        if let Some(pts) = mesh(view, o, q, n) {
-                            layer.push(TileDraw {
-                                key,
-                                n,
-                                pts,
-                                alpha: (a as f64).clamp(0.0, 1.0),
-                                feather: [false; 4],
-                                overlay: true,
-                            });
-                        }
-                    }
-                    break;
+            let visset: HashSet<u32> = vis.iter().copied().collect();
+            let hi = (order + KEEP_FINER).min(s.order_max as u32);
+            // the ancestors of the visible tiles, to find the ready tiles coarser than the wanted order that are on the screen
+            let mut anc: HashSet<(u32, u32)> = HashSet::new();
+            for &p in &vis {
+                for o in s.order_min as u32..=order {
+                    anc.insert((o, ((p as u64) >> (2 * (order - o))) as u32));
+                }
+            }
+            // every ready tile of this survey on the screen, from the coarsest to KEEP_FINER orders finer than wanted ...
+            let mut cand: Vec<(u32, u32, f32)> = Vec::new();
+            for (&(sid, o8, q), &a) in &scene.tiles_ready {
+                let o = o8 as u32;
+                if sid != s.id || o < s.order_min as u32 || o > hi {
+                    continue;
+                }
+                let on = if o >= order {
+                    visset.contains(&(((q as u64) >> (2 * (o - order))) as u32))
+                } else {
+                    anc.contains(&(o, q))
+                };
+                if on {
+                    cand.push((o, q, a));
+                }
+            }
+            cand.sort_by_key(|c| (c.0, c.1));
+            // ... and only the finest of each place: a coarser tile is dropped where a finer one is ready (it would add twice)
+            let mut covered: HashSet<(u32, u32)> = HashSet::new();
+            for &(o, q, _) in &cand {
+                for k in s.order_min as u32..o {
+                    covered.insert((k, ((q as u64) >> (2 * (o - k))) as u32));
+                }
+            }
+            for (o, q, a) in cand {
+                if covered.contains(&(o, q)) {
+                    continue;
+                }
+                let key: TileKey = (s.id, o as u8, q);
+                let n = mesh_cells(o);
+                if let Some(pts) = mesh(view, o, q as u64, n) {
+                    layer.push(TileDraw {
+                        key,
+                        n,
+                        pts,
+                        alpha: (a as f64).clamp(0.0, 1.0),
+                        feather: [false; 4],
+                        overlay: true,
+                    });
                 }
             }
             out.extend(layer);
@@ -256,7 +320,8 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
         let mut drawn: HashSet<TileKey> = HashSet::new();
         let mut layer: Vec<TileDraw> = Vec::new();
         let ideal = ideal_order(view, s.tile_w);
-        for (rank, lo, p) in plan(view, order, s.order_min as u32) {
+        let leaves = plan(view, order, s.order_min as u32);
+        for &(rank, lo, p) in &leaves {
             // a tile that the host found absent has nothing finer under it: the chain stops above it
             let mut top = lo as i32;
             for o in s.order_min as u32..=lo {
@@ -279,35 +344,34 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
                 if rank == 0 && key.1 as u32 == order && a >= 0.999 && ideal <= order as i32 {
                     fine_sharp = fine_sharp.max(s.order_max);
                 }
-                let oo = key.1 as u32;
-                let nb = neighbours(oo, q);
-                let mut feather = [false; 4];
-                for i in 0..4 {
-                    feather[i] = oo > s.order_min as u32
-                        && scene
-                            .tiles_ready
-                            .get(&(s.id, key.1, nb[i] as u32))
-                            .is_none_or(|v| *v < 0.999);
-                }
-                let complete = a >= 0.999 && !feather.iter().any(|f| *f);
-                if drawn.insert(key) {
-                    // the same cell count for every tile of an order, so neighbours share their edge vertices (no gap, no T-junction)
-                    let n = mesh_cells(oo);
-                    if let Some(pts) = mesh(view, oo, q, n) {
-                        layer.push(TileDraw {
-                            key,
-                            n,
-                            pts,
-                            alpha: (a as f64).clamp(0.0, 1.0),
-                            feather,
-                            overlay: false,
-                        });
-                    }
-                }
+                let complete = push_tile(scene, view, s, key, a, &mut drawn, &mut layer);
                 if complete {
                     break;
                 }
             }
+        }
+        // ready tiles finer than the leaf that covers them stay on screen while the field zooms out (up to KEEP_FINER orders finer
+        // than wanted): the finest ready tile of each place is what is drawn, the coarser ones only fill what the fine ones do not cover
+        let hi = (order + KEEP_FINER).min(s.order_max as u32);
+        let mut leaf_sets: HashMap<u32, HashSet<u32>> = HashMap::new();
+        for &(_, lo, p) in &leaves {
+            leaf_sets.entry(lo).or_default().insert(p);
+        }
+        let mut extra: Vec<(TileKey, f32)> = scene
+            .tiles_ready
+            .iter()
+            .filter(|(k, _)| k.0 == s.id && k.1 as u32 <= hi && !drawn.contains(k))
+            .filter(|(k, _)| {
+                let o = k.1 as u32;
+                leaf_sets.iter().any(|(&lo, set)| {
+                    lo < o && set.contains(&(((k.2 as u64) >> (2 * (o - lo))) as u32))
+                })
+            })
+            .map(|(k, a)| (*k, *a))
+            .collect();
+        extra.sort_by_key(|e| e.0);
+        for (key, a) in extra {
+            push_tile(scene, view, s, key, a, &mut drawn, &mut layer);
         }
         layer.sort_by_key(|t| t.key.1);
         out.extend(layer);
@@ -323,7 +387,7 @@ pub fn missing(scene: &Scene, view: &View, cap: usize) -> Vec<TileKey> {
     let mut out: Vec<(u8, usize, TileKey)> = Vec::new();
     let mut seen: HashSet<TileKey> = HashSet::new();
     for s in &scene.surveys {
-        if ideal_order(view, s.tile_w) < s.order_min as i32 {
+        if ideal_order(view, s.tile_w) + ASK_FINER < s.order_min as i32 {
             continue;
         }
         let order = chosen_order(view, s);

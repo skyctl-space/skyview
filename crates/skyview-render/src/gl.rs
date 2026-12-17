@@ -210,7 +210,7 @@ impl GlRenderer {
     pub fn has_tile(&self, key: &skyview_core::TileKey) -> bool {
         self.tiles.contains_key(key)
     }
-    /// Keep the texture memory under `cap` bytes: the tiles that were not drawn in the last frame go, the longest unused first.
+    /// Keep the texture memory under `cap` bytes: the tiles that were not drawn in the last 60 frames go, the longest unused first (the finest first among equals).
     /// Returns the keys dropped (the core must stop counting them as ready).
     pub fn evict_tiles(&mut self, cap: usize) -> Vec<skyview_core::TileKey> {
         let mut gone = Vec::new();
@@ -222,7 +222,7 @@ impl GlRenderer {
             .iter()
             // the coarse base (orders 0 to 2: a few hundred small tiles) is never evicted: it is what covers the whole sky when a finer
             // tile is gone or not yet there, and a parent that is not drawn because its child is opaque is still the child's fallback
-            .filter(|(k, v)| v.2 < self.frame && k.1 > 2)
+            .filter(|(k, v)| v.2 + 60 < self.frame && k.1 > 2)
             .map(|(k, v)| (v.2, std::cmp::Reverse(k.1), *k))
             .collect();
         order.sort();
