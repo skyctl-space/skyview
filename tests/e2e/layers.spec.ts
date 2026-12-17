@@ -194,11 +194,11 @@ test('framing: four layer ids hide the selection ring and everything of the moun
 
 test('milky_way is deprecated and is allsky under another name: both read and write the same', async ({ page }) => {
   await start(page);
-  const el = (f: string) => page.evaluate((src) => { const s = document.querySelector('sky-view') as any; return new Function('s', src)(s); }, f);
-  expect(await el('return [s.layers.milky_way, s.layers.allsky]')).toEqual([true, true]);
-  await el('s.layers = { milky_way: false }');
-  expect(await el('return [s.layers.milky_way, s.layers.allsky]')).toEqual([false, false]);
-  await el('s.layers = { allsky: true }');
-  expect(await el('return [s.layers.milky_way, s.layers.allsky]')).toEqual([true, true]);
-  expect(await el('return s.layerDefs.find((d) => d.id === "milky_way").deprecated')).toBe(true);
+  const both = () => page.evaluate(() => { const l = (document.querySelector('sky-view') as any).layers; return [l.milky_way, l.allsky]; });
+  expect(await both()).toEqual([true, true]);
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { milky_way: false }; });
+  expect(await both()).toEqual([false, false]);
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { allsky: true }; });
+  expect(await both()).toEqual([true, true]);
+  expect(await page.evaluate(() => (document.querySelector('sky-view') as any).layerDefs.find((d: any) => d.id === 'milky_way').deprecated)).toBe(true);
 });
