@@ -42,16 +42,18 @@ for (const online of [false, true]) {
     }
     const stats = () => page.evaluate(() => (document.querySelector('sky-view') as any).tileStats as { ready: number; drawn: number; finest_drawn: number });
     await page.evaluate(() => (document.querySelector('sky-view') as any).setView(10.68, 41.27, 0.6));
-    // zoomed in until the finest tiles the pack (or the host) has are ready and drawn
-    let top = 0;
-    await expect.poll(async () => { const s = await stats(); const grew = s.finest_drawn > top; top = Math.max(top, s.finest_drawn); await page.waitForTimeout(grew ? 500 : 0); return s.finest_drawn >= 6 && !grew; }, { timeout: 90_000 }).toBe(true);
+    // zoomed in until the finest tiles the pack (or the host) has are ready and drawn. The finer pack files load lazily, after the first frame, so
+    // the finest order is read only once it has not changed for 3 s (not a fixed order: the pack's finest tiles near M31 are what they are).
+    let top = 0; let since = Date.now();
+    await expect.poll(async () => { const s = await stats(); if (s.finest_drawn !== top) { top = s.finest_drawn; since = Date.now(); } return top >= 6 && Date.now() - since >= 3000; }, { timeout: 90_000, intervals: [500] }).toBe(true);
     const zoomedIn = (await stats()).finest_drawn;
     expect(zoomedIn).toBeGreaterThanOrEqual(6);
     for (const fov of [1.2, 2.4]) {
       await page.evaluate((f) => (document.querySelector('sky-view') as any).setView(10.68, 41.27, f), fov);
       await page.waitForTimeout(700);
       const s = await stats();
-      expect(s.finest_drawn, `finest drawn order at fov ${fov} (zoomed in: ${zoomedIn})`).toBe(zoomedIn);
+      // zooming out never lowers the finest drawn order below the settled one while the tiles are loaded (a finer one may still arrive)
+      expect(s.finest_drawn, `finest drawn order at fov ${fov} (zoomed in: ${zoomedIn})`).toBeGreaterThanOrEqual(zoomedIn);
     }
   });
 }
