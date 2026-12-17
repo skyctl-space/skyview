@@ -21,9 +21,10 @@ export interface SkyInfo { id: number; kind: 'star' | 'object' | 'constellation'
 export interface SkyPackInfo { notice: string; pack_version: string; generated: string; synthetic: boolean; stars: number; objects: number; constellations: number; sources: { id: string; name: string; spdx: string; attribution: string; url: string; non_commercial: boolean }[]; files: { path: string; role: string; bytes: number; spdx: string; synthetic: boolean }[] }
 export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | 'sun'; ra_deg: number; dec_deg: number; size_deg: number; phase?: number }
 /** tap and long press: `id` is a star id, or 1_000_000 + body id, or null for empty sky (ra/dec are then the sky point under the finger) */
-export interface SkyPick { id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
+/** What a tap or long press found: the object under the finger, or the empty sky point (then `id` and `host_id` are null). */
+export interface SkyPick { host_id: string | null; id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
 export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: number; mode?: 'horizon' | 'sky'; az_deg?: number; alt_deg?: number; roll_deg?: number }
-export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-pick': CustomEvent<SkyPick>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
+export interface SkyViewEventMap { 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
 export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
 export class SkyViewElement extends HTMLElement {
@@ -82,4 +83,5 @@ export class SkyViewElement extends HTMLElement {
 declare global { interface HTMLElementTagNameMap { 'sky-view': SkyViewElement } }
 
 export interface SkyUserObject { id: string; name: string; ra_deg: number; dec_deg: number; kind?: string; size_arcmin?: number; mag?: number; note?: string }
-export interface SkyPick { ra_deg: number; dec_deg: number; ra_date_deg: number; dec_date_deg: number; x: number; y: number }
+/** The point `sky-pick` reports in pick mode (`setPickMode`): J2000 and of-date coordinates and the screen position. Not an object: see `SkyPick`. */
+export interface SkyPickPoint { ra_deg: number; dec_deg: number; ra_date_deg: number; dec_date_deg: number; x: number; y: number }
