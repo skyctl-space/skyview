@@ -217,13 +217,17 @@ impl GlRenderer {
         if self.tile_bytes <= cap {
             return gone;
         }
-        let mut order: Vec<(u64, skyview_core::TileKey)> = self
+        let mut order: Vec<(u64, std::cmp::Reverse<u8>, skyview_core::TileKey)> = self
             .tiles
             .iter()
-            .filter(|(_, v)| v.2 < self.frame)
-            .map(|(k, v)| (v.2, *k))
+            // the coarse base (orders 0 to 2: a few hundred small tiles) is never evicted: it is what covers the whole sky when a finer
+            // tile is gone or not yet there, and a parent that is not drawn because its child is opaque is still the child's fallback
+            .filter(|(k, v)| v.2 < self.frame && k.1 > 2)
+            .map(|(k, v)| (v.2, std::cmp::Reverse(k.1), *k))
             .collect();
         order.sort();
+        let order: Vec<(u64, skyview_core::TileKey)> =
+            order.into_iter().map(|(f, _, k)| (f, k)).collect();
         for (_, k) in order {
             if self.tile_bytes <= cap {
                 break;
