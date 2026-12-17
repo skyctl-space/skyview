@@ -48,6 +48,7 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 
 Notes:
 
+- **Framing without the overlays.** The selection ring and everything the mount draws are four ordinary layers: `selection` (the ring around the selected object), `mount_crosshair` (the mount crosshair), `fov` (the field-of-view rectangle) and `fov_compass` (its N and E letters). The mount has no text label of its own. `element.layers = { selection: false, mount_crosshair: false, fov: false, fov_compass: false }` hides them all in one assignment (the selection itself stays, only its ring goes) and `{ selection: true, mount_crosshair: true, fov: true, fov_compass: true }` brings them back; nothing else changes.
 - A **label** layer needs its parent: `star_labels` needs `stars`, `deep_sky_labels` needs `deep_sky_objects`, `fov_compass` needs `fov`, `selection` draws on the selected object's own layer.
 - A layer marked **Later** is in the catalogue and can be switched, but draws nothing yet (it needs data or a feature that is not in the pack or the component). `layerDefs[].later` says so, and a host should grey the switch with that reason.
 - Switching a layer never changes what another layer's objects answer to a tap: hit targets belong to the layers `stars`, `planets` and `deep_sky_objects` only (a test checks it). The one exception is `landscape`: a tap below its horizon is on the ground and selects nothing (see [landscape](#landscape)).
