@@ -152,7 +152,7 @@ export class SkyViewElement extends HTMLElement {
     } catch { this.#tileFailed.set(key, performance.now() + 30000); }
     finally { this.#tilePending.delete(key); }
   }
-  /** Tile counts and the texture memory in use: {ready, fading, memory_bytes, drawn}. */
+  /** Tile counts and the texture memory in use: {ready, fading, memory_bytes, drawn, finest_drawn}. */
   get tileStats() { return this.#sv ? JSON.parse(this.#sv.tile_stats()) : null; }
   #syncList() {
     const L = JSON.parse(this.#sv.labels_json());

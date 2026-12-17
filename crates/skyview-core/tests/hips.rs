@@ -301,3 +301,156 @@ fn a_pan_sequence_keeps_every_point_covered_and_asks_for_the_coarse_cover_first(
     }
     assert!(last_drawn > 0);
 }
+
+// ---- detail is kept while zooming out (the owner zoomed out of M31 and the sharp tiles fell back to the soft base) ----
+
+const M31: (f64, f64) = (10.68, 41.27);
+fn zoomed_in_scene(
+    order_max: u8,
+    detail_to: u32,
+    overlay_from: u8,
+    picture: bool,
+) -> (Scene, View) {
+    // the base to order 2, a replacing survey (id 0) and an overlay survey (id 2) with ready tiles around M31 down to `detail_to`
+    let mut s = scene(order_max, 2);
+    s.surveys.push(Survey {
+        id: 2,
+        order_min: overlay_from,
+        order_max,
+        tile_w: 64,
+        overlay: true,
+    });
+    let v = wide_view(1000.0, 600.0, 0.6, M31.0, M31.1);
+    for o in 3..=detail_to {
+        for p in hips::visible(&v, o, 16) {
+            if picture {
+                s.tiles_ready.insert((0, o as u8, p), 1.0);
+            }
+            if !picture && o >= overlay_from as u32 {
+                s.tiles_ready.insert((2, o as u8, p), 1.0);
+            }
+        }
+    }
+    (s, v)
+}
+fn finest(dl: &DrawList, survey: u8) -> u8 {
+    dl.tiles
+        .iter()
+        .filter(|t| t.key.0 == survey)
+        .map(|t| t.key.1)
+        .max()
+        .unwrap_or(0)
+}
+
+#[test]
+fn zooming_out_a_step_or_two_keeps_the_finest_ready_tiles_of_the_picture_and_of_the_detail() {
+    let probe = wide_view(1000.0, 600.0, 0.6, M31.0, M31.1);
+    let order0 = hips::chosen_order(&probe, &scene(14, 0).surveys[0]);
+    assert!(order0 >= 6, "the test needs a fine order, got {order0}");
+    // the picture (a replacing survey) and the detail (an overlay) are tried one at a time: a sharp picture hides the detail on purpose
+    for picture in [true, false] {
+        let who = if picture { 0 } else { 2 };
+        let (s, v0) = zoomed_in_scene(14, order0, order0 as u8 - 1, picture);
+        let dl0 = draw(&s, &v0);
+        let top = order0 as u8;
+        assert_eq!(
+            finest(&dl0, who),
+            top,
+            "zoomed in: the finest tile is drawn"
+        );
+        // zoom out: the wanted order falls by one, then two; the ready tiles around M31 stay in the frame, so they stay drawn
+        for k in 1..=2u32 {
+            let v = wide_view(1000.0, 600.0, 0.6 * 2f64.powi(k as i32), M31.0, M31.1);
+            let want = hips::chosen_order(&v, &s.surveys[0]);
+            assert!(
+                want + k <= order0 + 1 && want < order0,
+                "the wanted order fell by about {k} ({order0} to {want})"
+            );
+            let dl = draw(&s, &v);
+            assert_eq!(
+                finest(&dl, who),
+                top,
+                "x{} wider: survey {who} keeps its finest ready tile (wanted order {want})",
+                1 << k
+            );
+            // no double light: an overlay tile coarser than a ready finer one over the same place is not drawn
+            for a in dl.tiles.iter().filter(|t| t.key.0 == 2) {
+                assert!(
+                    !dl.tiles.iter().any(|b| b.key.0 == 2
+                        && b.key.1 > a.key.1
+                        && (b.key.2 as u64 >> (2 * (b.key.1 - a.key.1))) as u32 == a.key.2),
+                    "{:?} is covered by a finer overlay tile",
+                    a.key
+                );
+            }
+            // and the whole screen is still covered
+            assert_eq!(uncovered(&s, &v).0, 0, "x{} wider: a gap", 1 << k);
+        }
+        // far enough out, the very fine tiles go (a tile many times smaller than a pixel is not worth drawing)
+        let v = wide_view(1000.0, 600.0, 0.6 * 64.0, M31.0, M31.1);
+        assert!(finest(&draw(&s, &v), who) < top);
+    }
+}
+
+#[test]
+fn a_survey_that_starts_finer_than_the_field_wants_is_kept_a_step_or_two_and_dropped_beyond() {
+    // the online colour survey starts at order 5: a field one or two orders coarser still shows what is loaded, a far coarser one asks nothing
+    let mut s = scene(9, 2);
+    s.surveys.push(Survey {
+        id: 1,
+        order_min: 6,
+        order_max: 9,
+        tile_w: 64,
+        overlay: false,
+    });
+    let v0 = wide_view(1000.0, 600.0, 0.6, M31.0, M31.1);
+    for o in 6..=8 {
+        for p in hips::visible(&v0, o, 16) {
+            s.tiles_ready.insert((1, o as u8, p), 1.0);
+        }
+    }
+    for k in 0..=2 {
+        let v = wide_view(1000.0, 600.0, 0.6 * 2f64.powi(k), M31.0, M31.1);
+        assert_eq!(finest(&draw(&s, &v), 1), 8, "x{} wider", 1 << k);
+    }
+    let far = wide_view(1000.0, 600.0, 90.0, M31.0, M31.1);
+    assert_eq!(
+        finest(&draw(&s, &far), 1),
+        0,
+        "a far coarser field draws none of it"
+    );
+    assert!(
+        hips::missing(&s, &far, 48).iter().all(|k| k.0 != 1),
+        "and asks for none of it"
+    );
+}
+
+#[test]
+fn a_survey_that_starts_one_order_finer_than_the_field_wants_still_asks_for_its_first_order() {
+    let mut s = scene(9, 2);
+    s.surveys.push(Survey {
+        id: 1,
+        order_min: 6,
+        order_max: 9,
+        tile_w: 64,
+        overlay: false,
+    });
+    let ask = |ideal: i32| {
+        // a field whose ideal order for this survey is `ideal`
+        let mut fov = 80.0;
+        loop {
+            let v = wide_view(1000.0, 600.0, fov, M31.0, M31.1);
+            if ideal_order(&v, 64) == ideal {
+                return hips::missing(&s, &v, 400).iter().any(|k| k.0 == 1);
+            }
+            fov *= 0.97;
+            assert!(fov > 0.001, "no field has ideal order {ideal}");
+        }
+    };
+    assert!(ask(6), "the first order is wanted exactly");
+    assert!(
+        ask(5),
+        "one order coarser still asks for it: the picture stays sharp past the edge"
+    );
+    assert!(!ask(4), "two orders coarser asks nothing");
+}

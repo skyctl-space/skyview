@@ -467,14 +467,15 @@ impl SkyView {
         self.tile_born.insert(key, -1.0);
         self.dirty = true;
     }
-    /// Counts for tests and for the host's own display: `{ready, fading, memory_bytes, drawn}`.
+    /// Counts for tests and for the host's own display: `{ready, fading, memory_bytes, drawn, finest_drawn}` (`finest_drawn`: the finest order of any tile drawn now).
     pub fn tile_stats(&self) -> String {
         format!(
-            "{{\"ready\":{},\"fading\":{},\"memory_bytes\":{},\"drawn\":{}}}",
+            "{{\"ready\":{},\"fading\":{},\"memory_bytes\":{},\"drawn\":{},\"finest_drawn\":{}}}",
             self.scene.tiles_ready.len(),
             self.tile_born.len(),
             self.gl.tile_memory(),
-            self.last.tiles.len()
+            self.last.tiles.len(),
+            self.last.tiles.iter().map(|t| t.key.1).max().unwrap_or(0)
         )
     }
     /// Info of one object (star, object or constellation id), JSON, or "null".

@@ -52,7 +52,7 @@ export class SkyViewElement extends HTMLElement {
   /** Add a survey of HiPS-style tiles; `source(order, npix)` resolves to an ImageBitmap, Blob, bytes or null. Ids 1..255 (0 is the pack's). */
   addSurvey(def: SkySurvey, source: (order: number, npix: number) => Promise<ImageBitmap | Blob | Uint8Array | null>): void;
   removeSurvey(id: number): void;
-  readonly tileStats: { ready: number; fading: number; memory_bytes: number; drawn: number } | null;
+  readonly tileStats: { ready: number; fading: number; memory_bytes: number; drawn: number; finest_drawn: number } | null;
   /** The observation list: host ids in order, an optional path between them, the index of the next target. */
   setList(list: { ids: string[]; path?: boolean; next?: number | null }): void;
   /** Pick-a-point mode: a tap fires `sky-pick` and shows a preview crosshair. */

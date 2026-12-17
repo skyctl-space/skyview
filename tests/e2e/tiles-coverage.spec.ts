@@ -25,3 +25,33 @@ for (const [w, h] of [[2000, 1100], [1440, 900]] as const) {
     }
   });
 }
+
+// Zooming out of a detail view keeps the finest tiles that are loaded (the owner zoomed out of M31 and the sharp tiles fell back to the soft base).
+for (const online of [false, true]) {
+  test(`zooming out of M31 in steps keeps the finest drawn order while the tiles are loaded (online ${online ? 'on' : 'off'})`, async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/index.html');
+    await page.waitForFunction(() => document.body.dataset.pack === 'ready');
+    if (online) {
+      // a host survey that answers from memory with a plain colour tile (never the network): detail at orders 7 to 11
+      await page.evaluate(async () => {
+        const c = new OffscreenCanvas(64, 64); const g = c.getContext('2d')!; g.fillStyle = '#304060'; g.fillRect(0, 0, 64, 64);
+        const blob = await c.convertToBlob({ type: 'image/png' });
+        (document.querySelector('sky-view') as any).addSurvey({ id: 9, order_min: 7, order_max: 11, tile_w: 64 }, async () => blob);
+      });
+    }
+    const stats = () => page.evaluate(() => (document.querySelector('sky-view') as any).tileStats as { ready: number; drawn: number; finest_drawn: number });
+    await page.evaluate(() => (document.querySelector('sky-view') as any).setView(10.68, 41.27, 0.6));
+    // zoomed in until the finest tiles the pack (or the host) has are ready and drawn
+    let top = 0;
+    await expect.poll(async () => { const s = await stats(); const grew = s.finest_drawn > top; top = Math.max(top, s.finest_drawn); await page.waitForTimeout(grew ? 500 : 0); return s.finest_drawn >= 6 && !grew; }, { timeout: 90_000 }).toBe(true);
+    const zoomedIn = (await stats()).finest_drawn;
+    expect(zoomedIn).toBeGreaterThanOrEqual(6);
+    for (const fov of [1.2, 2.4]) {
+      await page.evaluate((f) => (document.querySelector('sky-view') as any).setView(10.68, 41.27, f), fov);
+      await page.waitForTimeout(700);
+      const s = await stats();
+      expect(s.finest_drawn, `finest drawn order at fov ${fov} (zoomed in: ${zoomedIn})`).toBe(zoomedIn);
+    }
+  });
+}
