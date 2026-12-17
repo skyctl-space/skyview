@@ -158,4 +158,6 @@ input[type=range]:disabled { opacity:.45; cursor:default; }
   .panel { left:12px; right:auto; width:min(480px, calc(100% - 24px)); border:1px solid var(--line); border-bottom:0; }
   #panel-layers { width:min(560px, calc(100% - 24px)); }
   .legal { text-align:center; }
+  /* the map keeps the full width and height above the bar: the floating panel sits on the sky, it does not cut it short */
+  sky-view { bottom:calc(var(--bar) + var(--safe-b)) !important; }
 }
