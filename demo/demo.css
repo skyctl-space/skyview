@@ -57,3 +57,12 @@ a { color:var(--accent); }
 .group h3 { grid-column:1 / -1; }
 .sw { line-height:1.15; }
 #panel-layers { max-height:55dvh; }
+
+#panel-lists { max-height:55dvh; }
+#panel-lists h3 { margin:10px 0 2px; font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); }
+#li-items { list-style:none; margin:4px 0; padding:0; }
+#li-items li { display:flex; align-items:center; gap:6px; min-height:44px; border-bottom:1px solid var(--line); }
+#li-items .nm { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+#li-items li[data-next="true"] .nm { color:var(--accent); font-weight:600; }
+#li-items button { min-width:44px; padding:4px 8px; }
+.filebtn { cursor:pointer; color:var(--fg); margin:0; }
