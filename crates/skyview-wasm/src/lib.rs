@@ -142,9 +142,9 @@ impl SkyView {
             .map_or("null".to_string(), |m| m.to_string());
         format!("{},\"mag_limit\":{m}}}", &l[..l.len() - 1])
     }
-    /// The layer catalogue: JSON `[{id, default, group, later, doc}]` in display order.
+    /// The layer catalogue: JSON `[{id, default, group, later, deprecated, doc}]` in display order.
     pub fn layer_defs_json(&self) -> String {
-        let v: Vec<serde_json::Value> = LAYER_DEFS.iter().map(|d| serde_json::json!({"id": d.id, "default": d.default, "group": d.group, "later": d.later, "doc": d.doc})).collect();
+        let v: Vec<serde_json::Value> = LAYER_DEFS.iter().map(|d| serde_json::json!({"id": d.id, "default": d.default, "group": d.group, "later": d.later, "deprecated": d.deprecated, "doc": d.doc})).collect();
         serde_json::Value::Array(v).to_string()
     }
     /// The four cardinal letters for the horizon and the compass: JSON `["N","E","S","W"]` (the host's language).

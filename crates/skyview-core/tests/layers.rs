@@ -248,3 +248,21 @@ fn the_reference_documents_every_layer() {
         assert!(doc.contains(&row), "docs/layers.md has no row `{row}`");
     }
 }
+
+#[test]
+fn milky_way_is_deprecated_and_always_reads_and_writes_the_same_as_allsky() {
+    let d = LAYER_DEFS
+        .iter()
+        .find(|d| d.id == "milky_way")
+        .expect("the id stays (ADR 0010)");
+    assert!(d.deprecated && !d.later);
+    assert!(LAYER_DEFS.iter().filter(|d| d.deprecated).count() == 1);
+    let mut l = Layers::default();
+    assert_eq!((l.milky_way, l.allsky), (true, true));
+    assert!(l.set("milky_way", false));
+    assert_eq!((l.milky_way, l.allsky), (false, false));
+    assert!(l.set("allsky", true));
+    assert_eq!((l.milky_way, l.allsky), (true, true));
+    let l = Layers::from_json(r#"{"milky_way": false}"#).unwrap();
+    assert!(!l.allsky, "the old id switches the picture");
+}

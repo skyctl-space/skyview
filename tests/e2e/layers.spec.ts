@@ -43,7 +43,7 @@ test('the panel: opens from the header button, groups the switches, every switch
   for (const g of ['Sky', 'Lines', 'Overlays']) await expect(page.locator(`#l-groups [role=group][aria-label="${g}"]`)).toBeVisible();
   const boxes = page.locator('#l-groups label.sw');
   const n = await boxes.count();
-  expect(n).toBe((await defs(page)).length);   // the raw cutouts layer has no switch in the demo (ADR 0016)
+  expect(n).toBe((await defs(page)).filter((d) => !(d as any).deprecated).length);   // a deprecated id (milky_way) has no switch
   for (let i = 0; i < n; i++) {
     const b = (await boxes.nth(i).boundingBox())!;
     expect(b.height, `switch ${i} is a 44 px target`).toBeGreaterThanOrEqual(43.5);
@@ -75,7 +75,9 @@ test('Sky group: stars, constellations, objects, labels switch the drawing and t
   await sw(page, 'planets').uncheck();
   expect((await layers(page)).planets).toBe(false);
   // layers that need data the pack does not have are disabled and say so
-  for (const id of ['satellites', 'comets', 'milky_way']) await expect(sw(page, id)).toBeDisabled();
+  for (const id of ['satellites', 'comets']) await expect(sw(page, id)).toBeDisabled();
+  // `milky_way` is deprecated: not offered to a person, but still an id that follows allsky (ADR 0010)
+  await expect(sw(page, 'milky_way')).toHaveCount(0);
   // the all-sky pictures are in the pack: the switch works and is on (the raw cutouts layer is gone from the demo, ADR 0016)
   await expect(sw(page, 'allsky')).toBeEnabled();
   await expect(sw(page, 'allsky')).toBeChecked();
@@ -189,4 +191,15 @@ test('framing: four layer ids hide the selection ring and everything of the moun
   expect(await page.evaluate(() => (document.querySelector('sky-view') as any).getAttribute('selected'))).not.toBeNull();
   await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { selection: true, mount_crosshair: true, fov: true }; });
   await expect.poll(async () => { const d = await drawn(page); return [d.selection !== null, d.crosshair !== null, d.fov.length > 0]; }).toEqual([true, true, true]);
+});
+
+test('milky_way is deprecated and is allsky under another name: both read and write the same', async ({ page }) => {
+  await start(page);
+  const both = () => page.evaluate(() => { const l = (document.querySelector('sky-view') as any).layers; return [l.milky_way, l.allsky]; });
+  expect(await both()).toEqual([true, true]);
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { milky_way: false }; });
+  expect(await both()).toEqual([false, false]);
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { allsky: true }; });
+  expect(await both()).toEqual([true, true]);
+  expect(await page.evaluate(() => (document.querySelector('sky-view') as any).layerDefs.find((d: any) => d.id === 'milky_way').deprecated)).toBe(true);
 });

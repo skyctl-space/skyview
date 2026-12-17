@@ -280,7 +280,7 @@ export class SkyViewElement extends HTMLElement {
   }
   /** back to the procedural landscape (the texture is released) */
   clearLandscapeImage() { this.#sv?.set_landscape(JSON.stringify({ pano: null })); this.#sv?.set_landscape_texture(undefined); if (this.#panoTex) { this.#glCanvas.getContext('webgl2').deleteTexture(this.#panoTex); this.#panoTex = null; } this.dispatchEvent(new CustomEvent('sky-landscape', { detail: null })); }
-  /** the layer catalogue: [{id, default, group, later, doc}] */
+  /** the layer catalogue: [{id, default, group, later, deprecated, doc}] */
   get layerDefs() { return this.#sv ? JSON.parse(this.#sv.layer_defs_json()) : []; }
   /** the centre and size of the view now */
   getView() { return JSON.parse(this.#sv.view_json()); }

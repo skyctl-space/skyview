@@ -1,13 +1,13 @@
 {
   "version": 1,
-  "about": "Where the offline all-sky picture is sharper than the whole-sky base (ADR 0016). The base is the whole sky down to order 5 of 64-pixel tiles (HEALPix nside 2048, 103 arcsec a pixel), made from ESA's Gaia all-sky colour image, which is no finer than 81 arcsec a pixel: every Milky Way, Magellanic Cloud and star-cloud region is therefore already as sharp as the source allows, in the base. Finer tiles exist only where the DSS2 red cutouts are: the `targets` region adds, around every Messier and Caldwell object and planetary nebula the app frames, tiles of orders 6 (51 arcsec a pixel) and 7 (26 arcsec a pixel) with the cutout screened over the Gaia colours as warm-white light. To add a region, add an entry: a circle needs a finer source than Gaia (a cutout list or a CDS tile set, see docs/data-sources.md); `skyview-packer build-tiles` plans the tiles from this file and reports the cost of each region.",
+  "about": "Where the offline all-sky picture is sharper than the whole-sky base (ADR 0016). The base is the whole sky down to order 5 of 64-pixel tiles (HEALPix nside 2048, 103 arcsec a pixel), made from ESA's Gaia all-sky colour image, which is no finer than 81 arcsec a pixel: every Milky Way, Magellanic Cloud and star-cloud region is therefore already as sharp as the source allows, in the base. Finer tiles exist only where the DSS2 red cutouts are: the `targets` region adds, around every Messier and Caldwell object and planetary nebula the app frames, tiles of orders 6 (51 arcsec a pixel), 7 (26 arcsec a pixel) and 8 (13 arcsec a pixel) with the cutout screened over the Gaia colours as warm-white light. To add a region, add an entry: a circle needs a finer source than Gaia (a cutout list or a CDS tile set, see docs/data-sources.md); `skyview-packer build-tiles` plans the tiles from this file and reports the cost of each region.",
   "regions": [
     {
       "id": "framing-targets",
       "reason": "the Messier and Caldwell objects and the planetary nebulae the app frames: a field of twice the object's size, at least 6 arcmin",
       "kind": "targets",
       "min_radius_arcmin": 6.0,
-      "order": 7
+      "order": 8
     }
   ]
 }

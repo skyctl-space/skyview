@@ -37,9 +37,14 @@ const VS_TILE: &str = "#version 300 es
 in vec2 p; in vec2 t; in float a; uniform vec2 u_size; out vec2 v_t; out float v_a;
 void main(){ gl_Position = vec4(p.x/u_size.x*2.0-1.0, 1.0-p.y/u_size.y*2.0, 0.0, 1.0); v_t = t; v_a = a; }";
 const FS_TILE: &str = "#version 300 es
-precision mediump float; in vec2 v_t; in float v_a; uniform sampler2D u_tex; uniform vec3 u_tint; uniform float u_alpha; uniform float u_mode; uniform float u_over; uniform vec3 u_paper; out vec4 o;
+precision mediump float; in vec2 v_t; in float v_a; uniform sampler2D u_tex; uniform vec3 u_tint; uniform float u_alpha; uniform float u_mode; uniform float u_over; uniform vec3 u_paper; uniform float u_soft; out vec4 o;
 void main(){
-  vec3 c = texture(u_tex, v_t).rgb;
+  // the Gaia base is no finer than 81 arcsec a pixel: magnified past two screen pixels a texel its grain is shown as the blocks it is. Sample
+  // a coarser mip there (a blur: no detail is made up); the DSS light that is added over it carries the real detail where there is any.
+  vec2 ts = vec2(textureSize(u_tex, 0));
+  float mag = 1.0 / max(max(length(dFdx(v_t * ts)), length(dFdy(v_t * ts))), 1e-4);
+  float soft = u_soft * clamp((log2(mag) - 1.0) * 0.75, 0.0, 1.5);
+  vec3 c = (soft > 0.0 ? texture(u_tex, v_t, log2(mag) + soft) : texture(u_tex, v_t)).rgb;
   float l = dot(c, vec3(0.299, 0.587, 0.114));
   float al = u_alpha * v_a;
   if (u_over > 0.5) {
@@ -327,6 +332,11 @@ impl GlRenderer {
             } else {
                 gl.blend_func_separate(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA, GL::ZERO, GL::ONE);
             }
+            // only the whole-sky base (survey 0) is softened: a host's own tiles and the DSS detail are real detail
+            gl.uniform1f(
+                gl.get_uniform_location(&self.tp, "u_soft").as_ref(),
+                if d.key.0 == 0 && !d.overlay { 1.0 } else { 0.0 },
+            );
             gl.uniform1f(
                 gl.get_uniform_location(&self.tp, "u_alpha").as_ref(),
                 d.alpha as f32,
