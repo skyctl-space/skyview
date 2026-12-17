@@ -474,8 +474,8 @@ fn cutouts_for_tiles(doc: &Value, cutouts: &Path, cache: &Path) -> Result<Vec<ga
         if e["sha256"] != sha256_hex(&fits).as_str() {
             return Err(format!("{}: sha256 differs from the cutout list", t.file));
         }
-        let (grey, wcs) =
-            images::render(&images::parse_fits(&fits)?).map_err(|e| format!("{}: {e}", t.file))?;
+        let (grey, wcs) = images::render_tile(&images::parse_fits(&fits)?)
+            .map_err(|e| format!("{}: {e}", t.file))?;
         out.push(gaia::Cut::new(&grey, images::SIDE, wcs));
     }
     Ok(out)
