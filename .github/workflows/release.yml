@@ -32,7 +32,7 @@ jobs:
       - name: wasm-bindgen version from Cargo.lock
         id: wb
         run: echo "v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
-      - run: cargo install wasm-bindgen-cli --locked --version "${{ steps.wb.outputs.v }}"
+      - run: cargo install wasm-bindgen-cli --force --locked --version "${{ steps.wb.outputs.v }}"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with: { node-version: "24", cache: npm }   # fixed, not lts/*: the build must not change when a new LTS appears
       - run: npm ci
