@@ -236,3 +236,49 @@ proptest! {
         let _ = (format_ra(x, d), format_dec(x, d), format_degrees(x, d));
     }
 }
+
+#[test]
+fn a_bare_ra_up_to_24_is_ambiguous_and_the_caller_chooses_the_unit() {
+    // 5.5 is 82.5 degrees as hours and 5.5 degrees as degrees: never guessed
+    assert_eq!(parse_ra("5.5"), Err(CoordError::AmbiguousUnit));
+    assert_eq!(parse_ra("24"), Err(CoordError::AmbiguousUnit));
+    assert_eq!(parse_ra("0.0001"), Err(CoordError::AmbiguousUnit));
+    assert!(near(
+        parse_ra_with("5.5", BareUnit::Hours).unwrap(),
+        82.5,
+        1e-12
+    ));
+    assert!(near(
+        parse_ra_with("5.5", BareUnit::Degrees).unwrap(),
+        5.5,
+        1e-12
+    ));
+    assert_eq!(parse_ra_with("24", BareUnit::Hours), Ok(0.0));
+    assert_eq!(
+        parse_ra_with("25", BareUnit::Hours),
+        Err(CoordError::OutOfRange)
+    );
+    // what is not ambiguous stays as it was: zero, above 24 (only degrees), a unit mark, several fields
+    assert_eq!(parse_ra("0"), Ok(0.0));
+    assert!(near(parse_ra("24.5").unwrap(), 24.5, 1e-12));
+    assert!(near(parse_ra("5.5h").unwrap(), 82.5, 1e-12));
+    assert!(near(parse_ra("5.5d").unwrap(), 5.5, 1e-12));
+    assert!(near(parse_ra("5 30").unwrap(), 82.5, 1e-12));
+    // the error has a code and a message for the host
+    assert_eq!(CoordError::AmbiguousUnit.code(), "ambiguous_unit");
+}
+
+#[test]
+fn a_bare_number_in_hours_is_always_fifteen_times_the_same_number_in_degrees() {
+    let mut v = 0.05;
+    while v <= 23.95 {
+        let text = format!("{v:.3}");
+        let (h, d) = (
+            parse_ra_with(&text, BareUnit::Hours).unwrap(),
+            parse_ra_with(&text, BareUnit::Degrees).unwrap(),
+        );
+        assert!(near(h, d * 15.0, 1e-9), "{text}");
+        assert_eq!(parse_ra(&text), Err(CoordError::AmbiguousUnit), "{text}");
+        v += 0.37;
+    }
+}
