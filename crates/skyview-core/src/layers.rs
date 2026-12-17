@@ -94,6 +94,7 @@ impl Layers {
     }
     /// `{"id": bool, ...}` applied on top of the current state: unknown ids and non-boolean values are ignored.
     pub fn merge_json(&mut self, json: &str) -> Result<(), String> {
+        crate::limits::check_len("layers", json, crate::limits::MAX_SMALL_JSON)?;
         let v: serde_json::Value = serde_json::from_str(json).map_err(|e| e.to_string())?;
         let o = v.as_object().ok_or("layers must be a JSON object")?;
         for (k, val) in o {

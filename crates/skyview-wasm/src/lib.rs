@@ -35,6 +35,15 @@ const PACK_OVERLAY_SURVEY: u8 = 2;
 /// Most texture memory the all-sky tiles may hold (bytes); a phone has little.
 const TILE_MEMORY_CAP: usize = 160 << 20;
 
+/// A number the host sends that is not finite is an error; the state stays as it was.
+fn finite(what: &str, v: &[f64]) -> Result<(), JsValue> {
+    limits::check_finite(what, v).map_err(|e| JsValue::from_str(&e))
+}
+/// The byte cap of the small JSON inputs, checked before anything is parsed.
+fn small_json(what: &str, json: &str) -> Result<(), JsValue> {
+    limits::check_len(what, json, limits::MAX_SMALL_JSON).map_err(|e| JsValue::from_str(&e))
+}
+
 fn emit(f: &Option<js_sys::Function>, json: String) {
     if let Some(f) = f {
         let _ = f.call1(&JsValue::NULL, &JsValue::from_str(&json));
@@ -67,13 +76,16 @@ impl SkyView {
     }
 
     // ---- state in ----
-    pub fn resize(&mut self, w: f64, h: f64, dpr: f64) {
+    pub fn resize(&mut self, w: f64, h: f64, dpr: f64) -> Result<(), JsValue> {
+        finite("resize", &[w, h, dpr])?;
         self.view.resize(w, h);
         self.gl.resize(w, h, dpr);
         self.dirty = true;
+        Ok(())
     }
     /// A built-in name ("default", "night", "high-contrast", "light") or a JSON object (optionally {"extends": "night", ...}). Takes effect on the next frame, no re-creation.
     pub fn set_theme(&mut self, name_or_json: &str) -> Result<(), JsValue> {
+        small_json("theme", name_or_json)?;
         self.theme = if name_or_json.trim_start().starts_with('{') {
             Theme::from_json(name_or_json).map_err(|e| JsValue::from_str(&e))?
         } else {
@@ -84,17 +96,20 @@ impl SkyView {
         self.dirty = true;
         Ok(())
     }
-    pub fn set_view(&mut self, ra_deg: f64, dec_deg: f64, fov_deg: f64) {
+    pub fn set_view(&mut self, ra_deg: f64, dec_deg: f64, fov_deg: f64) -> Result<(), JsValue> {
+        finite("set_view", &[ra_deg, dec_deg, fov_deg])?;
         self.view.set_centre_eq(
             ra_deg.to_radians().rem_euclid(std::f64::consts::TAU),
             dec_deg.to_radians().clamp(-1.55, 1.55),
         );
         self.view.set_fov_deg(fov_deg.clamp(0.2, 170.0));
         self.dirty = true;
+        Ok(())
     }
     /// Layers (docs/layers.md): `{"id": bool, ...}` on top of the DEFAULTS (an absent id is its default); unknown ids are ignored.
     /// `mag_limit` is the one level in it: a number, or null / absent for automatic.
     pub fn set_layers(&mut self, json: &str) -> Result<(), JsValue> {
+        small_json("layers", json)?;
         self.view.layers = Layers::from_json(json).map_err(|e| JsValue::from_str(&e))?;
         self.view.mag_limit = serde_json::from_str::<serde_json::Value>(json)
             .ok()
@@ -104,6 +119,7 @@ impl SkyView {
     }
     /// A partial update on top of the current state (what the `layers` property does).
     pub fn merge_layers(&mut self, json: &str) -> Result<(), JsValue> {
+        small_json("layers", json)?;
         self.view
             .layers
             .merge_json(json)
@@ -133,9 +149,10 @@ impl SkyView {
     }
     /// The four cardinal letters for the horizon and the compass: JSON `["N","E","S","W"]` (the host's language).
     pub fn set_cardinals(&mut self, json: &str) -> Result<(), JsValue> {
+        small_json("cardinals", json)?;
         let v: Vec<String> =
             serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
-        if v.len() != 4 {
+        if v.len() != 4 || v.iter().any(|c| c.chars().count() > 8) {
             return Err(JsValue::from_str("four letters: north, east, south, west"));
         }
         self.view.cardinals = [v[0].clone(), v[1].clone(), v[2].clone(), v[3].clone()];
@@ -143,20 +160,34 @@ impl SkyView {
         Ok(())
     }
     pub fn set_bodies(&mut self, json: &str) -> Result<(), JsValue> {
-        self.scene.bodies =
+        small_json("bodies", json)?;
+        let bodies: Vec<Body> =
             serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        if bodies.len() > limits::MAX_BODIES {
+            return Err(JsValue::from_str("bodies: at most 100"));
+        }
+        self.scene.bodies = bodies;
         self.dirty = true;
         Ok(())
     }
-    pub fn set_fov_rect(&mut self, w_deg: f64, h_deg: f64, rotation_deg: f64) {
+    pub fn set_fov_rect(
+        &mut self,
+        w_deg: f64,
+        h_deg: f64,
+        rotation_deg: f64,
+    ) -> Result<(), JsValue> {
+        finite("set_fov_rect", &[w_deg, h_deg, rotation_deg])?;
         self.view.fov_w_deg = w_deg;
         self.view.fov_h_deg = h_deg;
         self.view.fov_rot_deg = rotation_deg;
         self.dirty = true;
+        Ok(())
     }
-    pub fn set_mount(&mut self, ra_deg: f64, dec_deg: f64) {
+    pub fn set_mount(&mut self, ra_deg: f64, dec_deg: f64) -> Result<(), JsValue> {
+        finite("set_mount", &[ra_deg, dec_deg])?;
         self.view.mount = Some((ra_deg.to_radians(), dec_deg.to_radians()));
         self.dirty = true;
+        Ok(())
     }
     pub fn clear_mount(&mut self) {
         self.view.mount = None;
@@ -164,12 +195,17 @@ impl SkyView {
     }
     /// a negative id clears the selection (f64, not i64: a wasm i64 is a BigInt in JS and would throw on a plain number)
     pub fn set_selected(&mut self, id: f64) {
-        self.view.selected = if id < 0.0 { None } else { Some(id as u32) };
+        self.view.selected = if id.is_nan() || id < 0.0 {
+            None
+        } else {
+            Some(id as u32)
+        };
         self.dirty = true;
     }
     /// The landscape controls as JSON, merged (see docs/layers.md): `north_offset_deg`, `level_deg`, `tilt_deg`, `tilt_az_deg`,
     /// `opacity`, `brightness` and `pano` (`null` or `{w, h, vspan_deg}`). An invalid value is an error and changes nothing.
     pub fn set_landscape(&mut self, json: &str) -> Result<(), JsValue> {
+        small_json("landscape", json)?;
         self.view
             .landscape
             .merge_json(json)
@@ -188,9 +224,14 @@ impl SkyView {
     pub fn landscape_texture_ready(&self) -> bool {
         self.gl.has_pano_texture()
     }
-    pub fn set_mag_limit(&mut self, m: f64) {
+    /// NaN means automatic; an infinite number is an error and changes nothing.
+    pub fn set_mag_limit(&mut self, m: f64) -> Result<(), JsValue> {
+        if m.is_infinite() {
+            return finite("set_mag_limit", &[m]);
+        }
         self.view.mag_limit = if m.is_nan() { None } else { Some(m) };
         self.dirty = true;
+        Ok(())
     }
     /// An SVP1 binary pack (see core/pack.rs); replaces the synthetic stars.
     pub fn load_pack(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
@@ -286,7 +327,13 @@ impl SkyView {
         Ok(())
     }
     /// Look at an altitude and azimuth of the site, degrees (the altitude is held between -10 and just under 90 in a horizon view).
-    pub fn set_view_altaz(&mut self, alt_deg: f64, az_deg: f64, fov_deg: f64) {
+    pub fn set_view_altaz(
+        &mut self,
+        alt_deg: f64,
+        az_deg: f64,
+        fov_deg: f64,
+    ) -> Result<(), JsValue> {
+        finite("set_view_altaz", &[alt_deg, az_deg, fov_deg])?;
         self.view.set_centre_altaz(
             alt_deg.to_radians(),
             az_deg.to_radians(),
@@ -296,13 +343,16 @@ impl SkyView {
         self.view.set_fov_deg(fov_deg.clamp(0.2, 170.0));
         self.dirty = true;
         self.view_changed = true;
+        Ok(())
     }
     /// Site for the horizon: latitude and local sidereal time, degrees.
-    pub fn set_site(&mut self, lat_deg: f64, lst_deg: f64) {
+    pub fn set_site(&mut self, lat_deg: f64, lst_deg: f64) -> Result<(), JsValue> {
+        finite("set_site", &[lat_deg, lst_deg])?;
         self.scene.lat = lat_deg.clamp(-90.0, 90.0).to_radians();
         self.scene.lst = lst_deg.to_radians().rem_euclid(std::f64::consts::TAU);
         self.view.set_site(self.scene.lat, self.scene.lst);
         self.dirty = true;
+        Ok(())
     }
     /// Search by name or identifier: JSON `[{id, kind, matched, label, ra_deg, dec_deg}]`.
     pub fn search(&self, query: &str, limit: u32) -> String {
@@ -332,8 +382,10 @@ impl SkyView {
         self.dirty = true;
     }
     /// The epoch for the of-date coordinates, as a Julian date; 0 (the default) uses the page clock.
-    pub fn set_epoch_jd(&mut self, jd: f64) {
+    pub fn set_epoch_jd(&mut self, jd: f64) -> Result<(), JsValue> {
+        finite("set_epoch_jd", &[jd])?;
         self.jd = jd;
+        Ok(())
     }
     /// Make a host id selected (`user:..`, `dso:..`, `star:..`, `body:..`); false when it is unknown now.
     pub fn select_host_id(&mut self, hid: &str) -> bool {
@@ -374,11 +426,15 @@ impl SkyView {
     // ---- the all-sky tiles (ADR 0016): the host loads them, the core says which ----
     /// The surveys: JSON `[{id, order_min, order_max, tile_w, overlay?}]` (`overlay`: light to add, not a picture to replace the sky with). Replaces them; tiles of a survey that goes away are forgotten.
     pub fn set_surveys(&mut self, json: &str) -> Result<(), JsValue> {
+        small_json("surveys", json)?;
         let v: serde_json::Value =
             serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
         let a = v
             .as_array()
             .ok_or_else(|| JsValue::from_str("surveys: an array is expected"))?;
+        if a.len() > limits::MAX_SURVEYS {
+            return Err(JsValue::from_str("surveys: at most 16"));
+        }
         let mut out = Vec::new();
         for o in a {
             let g = |k: &str| o.get(k).and_then(|x| x.as_u64());
@@ -494,9 +550,15 @@ impl SkyView {
 
     // ---- pointer input (the host forwards DOM pointer events; the gesture logic is in the pure core) ----
     pub fn pointer_down(&mut self, id: i32, x: f64, y: f64, t: f64) {
+        if ![x, y, t].iter().all(|v| v.is_finite()) {
+            return;
+        }
         self.gestures.pointer_down(&self.view, id, x, y, t);
     }
     pub fn pointer_move(&mut self, id: i32, x: f64, y: f64) {
+        if ![x, y].iter().all(|v| v.is_finite()) {
+            return;
+        }
         let ev = self.gestures.pointer_move(&mut self.view, id, x, y);
         self.handle(ev);
     }
@@ -508,6 +570,9 @@ impl SkyView {
         self.gestures.cancel();
     }
     pub fn wheel(&mut self, dy: f64, x: f64, y: f64) {
+        if ![dy, x, y].iter().all(|v| v.is_finite()) {
+            return;
+        }
         let ev = self.gestures.wheel(&mut self.view, dy, x, y);
         self.handle(ev);
     }
@@ -571,6 +636,10 @@ impl SkyView {
         let widths = &self.widths;
         let gl = &self.gl;
         let tw = |s: &str, px: f64| -> f64 {
+            // bounded: emptied when it is full (the visible labels fill it again in a frame)
+            if widths.borrow().len() >= limits::MAX_WIDTH_CACHE {
+                widths.borrow_mut().clear();
+            }
             *widths
                 .borrow_mut()
                 .entry((
@@ -632,6 +701,9 @@ impl SkyView {
     }
     /// Programmatic tap (what the accessible list uses): same JSON as the tap event.
     pub fn tap_at(&mut self, x: f64, y: f64) {
+        if ![x, y].iter().all(|v| v.is_finite()) {
+            return;
+        }
         emit(&self.on_event, self.hit_json("tap", x, y));
     }
     /// Emit the tap event for a known object id (what the accessible list uses): its own coordinates, not a pixel hit.

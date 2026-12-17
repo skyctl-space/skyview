@@ -431,7 +431,7 @@ async function loadLandscapes() {
     const sel = $<HTMLSelectElement>('ls-choice');
     for (const l of LS.list) sel.append(new Option(l.name, l.id));
     sel.append(new Option('My own picture...', 'own'));
-    $('cr-landscapes').replaceChildren(...LS.list.map((l) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l.name; const t = document.createElement('a'); t.href = `landscapes/${l.license_file}`; t.target = '_blank'; t.rel = 'noopener noreferrer'; t.textContent = l.license_file; li.append(`${l.attribution} [${l.spdx}] `, a, ' ', t); return li; }));
+    $('cr-landscapes').replaceChildren(...LS.list.map((l) => { const li = document.createElement('li'), a = document.createElement('a'); const h = httpsOnly(l.url); if (h) a.href = h; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l.name; const t = document.createElement('a'); t.href = `landscapes/${l.license_file}`; t.target = '_blank'; t.rel = 'noopener noreferrer'; t.textContent = l.license_file; li.append(`${l.attribution} [${l.spdx}] `, a, ' ', t); return li; }));
   } catch { /* the demo works without them */ }
 }
 // finer pictures from the CDS, fetched by THIS page (the component never fetches): ON by default, with an off switch, remembered on this
@@ -494,13 +494,16 @@ sky.addEventListener('sky-pack', (e) => {
   renderCredits(e.detail);
   document.body.dataset.pack = 'ready';
 });
+// A link from a manifest is another person's text: only an https: address becomes a link (a `javascript:` or `data:` one would run or
+// show what the manifest author chose); anything else is shown as plain text.
+function httpsOnly(u: unknown): string { try { const x = new URL(String(u)); return x.protocol === 'https:' ? x.href : ''; } catch { return ''; } }
 // credits: everything comes from the pack's manifest, so a swapped pack shows its own credits with no code change
 function renderCredits(p: SkyPackInfo) {
   const nc = p.sources.filter((x) => x.non_commercial);
   const parts = [nc.some((x) => x.id.startsWith('esa-')) && 'Star data: ESA, CC BY-NC 3.0 IGO', nc.some((x) => x.id.startsWith('dss2')) && 'Pictures: DSS2 red, CC BY-NC-SA 4.0'].filter(Boolean);
   $('legal-text').textContent = nc.length ? `Code: MIT. ${parts.join('. ')}: non-commercial use; see Credits` : 'Code: MIT. Data: own licences per file; see Credits';
   $('cr-notice').textContent = p.notice || 'The data files carry their own licences, listed below.';
-  $('cr-sources').replaceChildren(...p.sources.map((x) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.name; li.append(`${x.attribution} [${x.spdx}${x.non_commercial ? ', non-commercial' : ''}] `, a); return li; }));
+  $('cr-sources').replaceChildren(...p.sources.map((x) => { const li = document.createElement('li'), a = document.createElement('a'); const h = httpsOnly(x.url); if (h) a.href = h; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.name; li.append(`${x.attribution} [${x.spdx}${x.non_commercial ? ', non-commercial' : ''}] `, a); return li; }));
   const lic = p.files.filter((f) => f.role === 'license');
   $('cr-files').replaceChildren('Licence texts: ', ...lic.flatMap((f, k) => { const a = document.createElement('a'); a.href = `pack/${f.path}`; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = f.path.replace('licenses/', ''); return k ? [', ', a] : [a]; }));
 }
