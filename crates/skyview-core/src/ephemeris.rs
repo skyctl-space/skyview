@@ -215,9 +215,9 @@ pub const ID_SUN: u32 = 1;
 pub const ID_MOON: u32 = 2;
 pub const ID_FIRST_PLANET: u32 = 3;
 
-type Vec3 = [f64; 3];
+pub(crate) type Vec3 = [f64; 3];
 
-fn norm(v: Vec3) -> f64 {
+pub(crate) fn norm(v: Vec3) -> f64 {
     (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt()
 }
 
@@ -257,12 +257,12 @@ fn heliocentric(el: &Elements, t: f64) -> Vec3 {
 }
 
 /// A vector from ecliptic J2000 to equatorial J2000 axes.
-fn ecl_to_eq(v: Vec3) -> Vec3 {
+pub(crate) fn ecl_to_eq(v: Vec3) -> Vec3 {
     let (s, c) = EPS_J2000_DEG.to_radians().sin_cos();
     [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c]
 }
 
-fn ra_dec_deg(v: Vec3) -> (f64, f64) {
+pub(crate) fn ra_dec_deg(v: Vec3) -> (f64, f64) {
     (
         v[1].atan2(v[0]).to_degrees().rem_euclid(360.0),
         v[2].atan2(v[0].hypot(v[1])).to_degrees(),

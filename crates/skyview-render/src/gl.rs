@@ -528,6 +528,8 @@ impl GlRenderer {
                 MarkKind::Next => (t.list_next, 2.4),
                 MarkKind::Path => (t.list_path, 1.0),
                 MarkKind::Pick => (t.pick, 1.6),
+                MarkKind::Satellite => (t.satellite, 1.6),
+                MarkKind::Comet => (t.comet, 1.4),
             };
             c.set_stroke_style_str(&rgb(col));
             c.set_line_width(w * d);

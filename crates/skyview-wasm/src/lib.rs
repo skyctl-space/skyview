@@ -114,7 +114,7 @@ impl SkyView {
         self.view.mag_limit = serde_json::from_str::<serde_json::Value>(json)
             .ok()
             .and_then(|v| v.get("mag_limit").and_then(|m| m.as_f64()));
-        self.dirty = true;
+        self.refresh_moving();
         Ok(())
     }
     /// A partial update on top of the current state (what the `layers` property does).
@@ -130,7 +130,7 @@ impl SkyView {
         {
             self.view.mag_limit = m.as_f64();
         }
-        self.dirty = true;
+        self.refresh_moving();
         Ok(())
     }
     /// The whole layer state as JSON: every layer id with its boolean, and `mag_limit` (a number or null for automatic).
@@ -169,6 +169,53 @@ impl SkyView {
         self.scene.bodies = bodies;
         self.dirty = true;
         Ok(())
+    }
+    /// The host's satellites: OMM JSON (docs/api.md), checked before anything is kept. Returns `{"accepted":n,"skipped_deep_space":n}`.
+    pub fn set_satellites(&mut self, json: &str) -> Result<String, JsValue> {
+        let (v, report) =
+            skyview_core::satellites::parse_satellites(json).map_err(|e| JsValue::from_str(&e))?;
+        self.scene.set_satellites(v);
+        self.refresh_moving();
+        Ok(format!(
+            "{{\"accepted\":{},\"skipped_deep_space\":{}}}",
+            report.accepted, report.skipped_deep_space
+        ))
+    }
+    /// The host's comets: elements JSON (docs/api.md). Returns `{"accepted":n,"skipped_hyperbolic":n}`.
+    pub fn set_comets(&mut self, json: &str) -> Result<String, JsValue> {
+        let (v, report) =
+            skyview_core::comets::parse_comets(json).map_err(|e| JsValue::from_str(&e))?;
+        self.scene.set_comets(v);
+        self.refresh_moving();
+        Ok(format!(
+            "{{\"accepted\":{},\"skipped_hyperbolic\":{}}}",
+            report.accepted, report.skipped_hyperbolic
+        ))
+    }
+    /// The clock the satellites and comets follow: milliseconds since 1970 and the observer. NaN time: none (nothing is placed); NaN
+    /// latitude or longitude: no place (no satellite is placed). Infinity is an error.
+    pub fn set_moving_clock(&mut self, ms: f64, lat_deg: f64, lon_deg: f64) -> Result<(), JsValue> {
+        if ms.is_infinite() || lat_deg.is_infinite() || lon_deg.is_infinite() {
+            return Err(JsValue::from_str(
+                "set_moving_clock: numbers must be finite",
+            ));
+        }
+        self.scene.moving.time_ms = ms.is_finite().then_some(ms);
+        self.scene.moving.place =
+            (lat_deg.is_finite() && lon_deg.is_finite() && lat_deg.abs() <= 90.0)
+                .then_some(skyview_core::ephemeris::Place { lat_deg, lon_deg });
+        self.refresh_moving();
+        Ok(())
+    }
+    /// Draw the satellites below the horizon too (default: only those above it).
+    pub fn set_satellite_show_all(&mut self, on: bool) {
+        self.scene.moving.show_all_sats = on;
+        self.dirty = true;
+    }
+    fn refresh_moving(&mut self) {
+        let l = &self.view.layers;
+        self.scene.update_moving(l.satellites, l.comets);
+        self.dirty = true;
     }
     pub fn set_fov_rect(
         &mut self,
@@ -236,9 +283,13 @@ impl SkyView {
     /// An SVP1 binary pack (see core/pack.rs); replaces the synthetic stars.
     pub fn load_pack(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
         let p = BinPack::parse(bytes).map_err(|e| JsValue::from_str(&e))?;
-        let bodies = std::mem::take(&mut self.scene.bodies);
+        let (bodies, moving) = (
+            std::mem::take(&mut self.scene.bodies),
+            std::mem::take(&mut self.scene.moving),
+        );
         self.scene = Scene::from_pack(&p);
         self.scene.bodies = bodies;
+        self.scene.moving = moving;
         self.dirty = true;
         Ok(())
     }
@@ -265,6 +316,7 @@ impl SkyView {
             std::mem::take(&mut self.scene.tiles_ready),
             std::mem::take(&mut self.scene.tiles_absent),
         );
+        let moving = std::mem::take(&mut self.scene.moving);
         let (bodies, lat, lst) = (
             std::mem::take(&mut self.scene.bodies),
             self.scene.lat,
@@ -275,6 +327,7 @@ impl SkyView {
         self.scene.tiles_ready = ready;
         self.scene.tiles_absent = absent;
         self.scene.bodies = bodies;
+        self.scene.moving = moving;
         self.scene.lat = lat;
         self.scene.lst = lst;
         self.dirty = true;
@@ -709,7 +762,11 @@ impl SkyView {
     }
     /// Emit the tap event for a known object id (what the accessible list uses): its own coordinates, not a pixel hit.
     pub fn pick_id(&mut self, id: u32) {
-        let hit = if id >= USER_ID_BASE {
+        let hit = if id >= skyview_core::SAT_ID_BASE {
+            self.scene
+                .moving_position(id)
+                .map(|(ra, dec)| (false, ra, dec))
+        } else if id >= USER_ID_BASE {
             self.scene
                 .user_objects
                 .get((id - USER_ID_BASE) as usize)

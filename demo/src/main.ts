@@ -66,6 +66,7 @@ function showTime(d: { time_ms: number | null; live: boolean; lst_deg: number | 
   renderAltitude();
 }
 sky.addEventListener('sky-time', (e) => showTime(e.detail));
+sky.addEventListener('sky-time', () => { const i = S.selected; if (i && (i.kind === 'satellite' || i.kind === 'comet')) { S.selected = sky.info(i.id); renderCard(); } });
 function applySite() {
   const lat = num('s-lat'), lon = num('s-lon'), t = timeMs();
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90) return;
@@ -90,8 +91,19 @@ function renderCard() {
   $('c-name').textContent = nameOf(i) || (i.kind === 'star' ? starDesignation(i.id) : 'Unnamed');
   $('c-sub').textContent = i.names.filter((n) => n !== nameOf(i)).slice(0, 4).join(' · ') || '';
   const add = (k: string, v: string) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; facts.append(dt, dd); };
-  add('Kind', i.kind === 'object' ? TYPES[i.type_code ?? 0] ?? 'Other' : i.kind === 'star' ? 'Star' : 'Constellation');
-  if (i.mag != null && i.mag < 90) add('Magnitude', i.mag.toFixed(1));
+  add('Kind', i.kind === 'object' ? TYPES[i.type_code ?? 0] ?? 'Other' : i.kind === 'star' ? 'Star' : i.kind === 'satellite' ? 'Satellite' : i.kind === 'comet' ? 'Comet' : 'Constellation');
+  if (i.mag != null && i.mag < 90) add(i.kind === 'comet' ? 'Magnitude (estimate)' : 'Magnitude', i.mag.toFixed(1));
+  if (i.kind === 'satellite' || i.kind === 'comet') {
+    add('Elements epoch', `${i.epoch ?? ''}${i.age_days != null ? ` (${Math.abs(i.age_days).toFixed(1)} days ${i.age_days < 0 ? 'ahead' : 'old'})` : ''}`);
+    if (i.stale) add('Elements', 'Stale: more than 14 days from the time shown, the position may be far off');
+  }
+  if (i.kind === 'satellite') {
+    if (i.alt_deg != null) add('Altitude, azimuth', `${i.alt_deg.toFixed(1)}°, ${(i.az_deg ?? 0).toFixed(1)}°${i.alt_deg < 0 ? ' (below the horizon)' : ''}`);
+    if (i.range_km != null) add('Range', `${Math.round(i.range_km)} km`);
+    if (i.sunlit != null) add('In sunlight', i.sunlit ? 'Yes' : 'No (in the Earth\'s shadow)');
+    if (i.visible_pass != null) add('Visible pass', i.visible_pass ? 'Yes: above the horizon, lit, and the sky is dark' : 'No');
+  }
+  if (i.kind === 'comet' && i.r_au != null) add('Distance from the Sun, Earth', `${i.r_au.toFixed(2)} AU, ${(i.delta_au ?? 0).toFixed(2)} AU`);
   if (i.major_arcmin) add('Size', i.minor_arcmin && i.minor_arcmin !== i.major_arcmin ? `${i.major_arcmin.toFixed(1)}′ × ${i.minor_arcmin.toFixed(1)}′` : `${i.major_arcmin.toFixed(1)}′`);
   if (i.pa_deg != null) add('Position angle', `${i.pa_deg}°`);
   if (i.constellation) add('Constellation', i.constellation);
@@ -494,6 +506,26 @@ function applyCds() {
 try { const v = localStorage.getItem(CDS_KEY); $<HTMLInputElement>('a-cds').checked = v === null ? !navigator.webdriver : v === '1'; } catch { $<HTMLInputElement>('a-cds').checked = !navigator.webdriver; }
 $('a-cds').onchange = applyCds;
 sky.ready.then(() => { applyLists(); if ($<HTMLInputElement>('a-cds').checked) applyCds(); });
+// ---- satellites and comets: the person's own element files, read in the browser, kept in memory only (nothing is fetched here) ----
+const MV_MAX = { sat: 2 << 20, com: 1 << 20 };
+async function loadElements(kind: 'sat' | 'com', f: File) {
+  if (f.size > MV_MAX[kind]) { msg('mv-msg', `That file is too big (${MV_MAX[kind] >> 20} MiB at most).`); return; }
+  try {
+    const text = await f.text();
+    if (kind === 'sat') {
+      const r = sky.setSatellites(text);
+      setLayers({ satellites: true });
+      msg('mv-msg', `Loaded ${r.accepted} satellites${r.skipped_deep_space ? `; ${r.skipped_deep_space} deep-space orbits (period 225 minutes or more) are not supported and were left out` : ''}.`);
+    } else {
+      const r = sky.setComets(text);
+      setLayers({ comets: true });
+      msg('mv-msg', `Loaded ${r.accepted} comets${r.skipped_hyperbolic ? `; ${r.skipped_hyperbolic} hyperbolic orbits are not supported and were left out` : ''}.`);
+    }
+  } catch (e) { msg('mv-msg', `Not loaded: ${(e as Error)?.message ?? e}`); }
+}
+$<HTMLInputElement>('sat-file').onchange = (e) => { const el = e.target as HTMLInputElement, f = el.files?.[0]; el.value = ''; if (f) void loadElements('sat', f); };
+$<HTMLInputElement>('com-file').onchange = (e) => { const el = e.target as HTMLInputElement, f = el.files?.[0]; el.value = ''; if (f) void loadElements('com', f); };
+$<HTMLInputElement>('sat-all').onchange = () => { sky.showAllSatellites = $<HTMLInputElement>('sat-all').checked; };
 $('l-all').onclick = () => setLayers(Object.fromEntries(defs.filter((d) => !d.later).map((d) => [d.id, true])));
 $('l-defaults').onclick = () => setLayers({ ...demoDefaults(), mag_limit: null });
 $('l-mag-auto').onchange = () => setLayers({ mag_limit: $<HTMLInputElement>('l-mag-auto').checked ? null : num('l-mag') });

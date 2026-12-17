@@ -5,11 +5,13 @@
 //!
 //! One test function runs all the cases in turn, because the memory bound is measured with a counting allocator for the whole
 //! process: two tests in parallel would measure each other.
+use skyview_core::comets::{parse_comets, MAX_COMETS, MAX_COMETS_JSON};
 use skyview_core::coords::{parse_dec, parse_degrees, parse_ra, parse_ra_with, BareUnit};
 use skyview_core::limits::*;
 use skyview_core::pack::{BinPack, Pack, Rng, StarRec};
 use skyview_core::packfmt::manifest::{FileEntry, Manifest};
 use skyview_core::packfmt::{sha256_hex, PackReader};
+use skyview_core::satellites::{parse_satellites, MAX_SATELLITES, MAX_SATELLITES_JSON};
 use skyview_core::userobjects::parse_user_objects;
 use skyview_core::{Layers, ListState, Theme};
 use std::alloc::{GlobalAlloc, Layout, System};
@@ -459,8 +461,250 @@ fn coordinates() {
     }
 }
 
+fn sat_one(i: usize) -> String {
+    format!(
+        r#"{{"OBJECT_NAME":"S{i}","NORAD_CAT_ID":{},"EPOCH":"2026-12-15T12:00:00.000","MEAN_MOTION":15.5,"ECCENTRICITY":0.0005,"INCLINATION":51.6,"RA_OF_ASC_NODE":100.0,"ARG_OF_PERICENTER":50.0,"MEAN_ANOMALY":10.0,"BSTAR":0.0001}}"#,
+        i + 1
+    )
+}
+fn comet_one(i: usize) -> String {
+    format!(
+        r#"{{"designation":"C/{i}","epoch_jd":2461000.5,"perihelion_jd":2461010.5,"q_au":1.2,"e":0.98,"incl_deg":40,"node_deg":10,"peri_deg":20,"h_mag":8}}"#
+    )
+}
+
+/// The two element inputs: caps before parsing, the number of objects bounded before they are built, nesting, huge strings, numbers
+/// that are not numbers, seeded mutations; never a panic, and whatever is accepted obeys the documented ranges.
+fn satellites_and_comets_json() {
+    // over the byte cap: refused before it is parsed
+    let e = bounded("sats over cap", || {
+        parse_satellites(&"x".repeat(MAX_SATELLITES_JSON + 1))
+    })
+    .unwrap_err();
+    assert!(e.contains("satellites") && e.contains("2097152"), "{e}");
+    let e = bounded("comets over cap", || {
+        parse_comets(&"x".repeat(MAX_COMETS_JSON + 1))
+    })
+    .unwrap_err();
+    assert!(e.contains("comets") && e.contains("1048576"), "{e}");
+    // too many inside the byte cap (and a short text of empty objects must not build a million of them)
+    let many = format!(
+        "[{}]",
+        (0..MAX_SATELLITES + 1)
+            .map(sat_one)
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    assert!(many.len() < MAX_SATELLITES_JSON);
+    assert!(bounded("sats many", || parse_satellites(&many))
+        .unwrap_err()
+        .contains("at most"));
+    let empties = format!("[{}]", vec!["{}"; 600_000].join(","));
+    assert!(empties.len() < MAX_SATELLITES_JSON);
+    assert!(bounded("sats empties", || parse_satellites(&empties))
+        .unwrap_err()
+        .contains("at most"));
+    let empties = format!("[{}]", vec!["{}"; 400_000].join(","));
+    assert!(bounded("comets empties", || parse_comets(&empties))
+        .unwrap_err()
+        .contains("at most"));
+    let many = format!(
+        "[{}]",
+        (0..MAX_COMETS + 1)
+            .map(comet_one)
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    assert!(many.len() < MAX_COMETS_JSON);
+    assert!(bounded("comets many", || parse_comets(&many))
+        .unwrap_err()
+        .contains("at most"));
+    // the most each may hold
+    let ok = format!(
+        "[{}]",
+        (0..MAX_SATELLITES)
+            .map(sat_one)
+            .collect::<Vec<_>>()
+            .join(",")
+    );
+    assert_eq!(
+        bounded("sats max", || parse_satellites(&ok))
+            .unwrap()
+            .0
+            .len(),
+        MAX_SATELLITES
+    );
+    let ok = format!(
+        "[{}]",
+        (0..MAX_COMETS).map(comet_one).collect::<Vec<_>>().join(",")
+    );
+    assert_eq!(
+        bounded("comets max", || parse_comets(&ok)).unwrap().0.len(),
+        MAX_COMETS
+    );
+    // deep nesting, at the top and inside a field
+    for depth in [200, 5_000, 300_000] {
+        let deep = format!("{}{}", "[".repeat(depth), "]".repeat(depth));
+        assert!(bounded("sats deep", || parse_satellites(&deep)).is_err());
+        assert!(bounded("comets deep", || parse_comets(&deep)).is_err());
+        let inner = format!(r#"[{{"OBJECT_NAME":{deep},"NORAD_CAT_ID":1}}]"#);
+        assert!(bounded("sats deep field", || parse_satellites(&inner)).is_err());
+    }
+    // one enormous string in each text field
+    let huge = "A".repeat(1 << 20);
+    for field in ["OBJECT_NAME", "EPOCH"] {
+        let mut o: serde_json::Value = serde_json::from_str(&sat_one(1)).unwrap();
+        o[field] = huge.clone().into();
+        assert!(
+            bounded("sats huge string", || parse_satellites(&format!("[{o}]"))).is_err(),
+            "{field}"
+        );
+    }
+    for field in ["designation", "name"] {
+        let mut o: serde_json::Value = serde_json::from_str(&comet_one(1)).unwrap();
+        o[field] = huge.clone().into();
+        assert!(
+            bounded("comets huge string", || parse_comets(&format!("[{o}]"))).is_err(),
+            "{field}"
+        );
+    }
+    // numbers that are not numbers or not in range, in every numeric field: an error, or a value inside the documented ranges
+    let bads = [
+        "NaN",
+        "Infinity",
+        "-Infinity",
+        "1e999",
+        "-1e999",
+        "1e308",
+        "-1e308",
+        "null",
+        "\"12\"",
+        "[1]",
+        "true",
+        "-1",
+        "1e-320",
+        "0",
+    ];
+    for field in [
+        "NORAD_CAT_ID",
+        "MEAN_MOTION",
+        "ECCENTRICITY",
+        "INCLINATION",
+        "RA_OF_ASC_NODE",
+        "ARG_OF_PERICENTER",
+        "MEAN_ANOMALY",
+        "BSTAR",
+    ] {
+        for v in bads {
+            let j: serde_json::Value = serde_json::from_str(&sat_one(1)).unwrap();
+            let text = serde_json::to_string(&j).unwrap().replace(
+                &format!("\"{field}\":{}", j[field]),
+                &format!("\"{field}\":{v}"),
+            );
+            if let Ok((list, _)) = bounded("sats number", || parse_satellites(&format!("[{text}]")))
+            {
+                for s in list {
+                    assert!(s.epoch_jd.is_finite());
+                    let el = s.prop.elements();
+                    assert!(
+                        (0.0..1.0).contains(&el.ecco) && el.no_kozai > 0.0 && el.bstar.abs() <= 1.0,
+                        "{field}={v}"
+                    );
+                    // and a propagation of what was accepted never panics and is finite or an error
+                    for t in [0.0, 1e3, -1e3, 1e9] {
+                        if let Ok((r, vel)) = s.prop.propagate(t) {
+                            assert!(r.iter().chain(vel.iter()).all(|c| c.is_finite()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    for field in [
+        "epoch_jd",
+        "perihelion_jd",
+        "q_au",
+        "e",
+        "incl_deg",
+        "node_deg",
+        "peri_deg",
+        "h_mag",
+        "k",
+    ] {
+        for v in bads {
+            let j: serde_json::Value = serde_json::from_str(&comet_one(1)).unwrap();
+            let text = serde_json::to_string(&j).unwrap();
+            let cut = text
+                .find(&format!("\"{field}\":"))
+                .map(|i| i + field.len() + 3);
+            let text = match cut {
+                Some(i) => {
+                    let end = text[i..].find([',', '}']).unwrap() + i;
+                    format!("{}{v}{}", &text[..i], &text[end..])
+                }
+                None => text.replace('}', &format!(",\"{field}\":{v}}}")),
+            };
+            if let Ok((list, _)) = bounded("comets number", || parse_comets(&format!("[{text}]"))) {
+                for c in list {
+                    assert!(
+                        c.q_au > 0.0
+                            && c.e >= 0.0
+                            && c.e <= 1.0 + 1e-8
+                            && c.h_mag.is_finite()
+                            && c.k.is_finite(),
+                        "{field}={v}"
+                    );
+                    for jd in [2461000.0, 2_000_000.0, 3_000_000.0] {
+                        if let Some(s) = c.state(jd) {
+                            assert!(
+                                s.ra_deg.is_finite() && s.dec_deg.is_finite() && s.mag.is_finite()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // seeded mutations of a valid text
+    let (vs, vc) = (
+        format!("[{},{}]", sat_one(1), sat_one(2)),
+        format!("[{},{}]", comet_one(1), comet_one(2)),
+    );
+    let mut r = Rng::new(0x5EED_0007);
+    for (which, valid) in [(0, vs), (1, vc)] {
+        for _ in 0..1500 {
+            let mut b = valid.clone().into_bytes();
+            for _ in 0..(1 + r.next_u32() % 6) {
+                let at = (r.next_u32() as usize) % b.len();
+                match r.next_u32() % 3 {
+                    0 => b[at] = r.next_u32() as u8,
+                    1 => {
+                        b.remove(at);
+                    }
+                    _ => b.insert(at, r.next_u32() as u8),
+                }
+                if b.is_empty() {
+                    b.push(b'[');
+                }
+            }
+            let text = String::from_utf8_lossy(&b).into_owned();
+            if which == 0 {
+                let _ = parse_satellites(&text);
+            } else {
+                let _ = parse_comets(&text);
+            }
+        }
+    }
+    for _ in 0..500 {
+        let s = lossy(&mut r, 200);
+        let _ = parse_satellites(&s);
+        let _ = parse_comets(&s);
+    }
+}
+
 #[test]
 fn hostile_inputs_never_panic_and_stay_bounded() {
+    satellites_and_comets_json();
     the_svp1_reader();
     the_pack_reader();
     user_objects_json();

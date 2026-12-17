@@ -2,7 +2,7 @@
 // events out as DOM CustomEvents, an accessible list of labelled objects in the shadow DOM, theme from JSON or CSS custom properties.
 import init, { SkyView, coord_parse, coord_format, eph_bodies, eph_lst } from './skyview_wasm.js';
 
-const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint', user_object: '--sky-user-object', list_marker: '--sky-list-marker', list_next: '--sky-list-next', list_path: '--sky-list-path', pick: '--sky-pick' };
+const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint', user_object: '--sky-user-object', list_marker: '--sky-list-marker', list_next: '--sky-list-next', list_path: '--sky-list-path', pick: '--sky-pick', satellite: '--sky-satellite', comet: '--sky-comet' };
 const TEMPLATE = document.createElement('template');
 TEMPLATE.innerHTML = `<style>
 :host { display: block; position: relative; min-height: 160px; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -34,7 +34,7 @@ export class SkyViewElement extends HTMLElement {
   /** summary of the loaded pack (notice, synthetic, counts, sources) */
   packInfo = null;
   #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null;
-  #pendingLayers = null; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
+  #pendingLayers = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
   /** Typed coordinates, the same maths as the component's: `await SkyViewElement.coordsReady()` once, then `parseCoord('ra' | 'ra_deg' | 'ra_hours' | 'dec' | 'deg', text)` gives (a bare number up to 24 for `'ra'` is `{ok: false, error: 'ambiguous_unit'}`: say `'ra_hours'` or `'ra_deg'`) `{ok, deg}` or `{ok: false, error, message}` and `formatCoord(kind, deg, decimals)` a string. */
@@ -80,6 +80,9 @@ export class SkyViewElement extends HTMLElement {
     if (this.#hostBodies) { try { this.#sv.set_bodies(JSON.stringify(this.#bodies)); } catch (e) { this.#bodies = []; this.#hostBodies = false; console.warn('<sky-view> bodies dropped:', e?.message ?? e); } }
     this.#applyTheme();
     if (this.#site) { try { this.#sv.set_site(...this.#site); } catch (e) { this.#site = null; console.warn('<sky-view> setSite dropped:', e?.message ?? e); } }
+    if (this.#satellites) { try { this.#sv.set_satellites(this.#satellites); } catch (e) { this.#satellites = null; console.warn('<sky-view> setSatellites dropped:', e?.message ?? e); } }
+    if (this.#comets) { try { this.#sv.set_comets(this.#comets); } catch (e) { this.#comets = null; console.warn('<sky-view> setComets dropped:', e?.message ?? e); } }
+    if (this.#showAllSats) this.#sv.set_satellite_show_all(true);
     this.#recompute();
     if (this.#timeMs !== null) this.#emitTime();
     if (this.#live) this.#startLive();
@@ -295,6 +298,13 @@ export class SkyViewElement extends HTMLElement {
   /** look at an altitude and azimuth (degrees) of the site */
   /** The host's own objects, replacing the previous ones: [{id: 'user:..', name, ra_deg, dec_deg, kind?, size_arcmin?, mag?, note?}] (J2000). Throws on a bad one. */
   setUserObjects(list) { this.#sv?.set_user_objects(JSON.stringify(list)); this.#userObjects = list; } // remembered only after the component accepted it
+  /** The host's satellites as OMM JSON (the GP JSON of CelesTrak and Space-Track): an array of objects, or its text. Replaces the previous ones ([] clears). Throws on a bad input and keeps the old; returns `{accepted, skipped_deep_space}`. Drawn by the `satellites` layer at the component's time and place; the component never fetches elements. See docs/api.md. */
+  setSatellites(list) { const text = typeof list === 'string' ? list : JSON.stringify(list); const r = this.#sv ? JSON.parse(this.#sv.set_satellites(text)) : null; this.#satellites = text; return r; } // remembered only after the component accepted it
+  /** The host's comets (heliocentric orbital elements, docs/api.md): an array of objects, or its text. Replaces the previous ones. Throws on a bad input and keeps the old; returns `{accepted, skipped_hyperbolic}`. */
+  setComets(list) { const text = typeof list === 'string' ? list : JSON.stringify(list); const r = this.#sv ? JSON.parse(this.#sv.set_comets(text)) : null; this.#comets = text; return r; }
+  /** true: draw the satellites below the horizon too (default false: only those above it at the place). */
+  get showAllSatellites() { return this.#showAllSats; }
+  set showAllSatellites(on) { this.#showAllSats = !!on; this.#sv?.set_satellite_show_all(!!on); }
   /** The observation list: {ids: ['user:..', 'dso:M 31', ...], path?: boolean, next?: index}. */
   setList(list) { this.#sv?.set_list(JSON.stringify(list)); this.#obsList = list; }
   /** Pick-a-point mode: a tap fires 'sky-pick' ({ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y}) and shows a preview crosshair. */
@@ -305,7 +315,7 @@ export class SkyViewElement extends HTMLElement {
   hostPosition(hid) { return this.#sv ? JSON.parse(this.#sv.host_position(hid)) : null; }
   precess(raDeg, decDeg, toDate = true) { return this.#sv ? JSON.parse(this.#sv.precess(raDeg, decDeg, toDate)) : null; }
   setViewAltAz(altDeg, azDeg, fovDeg) { this.#sv.set_view_altaz(altDeg, azDeg, fovDeg); }
-  setSite(latDeg, lstDeg) { if (!Number.isFinite(latDeg) || !Number.isFinite(lstDeg)) throw new RangeError('setSite: numbers must be finite'); this.#sv?.set_site(latDeg, lstDeg); this.#place = null; this.#site = [latDeg, lstDeg]; }
+  setSite(latDeg, lstDeg) { if (!Number.isFinite(latDeg) || !Number.isFinite(lstDeg)) throw new RangeError('setSite: numbers must be finite'); this.#sv?.set_site(latDeg, lstDeg); this.#place = null; this.#site = [latDeg, lstDeg]; this.#syncMoving(); }
 
   // ---- time (docs/api.md, ADR 0018): the component keeps a time only when the host sets one (or asks for the clock) ----
   #timeMs = null; #live = false; #liveTimer = 0; #place = null; #hostBodies = false; #computed = [];
@@ -341,12 +351,15 @@ export class SkyViewElement extends HTMLElement {
   #recompute() {
     const sv = this.#sv, ms = this.#timeMs;
     if (!sv) return;
+    this.#syncMoving();
     if (ms === null) { if (!this.#hostBodies && this.#computed.length) { this.#computed = []; sv.set_bodies('[]'); } return; }
     sv.set_epoch_jd(ms / 86400000 + 2440587.5);
     const p = this.#place;
     if (p) { const lst = eph_lst(ms, p[1]); this.#site = [p[0], lst]; sv.set_site(p[0], lst); }
     if (!this.#hostBodies) { const json = eph_bodies(ms, p ? p[0] : NaN, p ? p[1] : 0); this.#computed = JSON.parse(json); sv.set_bodies(json); }
   }
+  /** the clock the satellites and comets follow: the time and the place (no time: nothing is placed; no place: no satellite) */
+  #syncMoving() { const p = this.#place; this.#sv?.set_moving_clock(this.#timeMs ?? NaN, p ? p[0] : NaN, p ? p[1] : NaN); }
   #emitTime() {
     const ms = this.#timeMs;
     const detail = ms === null ? { time_ms: null, iso: null, jd: null, live: false, lst_deg: null } : { time_ms: ms, iso: new Date(ms).toISOString(), jd: ms / 86400000 + 2440587.5, live: this.#live, lst_deg: this.#place && this.#sv ? eph_lst(ms, this.#place[1]) : null };

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::fmt::Write as _;
 
+pub mod comets;
 pub mod coords;
 pub mod ephemeris;
 pub mod gesture;
@@ -16,13 +17,17 @@ pub mod landscape;
 pub mod layers;
 pub mod limits;
 pub mod lunar;
+pub mod moving;
 pub mod pack;
 pub mod packfmt;
+pub mod satellites;
 pub mod search;
+pub mod sgp4;
 pub mod theme;
 pub mod userobjects;
 pub use hips::{Survey, TileDraw, TileKey};
 pub use layers::{LayerDef, Layers, LAYER_DEFS};
+pub use moving::{COMET_ID_BASE, SAT_ID_BASE};
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
 pub use theme::Theme;
 pub use userobjects::{ListState, UserObject, USER_ID_BASE};
@@ -83,6 +88,8 @@ pub struct Scene {
     pub con_labels: Vec<ConLabel>,
     /// the host's own objects (ADR 0014)
     pub user_objects: Vec<UserObject>,
+    /// the host's satellites and comets, and where they are at the component's time (docs/layers.md)
+    pub moving: moving::Moving,
     host_index: std::cell::RefCell<userobjects::HostIndex>,
     /// the all-sky pictures (ADR 0016): the surveys, and which of their tiles the host has loaded, with how visible each is (0 to 1,
     /// the host raises it over a few frames so a finer tile fades in over its parent)
@@ -123,6 +130,7 @@ impl Scene {
             boundaries: vec![],
             con_labels: vec![],
             user_objects: vec![],
+            moving: Default::default(),
             host_index: Default::default(),
             surveys: vec![],
             tiles_ready: HashMap::new(),
@@ -620,6 +628,8 @@ pub struct DrawList {
     pub landscape: landscape::LandscapeDraw,
     /// the host's own objects that were drawn, for taps (the marker is in `marks`)
     pub user: Vec<UserDraw>,
+    /// the satellites and comets that were drawn, for taps (their marks are in `marks`)
+    pub moving: Vec<UserDraw>,
     /// outlines of the user objects, the observation list (markers, path, next target) and the pick preview, in drawing order
     pub marks: Vec<MarkDraw>,
     /// the all-sky tiles, bottom first, drawn before everything else
@@ -642,6 +652,8 @@ pub enum MarkKind {
     Next,
     Path,
     Pick,
+    Satellite,
+    Comet,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct MarkDraw {
@@ -907,6 +919,104 @@ pub fn build_draw_list(
             });
         }
     }
+    // satellites and comets: the host's elements, placed at the component's time. A marker for each (a square, a small ring with a short
+    // tail pointing away from the Sun), a tap target, and a label for the named stations, the brighter comets and the selected one
+    let mut moving_cands: Vec<(u32, String, f64, f64, f64)> = Vec::new();
+    let on_screen =
+        |x: f64, y: f64| x >= -40.0 && y >= -40.0 && x <= view.w + 40.0 && y <= view.h + 40.0;
+    if view.layers.satellites {
+        for (i, e) in scene.moving.sats.iter().enumerate() {
+            let Some(l) = e.look else { continue };
+            if !scene.moving.show_all_sats && l.alt_deg <= 0.0 {
+                continue;
+            }
+            let (ra, dec) = (l.ra_deg.to_radians(), l.dec_deg.to_radians());
+            let Some((x, y, _)) = view.project_sc(ra, dec.sin(), dec.cos()) else {
+                continue;
+            };
+            if !on_screen(x, y) {
+                continue;
+            }
+            let id = SAT_ID_BASE + i as u32;
+            let h = 3.5 * dens;
+            dl.moving.push(UserDraw {
+                id,
+                x: q(x),
+                y: q(y),
+                r: q(h * 1.7),
+            });
+            dl.marks.push(MarkDraw {
+                kind: MarkKind::Satellite,
+                closed: true,
+                pts: vec![
+                    [q(x - h), q(y - h)],
+                    [q(x + h), q(y - h)],
+                    [q(x + h), q(y + h)],
+                    [q(x - h), q(y + h)],
+                ],
+            });
+            if view.selected == Some(id)
+                || satellites::is_named_station(e.sat.norad_id, &e.sat.name)
+            {
+                let text = if e.sat.name.is_empty() {
+                    e.sat.norad_id.to_string()
+                } else {
+                    e.sat.name.clone()
+                };
+                moving_cands.push((id, text, x, y, h * 1.7));
+            }
+        }
+    }
+    if view.layers.comets {
+        for (i, e) in scene.moving.comets.iter().enumerate() {
+            let Some(st) = e.state else { continue };
+            let (ra, dec) = (st.ra_deg.to_radians(), st.dec_deg.to_radians());
+            let Some((x, y, _)) = view.project_sc(ra, dec.sin(), dec.cos()) else {
+                continue;
+            };
+            if !on_screen(x, y) {
+                continue;
+            }
+            let id = COMET_ID_BASE + i as u32;
+            let r = 4.0 * dens;
+            dl.moving.push(UserDraw {
+                id,
+                x: q(x),
+                y: q(y),
+                r: q(r * 1.5),
+            });
+            dl.marks.push(MarkDraw {
+                kind: MarkKind::Comet,
+                closed: true,
+                pts: ring(x, y, r, 12),
+            });
+            if let (Some(tr), Some(td)) = (st.tail_ra_deg, st.tail_dec_deg) {
+                if let Some((tx, ty)) = view.project(tr.to_radians(), td.to_radians()) {
+                    let (dx, dy) = (tx - x, ty - y);
+                    let n = dx.hypot(dy);
+                    if n > 1e-6 {
+                        let len = 26.0 * dens;
+                        dl.marks.push(MarkDraw {
+                            kind: MarkKind::Comet,
+                            closed: false,
+                            pts: vec![
+                                [q(x + dx / n * r), q(y + dy / n * r)],
+                                [q(x + dx / n * len), q(y + dy / n * len)],
+                            ],
+                        });
+                    }
+                }
+            }
+            if view.selected == Some(id) || st.mag <= moving::COMET_LABEL_MAG {
+                let text = if e.el.name.is_empty() {
+                    e.el.designation.clone()
+                } else {
+                    e.el.name.clone()
+                };
+                moving_cands.push((id, text, x, y, r * 1.5));
+            }
+        }
+    }
     // the list: (position on screen, the sky position) of each id that is known now, with its place in the list
     let mut listed: Vec<(usize, (f64, f64))> = Vec::new();
     if view.layers.observation_list {
@@ -995,6 +1105,7 @@ pub fn build_draw_list(
                 u.r,
             ));
         }
+        cands.append(&mut moving_cands);
         for &i in scene.label_stars.iter().filter(|_| view.layers.star_labels) {
             if let (Some((x, y)), Some(n)) = (pos[i], &scene.names[i]) {
                 cands.push((
@@ -1256,6 +1367,12 @@ pub fn build_draw_list(
             })
             .or_else(|| dl.user.iter().find(|u| u.id == id).map(|u| (u.x, u.y, u.r)))
             .or_else(|| {
+                dl.moving
+                    .iter()
+                    .find(|u| u.id == id)
+                    .map(|u| (u.x, u.y, u.r))
+            })
+            .or_else(|| {
                 dl.stars
                     .iter()
                     .find(|s| s.id == id)
@@ -1301,6 +1418,15 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
             }
         }
     }
+    // a satellite or comet marker also answers before a star or object under it: the host asked for them to be shown
+    if best.is_none() {
+        for u in &dl.moving {
+            let d = (u.x - x).hypot(u.y - y);
+            if d <= radius_px.max(u.r) && best.is_none_or(|b| d < b.0) {
+                best = Some((d, u.id, false));
+            }
+        }
+    }
     if best.is_none() {
         let mut obj: Option<(f64, u32)> = None;
         for o in &dl.objects {
@@ -1339,6 +1465,16 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
                 dist_px: d,
             })
         } else {
+            if id >= SAT_ID_BASE {
+                let (ra, dec) = scene.moving_position(id)?;
+                return Some(Hit {
+                    id,
+                    is_body,
+                    ra: ra.to_radians(),
+                    dec: dec.to_radians(),
+                    dist_px: d,
+                });
+            }
             if id >= USER_ID_BASE {
                 let o = scene.user_objects.get((id - USER_ID_BASE) as usize)?;
                 return Some(Hit {
@@ -1473,6 +1609,8 @@ impl DrawList {
                     MarkKind::Next => "next",
                     MarkKind::Path => "path",
                     MarkKind::Pick => "pick",
+                    MarkKind::Satellite => "satellite",
+                    MarkKind::Comet => "comet",
                 };
                 let _ = write!(s, "{{\"kind\":\"{k}\",\"points\":{}}}", m.pts.len());
             }
@@ -1493,6 +1631,27 @@ impl DrawList {
                 let _ = write!(s, "[{},{},{},{:.2}]", t.key.0, t.key.1, t.key.2, t.alpha);
             }
             s.push(']');
+        }
+        // the host's satellites and comets that were drawn: [id, x, y], only when there are some
+        for (k, lo, hi) in [
+            ("satellites", SAT_ID_BASE, COMET_ID_BASE),
+            ("comets", COMET_ID_BASE, u32::MAX),
+        ] {
+            let v: Vec<&UserDraw> = self
+                .moving
+                .iter()
+                .filter(|u| u.id >= lo && u.id < hi)
+                .collect();
+            if !v.is_empty() {
+                let _ = write!(s, ",\"{k}\":[");
+                for (i, u) in v.iter().enumerate() {
+                    if i > 0 {
+                        s.push(',');
+                    }
+                    let _ = write!(s, "[{},{:.2},{:.2}]", u.id, u.x, u.y);
+                }
+                s.push(']');
+            }
         }
         if !self.objects.is_empty() {
             s.push_str(",\"objects\":[");

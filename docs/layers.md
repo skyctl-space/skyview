@@ -26,8 +26,8 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 | `deep_sky_objects` | sky | on | ellipses at the catalogued size and position angle | `object` |
 | `deep_sky_labels` | sky | on | names of Messier, bright or large objects | `label` |
 | `planets` | sky | on | the Sun, Moon and planets, with their names: the host's own list, or the ones the component computes when a time is set ([api](api.md#time-sidereal-time-and-the-bodies-adr-0018-accuracy-and-sources)) | `body` |
-| `satellites` | sky | off | **Later** | n/a |
-| `comets` | sky | off | **Later** | n/a |
+| `satellites` | sky | off | the host's satellites ([OMM elements](api.md#satellites-and-comets-the-host-feeds-the-elements), SGP4) as small squares, only those above the horizon unless `showAllSatellites`; the ISS, Tiangong and Hubble are named; needs a time and a place ([satellites and comets](#satellites-and-comets)) | `satellite` |
+| `comets` | sky | off | the host's comets (orbital elements) as a small ring with a short tail pointing away from the Sun; needs a time | `comet` |
 | `milky_way` | sky | on | **Deprecated**: the same switch as `allsky` (the Milky Way is part of the all-sky picture). The id stays for hosts that use it ([ADR 0010](adr/0010-layer-ids-are-additive-only.md)); setting either sets both, and `layerDefs` marks it `deprecated` so a panel does not offer it twice | `allsky` |
 | `meridian` | lines | off | the local meridian; needs the site (`setSite`) | `meridian` |
 | `equator` | lines | off | the celestial equator | `equator` |
@@ -50,9 +50,19 @@ Notes:
 
 - **Framing without the overlays.** The selection ring and everything the mount draws are four ordinary layers: `selection` (the ring around the selected object), `mount_crosshair` (the mount crosshair), `fov` (the field-of-view rectangle) and `fov_compass` (its N and E letters). The mount has no text label of its own. `element.layers = { selection: false, mount_crosshair: false, fov: false, fov_compass: false }` hides them all in one assignment (the selection itself stays, only its ring goes) and `{ selection: true, mount_crosshair: true, fov: true, fov_compass: true }` brings them back; nothing else changes.
 - A **label** layer needs its parent: `star_labels` needs `stars`, `deep_sky_labels` needs `deep_sky_objects`, `fov_compass` needs `fov`, `selection` draws on the selected object's own layer.
-- A layer marked **Later** is in the catalogue and can be switched, but draws nothing yet (it needs data or a feature that is not in the pack or the component). `layerDefs[].later` says so, and a host should grey the switch with that reason.
-- Switching a layer never changes what another layer's objects answer to a tap: hit targets belong to the layers `stars`, `planets` and `deep_sky_objects` only (a test checks it). The one exception is `landscape`: a tap below its horizon is on the ground and selects nothing (see [landscape](#landscape)).
+- A layer marked **Later** (none is, now) is in the catalogue and can be switched, but draws nothing yet (it needs data or a feature that is not in the pack or the component). `layerDefs[].later` says so, and a host should grey the switch with that reason.
+- Switching a layer never changes what another layer's objects answer to a tap: hit targets belong to the layers `stars`, `planets`, `deep_sky_objects`, `user_objects`, `satellites` and `comets` only (a test checks it; `satellites` and `comets` were added with their data, and like `user_objects` their markers answer before a star or object under them, because the host asked to see them). The one exception is `landscape`: a tap below its horizon is on the ground and selects nothing (see [landscape](#landscape)).
 - Old ids from before the catalogue (`constellations`, `boundaries`, `objects`, `bodies`, `grid`, `crosshair`, `labels`) are still accepted on input and map to the new ids (`labels` switches `star_labels`, `deep_sky_labels` and `constellation_names`).
+
+## Satellites and comets
+
+Both layers are off by default and draw only what the host fed ([api](api.md#satellites-and-comets-the-host-feeds-the-elements)) at the component's time. They are ordinary layers: the ids `satellites` and `comets` are the ones of the catalogue since the first release, only their `later` flag is gone.
+
+- **Satellites** are small squares (theme colour `satellite`). By default only a satellite above the horizon of the place is drawn (`showAllSatellites = true` draws them all). The ISS, the Chinese Space Station and Hubble carry their name; any other satellite is named when it is selected. The object card (`info`) shows the element epoch, its age and a **stale** mark when the time shown is more than 14 days from the epoch, the altitude and azimuth, the range, whether it is in sunlight and whether it is a **visible pass** (above the horizon, in sunlight, the Sun more than 6 degrees below the horizon at the place). The visible pass is cheap and exact enough for a flag (a cylindrical Earth shadow, no refraction, no brightness): it is not a prediction of how bright the satellite is.
+- **Comets** are a small ring (theme colour `comet`) with a short tail marker that points away from the Sun along the sky, always the same length on screen (it says the direction, not how long the real tail is). Comets of estimated magnitude 12 or brighter are named; the others when selected. `info` gives the magnitude estimate, the distances and the same epoch, age and stale fields.
+- **Colours** are in every theme: the default `#7fd8ff` and `#9dffb4`, high contrast cyan and green, light `#0b6a8f` and `#1b7a3a`, and the night theme strictly red (G = B = 0: 220,0,0 and 255,0,0; a test checks the tokens and every pixel of the rendered night image with both layers drawn).
+- **Taps and selection.** A satellite or comet marker is a hit target (a tap radius at least as large as the marker), selected like any object (`select` ring, `selectHostId('sat:25544')`), and answers `sky-tap` with `host_id` `sat:<NORAD>` or `comet:<designation>`. The marker answers while its layer is on and never changes what another layer answers.
+- **State export.** `getState().satellites` and `.comets` (absent when none is drawn) are lists of `[id, x, y]`; the marks have `kind` `satellite` or `comet`.
 
 ## Landscape
 

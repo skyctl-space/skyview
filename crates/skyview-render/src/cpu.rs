@@ -483,6 +483,8 @@ impl CpuRenderer {
                 MarkKind::Next => (t.list_next, 2.4),
                 MarkKind::Path => (t.list_path, 1.0),
                 MarkKind::Pick => (t.pick, 1.6),
+                MarkKind::Satellite => (t.satellite, 1.6),
+                MarkKind::Comet => (t.comet, 1.4),
             };
             Self::polyline(&mut pm, &m.pts, m.closed, c, 1.0, w * d);
         }

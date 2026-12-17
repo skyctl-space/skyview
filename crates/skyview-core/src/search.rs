@@ -23,7 +23,7 @@ pub fn key(s: &str) -> String {
         .collect()
 }
 
-fn score(name_key: &str, q: &str) -> Option<u8> {
+pub(crate) fn score(name_key: &str, q: &str) -> Option<u8> {
     if name_key == q {
         Some(0)
     } else if name_key.starts_with(q) {
@@ -116,6 +116,20 @@ impl Scene {
                 ));
             }
         }
+        self.moving_search(&q, |sc, t| {
+            found.push((
+                sc,
+                -50.0,
+                SearchHit {
+                    id: t.id,
+                    kind: t.kind,
+                    matched: t.matched,
+                    label: t.label,
+                    ra_deg: t.ra_deg,
+                    dec_deg: t.dec_deg,
+                },
+            ));
+        });
         found.sort_by(|a, b| {
             a.0.cmp(&b.0)
                 .then(a.1.total_cmp(&b.1))
@@ -137,6 +151,9 @@ impl Scene {
 
     /// Everything a host needs for an info card. `type_code` is the pack's object type (see `docs/pack-format.md`).
     pub fn info(&self, id: u32) -> Option<Value> {
+        if id >= crate::moving::SAT_ID_BASE {
+            return self.moving_info(id);
+        }
         if id >= USER_ID_BASE {
             let u = self.user_objects.get((id - USER_ID_BASE) as usize)?;
             return Some(json!({
