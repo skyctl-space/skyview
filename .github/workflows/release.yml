@@ -1,32 +1,85 @@
 name: Release
-# A pushed tag vX.Y.Z builds the package and attaches it to a GitHub release. Nothing is published anywhere else.
+# A pushed tag vX.Y.Z builds the package and the pack and attaches them to a GitHub release. Nothing is published anywhere else.
+# Two jobs (docs/releasing.md): `build` has a read-only token and runs the third-party code (crates, npm packages); `publish` holds the
+# only write permission and runs none of it: it downloads the artifact `build` made, checks it, attests it and creates the release.
 on:
   push: { tags: ["v*.*.*"] }
-permissions: { contents: write }
+permissions: { contents: read }
 jobs:
-  release:
+  build:
     runs-on: ubuntu-24.04
+    permissions: { contents: read }
+    outputs: { version: "${{ steps.v.outputs.v }}" }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: the tag is vX.Y.Z and its commit is on main
+        id: v
+        run: |
+          case "$GITHUB_REF_NAME" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "bad tag $GITHUB_REF_NAME"; exit 1;; esac
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::$GITHUB_SHA is not on main: a release is cut from main only"; exit 1; }
+          echo "v=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
       - name: toolchain from rust-toolchain.toml
         run: rustup toolchain install && rustc -V
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      - name: tests (the same Rust tests and goldens as CI)
+        run: |
+          cargo fmt --all --check
+          cargo clippy --workspace --exclude skyview-wasm --all-targets -- -D warnings
+          cargo test --workspace --exclude skyview-wasm
+          git diff --exit-code -- '**/tests/golden/'
       - name: wasm-bindgen version from Cargo.lock
         id: wb
         run: echo "v=$(awk '/^name = "wasm-bindgen"$/{getline; gsub(/[^0-9.]/,""); print; exit}' Cargo.lock)" >> "$GITHUB_OUTPUT"
       - run: cargo install wasm-bindgen-cli --locked --version "${{ steps.wb.outputs.v }}"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: lts/*, cache: npm }
+        with: { node-version: "24", cache: npm }   # fixed, not lts/*: the build must not change when a new LTS appears
       - run: npm ci
       - run: TEST=1 scripts/build-wasm.sh && scripts/assemble.sh
-      - name: skyview-X.Y.Z.tgz (wasm, js, d.ts, font, licences, SHA256SUMS) and its sha256
+      - name: the package carries the licence texts
+        run: node scripts/check-licences.mjs --package examples/pkg
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ".cache/skyview-pack\n.cache/skyview-dss", key: "skyview-release-${{ hashFiles('tools/pack/sources.json', 'tools/pack/dss2-red-cutouts.json') }}" }
+      - name: the pack (each download from the mirror release is checked against its pin; built twice, same bytes)
         run: |
-          v="${GITHUB_REF_NAME#v}"
-          mkdir -p "skyview-$v" && cp examples/pkg/* "skyview-$v/"
-          tar czf "skyview-$v.tgz" "skyview-$v"
-          sha256sum "skyview-$v.tgz" > "skyview-$v.tgz.sha256"
-      - name: the tarball carries the licence texts
-        run: node scripts/check-licences.mjs --tarball "skyview-${GITHUB_REF_NAME#v}.tgz"
+          cargo build --release -p skyview-packer
+          target/release/skyview-packer fetch --cache .cache/skyview-pack
+          target/release/skyview-packer fetch-images --cache .cache/skyview-pack --cutouts .cache/skyview-dss
+          target/release/skyview-packer fetch-gaia --cache .cache/skyview-pack
+          target/release/skyview-packer build --cache .cache/skyview-pack --cutouts .cache/skyview-dss --out pack-a --allow-non-commercial --no-images --tiles
+          target/release/skyview-packer build --cache .cache/skyview-pack --cutouts .cache/skyview-dss --out pack-b --allow-non-commercial --no-images --tiles > /dev/null
+          diff -r pack-a pack-b
+          node scripts/check-licences.mjs --pack pack-a
+      - name: the archives and the artifact manifest
+        run: |
+          v="${{ steps.v.outputs.v }}"
+          mkdir -p out "skyview-$v" "skyview-pack-$v"
+          cp examples/pkg/* "skyview-$v/"
+          cp -r pack-a/. "skyview-pack-$v/"
+          node scripts/release-manifest.mjs "$v" "$GITHUB_SHA" examples/pkg pack-a out/skyview-artifact.json
+          tar czf "out/skyview-$v.tgz" "skyview-$v"
+          tar czf "out/skyview-pack-$v.tgz" "skyview-pack-$v"
+          node scripts/check-licences.mjs --tarball "out/skyview-$v.tgz"
+          (cd out && sha256sum "skyview-$v.tgz" "skyview-pack-$v.tgz" skyview-artifact.json > SHA256SUMS && cat SHA256SUMS)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: release-files, path: out, if-no-files-found: error, retention-days: 7 }
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: release   # the owner is the required reviewer (Settings > Environments): nothing is published without a click
+    permissions:
+      contents: write      # the only job that has it, and it runs no third-party code: no checkout, no install
+      id-token: write      # for the attestation
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: release-files, path: out }
+      - name: the files are the ones the build made
+        run: cd out && sha256sum --check SHA256SUMS && ls -l
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-path: "out/skyview-*.tgz, out/skyview-artifact.json" }
       - name: attach to the GitHub release (the only place it goes)
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "$GITHUB_REF_NAME" skyview-*.tgz skyview-*.tgz.sha256 --title "skyview ${GITHUB_REF_NAME#v}" --notes "The skyview code is MIT. The sky data packs carry their own licences, listed per file, and you must follow them; the star data is ESA CC BY-NC 3.0 IGO. See docs/data-sources.md." --generate-notes --verify-tag
+        env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/skyview-*.tgz out/skyview-artifact.json out/SHA256SUMS --title "skyview ${GITHUB_REF_NAME#v}" --notes "The skyview code is MIT. The sky data packs carry their own licences, listed per file, and you must follow them; the star data is ESA CC BY-NC 3.0 IGO. See docs/data-sources.md. Verify: gh attestation verify <file> --repo ${{ github.repository }}" --generate-notes --verify-tag

@@ -11,6 +11,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       # a pinned release binary with a checksum, not the action's Docker image: a registry outage or throttling (Docker Hub
       # answered 401 and 429) must not turn the licence guard red, or it gets ignored. 0.22.2 is what the action ran.
       - name: install cargo-deny 0.22.2 (pinned, sha256 checked)
@@ -26,8 +27,9 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: lts/*, cache: npm }
+        with: { node-version: "24", cache: npm }
       - run: npm ci
       - run: npm run licences:prod
       - run: npm run licences:dev
@@ -39,6 +41,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with: { node-version: lts/* }
+        with: { node-version: "24" }
       - run: node scripts/check-licences.mjs
