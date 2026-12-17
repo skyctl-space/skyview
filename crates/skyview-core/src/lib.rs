@@ -11,7 +11,6 @@ pub mod coords;
 pub mod gesture;
 pub mod healpix;
 pub mod hips;
-pub mod imagery;
 pub mod landscape;
 pub mod layers;
 pub mod pack;
@@ -20,7 +19,6 @@ pub mod search;
 pub mod theme;
 pub mod userobjects;
 pub use hips::{Survey, TileDraw, TileKey};
-pub use imagery::{ImageDraw, ImageInfo, ImageryParams};
 pub use layers::{LayerDef, Layers, LAYER_DEFS};
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
 pub use theme::Theme;
@@ -77,8 +75,6 @@ pub struct Scene {
     pub polylines: Vec<Vec<(f64, f64)>>,
     pub boundaries: Vec<Vec<(f64, f64)>>,
     pub con_labels: Vec<ConLabel>,
-    /// the cutouts of the image file: where each one sits (the pixels stay with the host)
-    pub images: Vec<ImageInfo>,
     /// the host's own objects (ADR 0014)
     pub user_objects: Vec<UserObject>,
     /// the all-sky pictures (ADR 0016): the surveys, and which of their tiles the host has loaded, with how visible each is (0 to 1,
@@ -119,7 +115,6 @@ impl Scene {
             polylines: vec![],
             boundaries: vec![],
             con_labels: vec![],
-            images: vec![],
             user_objects: vec![],
             surveys: vec![],
             tiles_ready: HashMap::new(),
@@ -133,18 +128,6 @@ impl Scene {
         let mut sc = Scene::from_pack(sky);
         let rad = |p: &(f64, f64)| (p.0.to_radians(), p.1.to_radians());
         sc.objects = sky.objects.clone();
-        for im in &sky.images {
-            let object = sc.objects.iter().position(|o| {
-                o.names
-                    .iter()
-                    .any(|n| im.names.iter().any(|m| m.eq_ignore_ascii_case(n)))
-            });
-            sc.images.push(ImageInfo {
-                names: im.names.clone(),
-                wcs: im.wcs,
-                object,
-            });
-        }
         for c in &sky.constellations {
             sc.polylines
                 .extend(c.lines.iter().map(|l| l.iter().map(rad).collect()));
@@ -212,29 +195,11 @@ impl Scene {
         s.lst = lst;
         s
     }
-    /// `synthetic_rich` with two made-up cutouts (no real survey data): a 4 degree field on object 3 rotated 25 degrees and a 2 degree
-    /// field on object 4 rotated -10 degrees, 256 and 128 pixels. The fixture of the imagery tests and goldens (see `imagery_view`).
+    /// `synthetic_rich`, the scene of the tile and layer fixtures (the name is kept from the days of the cutouts).
     pub fn synthetic_imagery() -> Scene {
-        let mut s = Scene::synthetic_rich();
-        for (k, field_deg, px, rot) in [(2usize, 4.0, 256u16, 25.0), (3, 2.0, 128, -10.0)] {
-            let o = &s.objects[k];
-            let wcs = packfmt::images::Wcs {
-                ra_deg: o.ra_deg.rem_euclid(360.0),
-                dec_deg: o.dec_deg,
-                scale_arcsec: field_deg * 3600.0 / px as f64,
-                rotation_deg: rot,
-                width: px,
-                height: px,
-            };
-            s.images.push(ImageInfo {
-                names: o.names.clone(),
-                wcs,
-                object: Some(k),
-            });
-        }
-        s
+        Scene::synthetic_rich()
     }
-    /// The view of `synthetic_imagery`: 10 degrees wide on the first cutout's object, so both cutouts are large enough to be drawn.
+    /// A view 10 degrees wide on the third object, with the mount on it: the fixture of the tile and layer tests.
     pub fn imagery_view(&self) -> View {
         let mut v = self.fixture_view();
         let o = &self.objects[2];
@@ -311,8 +276,6 @@ pub struct View {
     pub list: ListState,
     /// pick mode: the point the person tapped last (J2000 radians), drawn as a preview crosshair; None when not picking
     pub pick: Option<(f64, f64)>,
-    /// the imagery controls: opacity, brightness, contrast, framing only
-    pub imagery: ImageryParams,
     /// the four cardinal letters (N, E, S, W) and the compass letters come from the host: the component holds no literal text of its own
     pub cardinals: [String; 4],
 }
@@ -336,7 +299,6 @@ impl View {
             selected: None,
             list: ListState::default(),
             pick: None,
-            imagery: ImageryParams::default(),
             cardinals: ["N".into(), "E".into(), "S".into(), "W".into()],
         };
         v.set_fov_deg(60.0);
@@ -633,8 +595,6 @@ pub struct DrawList {
     pub horizon: Vec<Vec<[f64; 2]>>,
     pub bodies: Vec<BodyDraw>,
     pub objects: Vec<ObjDraw>,
-    /// pictures under everything else, in drawing order
-    pub images: Vec<ImageDraw>,
     pub boundaries: Vec<Vec<[f64; 2]>>,
     pub meridian: Vec<Vec<[f64; 2]>>,
     pub equator: Vec<Vec<[f64; 2]>>,
@@ -740,14 +700,7 @@ pub fn build_draw_list(
         theme: theme.clone(),
         ..Default::default()
     };
-    let (tiles, sharp) = hips::build(scene, view);
-    dl.tiles = tiles;
-    // the cutouts are the fallback and the framing aid: when the tiles are as sharp as the screen asks they would only double them
-    dl.images = if sharp {
-        Vec::new()
-    } else {
-        imagery::build(scene, view, &view.imagery)
-    };
+    dl.tiles = hips::build(scene, view);
     let (lim, margin, dens) = (view.effective_mag_limit(), 8.0, theme.density);
     let font_px = theme.font_px * dens;
     let mut pos: Vec<Option<(f64, f64)>> = vec![None; scene.len()];
@@ -1542,24 +1495,6 @@ impl DrawList {
                     s,
                     "[{},{:.2},{:.2},{:.2},{:.2}]",
                     o.id, o.x, o.y, o.rx, o.ry
-                );
-            }
-            s.push(']');
-        }
-        if !self.images.is_empty() {
-            s.push_str(",\"images\":[");
-            for (i, d) in self.images.iter().enumerate() {
-                if i > 0 {
-                    s.push(',');
-                }
-                let _ = write!(
-                    s,
-                    "{{\"index\":{},\"name\":{},\"alpha\":{:.3},\"x\":{:.1},\"y\":{:.1}}}",
-                    d.index,
-                    json_str(&d.name),
-                    d.alpha,
-                    d.pts[d.pts.len() / 2][0],
-                    d.pts[d.pts.len() / 2][1]
                 );
             }
             s.push(']');

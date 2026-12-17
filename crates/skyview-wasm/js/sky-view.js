@@ -26,7 +26,7 @@ export class SkyViewElement extends HTMLElement {
   dataSource = null;
   /** summary of the loaded pack (notice, synthetic, counts, sources) */
   packInfo = null;
-  #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null; #imgPending = new Set(); #pendingImagery = null;
+  #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null;
   #pendingLayers = null; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
@@ -71,7 +71,6 @@ export class SkyViewElement extends HTMLElement {
     if (this.#viewMode) this.#sv.set_view_mode(this.#viewMode);
     if (this.#userObjects) this.#sv.set_user_objects(JSON.stringify(this.#userObjects));
     if (this.#obsList) this.#sv.set_list(JSON.stringify(this.#obsList));
-    if (this.#pendingImagery) { this.#sv.set_imagery(JSON.stringify(this.#pendingImagery)); this.#pendingImagery = null; }
     if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
     // The frame loop never stops because of one bad frame: an exception is caught, reported once per kind as a `sky-error` event
@@ -80,7 +79,7 @@ export class SkyViewElement extends HTMLElement {
       if (!this.isConnected) return;
       try {
         this.#sv.tick(t);
-        if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); this.#serveImages(); }
+        if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); }
         this.#serveTiles();
       } catch (err) {
         const message = String(err?.message ?? err);
@@ -103,42 +102,6 @@ export class SkyViewElement extends HTMLElement {
       else if (type === 'pick') this.dispatchEvent(new CustomEvent('sky-pick', { detail: d, bubbles: true, composed: true }));
       else this.dispatchEvent(new CustomEvent(type === 'tap' ? 'sky-tap' : 'sky-longpress', { detail: d, bubbles: true, composed: true }));
     });
-  }
-  /** The sky background of a decoded picture (0 to 1): the 20th percentile of its red channel on a 48 x 48 copy; the same rule as
-   * `black_level` in the core. */
-  static blackLevel(bmp) {
-    const c = new OffscreenCanvas(48, 48), x = c.getContext('2d', { willReadFrequently: true });
-    x.drawImage(bmp, 0, 0, 48, 48);
-    const d = x.getImageData(0, 0, 48, 48).data, h = new Array(256).fill(0);
-    for (let k = 0; k < d.length; k += 4) h[d[k]]++;
-    let n = 0; const want = Math.floor(48 * 48 * 0.2);
-    for (let v = 0; v < 256; v++) { n += h[v]; if (n > want) return v / 255; }
-    return 1;
-  }
-  /** The cutouts the last frame wants: decode them here (createImageBitmap, the platform's decoder: no codec in the wasm) and
-   * hand the core a texture. The core only does the geometry. */
-  #serveImages() {
-    for (const i of JSON.parse(this.#sv.image_wanted_json())) {
-      if (this.#imgPending.has(i)) continue;
-      this.#imgPending.add(i);
-      this.#uploadImage(i);
-    }
-  }
-  async #uploadImage(i) {
-    try {
-      const bytes = this.#sv.image_bytes(i);
-      const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/webp' }), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
-      const gl = this.#glCanvas.getContext('webgl2');
-      const tex = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bmp);
-      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-      const black = SkyViewElement.blackLevel(bmp);
-      bmp.close();
-      this.#sv?.set_image_texture(i, tex, black);
-      this.dispatchEvent(new CustomEvent('sky-image', { detail: { index: i } }));
-    } catch { /* the picture stays out; a new pack load tries again */ }
   }
   // ---- all-sky tiles (ADR 0016): the host (or the pack) supplies pictures, the core says which. No fetch code here. ----
   #lastLoopError = '';
@@ -235,7 +198,7 @@ export class SkyViewElement extends HTMLElement {
     try {
       const req = JSON.parse(sv.pack_manifest(await get('manifest.json')));
       // the picture file is optional in the manifest but loaded by default (attribute no-images: leave it out)
-      await Promise.all(req.filter((r) => !r.optional || (r.role === 'images' && !this.hasAttribute('no-images'))).map(async (r) => sv.pack_file(r.path, await get(r.path))));
+      await Promise.all(req.filter((r) => !r.optional || false).map(async (r) => sv.pack_file(r.path, await get(r.path))));
       this.packInfo = JSON.parse(sv.pack_finish());
       this.dispatchEvent(new CustomEvent('sky-pack', { detail: this.packInfo }));
       // the offline all-sky tiles come after the first frame, coarse file first (manifest order); the picture never waits for them
@@ -286,13 +249,6 @@ export class SkyViewElement extends HTMLElement {
   }
   /** back to the procedural landscape (the texture is released) */
   clearLandscapeImage() { this.#sv?.set_landscape(JSON.stringify({ pano: null })); this.#sv?.set_landscape_texture(undefined); if (this.#panoTex) { this.#glCanvas.getContext('webgl2').deleteTexture(this.#panoTex); this.#panoTex = null; } this.dispatchEvent(new CustomEvent('sky-landscape', { detail: null })); }
-  /** The imagery controls: {opacity 0..1, brightness -1..1, contrast 0..4, framing_only}. Assigning merges (unknown keys ignored). */
-  get imagery() { return this.#sv ? JSON.parse(this.#sv.imagery_json()) : { ...this.#pendingImagery }; }
-  set imagery(o) { if (this.#sv) this.#sv.set_imagery(JSON.stringify(o)); else this.#pendingImagery = { ...this.#pendingImagery, ...o }; }
-  /** The pictures: how many the pack holds, which have a texture, which the last frame drew (with their alpha) */
-  get images() { const sv = this.#sv; if (!sv) return { total: 0, ready: [], drawn: [] }; const total = sv.image_count(); const drawn = this.getState().images ?? []; return { total, ready: Array.from({ length: total }, (_, i) => i).filter((i) => sv.image_ready(i)), drawn }; }
-  /** the picture under a point of the view, {index, name, x, y} (pixel in the picture) or null */
-  imageAt(x, y) { return this.#sv ? JSON.parse(this.#sv.image_at(x, y)) : null; }
   /** the layer catalogue: [{id, default, group, later, doc}] */
   get layerDefs() { return this.#sv ? JSON.parse(this.#sv.layer_defs_json()) : []; }
   /** the centre and size of the view now */

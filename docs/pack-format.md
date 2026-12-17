@@ -114,6 +114,8 @@ strings            UTF-8; a record's string is its identifiers and names joined 
 
 ## 8. Images (`SVIM`)
 
+**No longer used by the viewer** (the raw-cutout layer was removed; the DSS detail is in the tile files). The packer does not write this file by default and the viewer does not draw it; the reader still parses it so an old pack loads.
+
 Small cutouts of the sky, one per object, each with the world coordinate system (WCS) that places it at its true position, size and orientation. For framing: the field rectangle sits over the picture at its real scale. The pictures have their own source and licence, so they are a file of their own (`images-dss2-red.svi`, role `images`, `optional: true`).
 
 ```

@@ -33,7 +33,6 @@ macro_rules! layers {
 }
 
 layers! {
-    imagery: true, "sky", false, "pictures of objects (DSS cutouts from the pack) at their true position, size and orientation; they fade in when large enough on the screen";
     stars: true, "sky", false, "the stars";
     star_labels: true, "sky", false, "proper names of stars";
     constellation_lines: true, "sky", false, "constellation figures";
@@ -44,7 +43,7 @@ layers! {
     planets: true, "sky", false, "the Sun, Moon and planets given by the host, and their names";
     satellites: false, "sky", true, "artificial satellites (later)";
     comets: false, "sky", true, "comets (later)";
-    milky_way: false, "sky", true, "the Milky Way background (later, with imagery)";
+    milky_way: false, "sky", true, "the Milky Way background (later)";
     meridian: false, "lines", false, "the local meridian (needs the site: lat and sidereal time)";
     equator: false, "lines", false, "the celestial equator";
     ecliptic: false, "lines", false, "the ecliptic";

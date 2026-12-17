@@ -55,7 +55,6 @@ fn the_catalogue_is_complete_and_ids_are_snake_case_and_unique() {
     }
     // the ids of the contract (docs/layers.md): this list only ever grows
     for id in [
-        "imagery",
         "stars",
         "star_labels",
         "constellation_lines",
@@ -140,7 +139,7 @@ fn every_layer_draws_when_on_and_disappears_when_off() {
     let scene = Scene::synthetic_imagery();
     let scene = with_user_objects(scene, &Scene::synthetic_imagery().imagery_view());
     for d in LAYER_DEFS {
-        let im = d.id == "imagery";
+        let im = false;
         let base = sig(&dl_of_view(&scene, none(), im));
         let mut l = none();
         l.set(d.id, true);

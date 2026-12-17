@@ -35,3 +35,5 @@ The cutouts of ADR 0011 are 250 small pictures: each one is a bounded rectangle,
 - The detail regions are a data file; adding one needs the sources (Gaia: free, any order up to 5; DSS: only where a cutout exists).
 
 **Licence mixing (owner decision of 2026-12-16).** Separate tile files, DSS-only content in `tiles-sky-2`, composition at draw time (decisions 5 and 8).
+
+**Removal of the raw-cutout layer (2026-12-16).** The `imagery` layer, its pack file in the viewer, the cutout GL and CPU programs and the wasm and JS picture API are removed; the tiles replace them everywhere. Decision 8 stands as written. The packer's plate reader and the pack format's `SVIM` parser stay (the tile maker uses the plates' WCS; old packs still load).

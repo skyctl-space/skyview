@@ -18,7 +18,6 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 
 | id | group | default | what it draws | theme colour |
 |---|---|---|---|---|
-| `imagery` | sky | on | pictures of objects (the pack's DSS cutouts) at their true position, size and orientation, under everything else; each fades in when it is 32 to 96 screen pixels across, so the whole-sky view stays clear; controls: [imagery](#imagery) | `image_tint` |
 | `stars` | sky | on | the stars | `star_*` |
 | `star_labels` | sky | on | proper names of stars | `label` |
 | `constellation_lines` | sky | on | constellation figures | `constellation_line` |
@@ -29,7 +28,7 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 | `planets` | sky | on | the Sun, Moon and planets the host gives, with their names | `body` |
 | `satellites` | sky | off | **Later** | n/a |
 | `comets` | sky | off | **Later** | n/a |
-| `milky_way` | sky | off | the Milky Way background. **Later**, with imagery | n/a |
+| `milky_way` | sky | off | the Milky Way background. **Later** | n/a |
 | `meridian` | lines | off | the local meridian; needs the site (`setSite`) | `meridian` |
 | `equator` | lines | off | the celestial equator | `equator` |
 | `ecliptic` | lines | off | the ecliptic | `ecliptic` |
@@ -65,22 +64,9 @@ The `landscape` layer draws the ground and the skyline around the horizon; it ne
 - **The tap rule.** A tap below the landscape's horizon (the picture's row of altitude 0 after the level and tilt; the whole procedural ground) is the user tapping the ground: it selects nothing, even if a star or object is drawn behind it. Above the horizon line a tap reaches the sky, even where a tree is painted (the component never reads the picture's pixels).
 - **State export.** `getState().landscape` has `textured`, `triangles`, `ground_triangles`, `opacity`, `brightness`; absent when nothing is drawn.
 - **Privacy.** The component never fetches or stores a landscape: the host gives it a decoded bitmap. A user's own photo stays on the device, see [landscapes](landscapes.md).
-## Imagery
-
-The `imagery` layer draws the pack's cutouts (DSS2 red, a separate non-commercial file, see [pack format](pack-format.md) and [data sources](data-sources.md)) **at their true place, size and orientation**: each picture is a mesh of 8 x 8 cells whose corners are placed by the picture's WCS (a tangent plane at the picture's centre) and then projected exactly through the view, so the mapping is right at any field of view, and the picture sits under the stars, lines and labels and over the background.
-
-- **Fade-in rule.** A picture is drawn when it is about 32 screen pixels across and is fully opaque at 96 (smoothstep between), so a whole-sky view shows no pictures and zooming in on an object brings its picture in smoothly. Larger fields are drawn first; where two overlap the smaller field is on top.
-- **Controls** (`element.imagery`, partial merge, numbers clamped, unknown keys ignored): `opacity` 0 to 1 (default 0.9), `brightness` -1 to 1 (0), `contrast` 0 to 4 (1, around mid-grey), `framing_only` (draw only the selected object's picture and the one under the mount; for a framing view).
-- **No box.** A picture is shaded so it does not read as a pasted square: its own sky background is subtracted (the 20th percentile of its values, measured by the host: `blackLevel` in the element, `imagery::black_level` in the core), an asinh stretch (k = 4) lifts the faint part, the edges fade out with a cosine ramp over the outer 15% of the width, and the result is **added** to the sky with the screen blend, so black adds nothing and only the glow shows. `brightness` and `contrast` act on the stretched value and never lift the background. In the light theme (`image_ink`) the picture darkens the paper instead, as ink. The same arithmetic runs in the GL shader and the CPU raster (`imagery::shade`, `imagery::edge`).
-- **Night theme.** The picture is grey; each pixel is multiplied into the theme's `image_tint`, which is pure red in the night theme, so the night picture has green and blue exactly 0 (a test checks every pixel).
-- **Hit test.** `element.imageAt(x, y)` returns the picture under a point and the pixel in it. Pictures never take a tap away from stars and objects (they are a backdrop: hit targets belong to `stars`, `planets` and `deep_sky_objects` only).
-- **Decoding** is the host's: the component asks the pack reader for the encoded bytes, decodes them in the browser (`createImageBitmap`, no codec in the wasm), and uploads a texture. The pure core only does the geometry (placement, culling, the fade, hit tests). The CPU raster used for the goldens draws from pixels made in code.
-- **State export.** `getState().images` lists the pictures the last frame drew (`index`, `name`, `alpha`, screen position); absent when none.
-- Attribute `no-images` on the element leaves the picture file out of the download.
-
 ## All-sky imagery
 
-The `allsky` layer draws a continuous picture of the sky from HiPS-style tiles ([ADR 0016](adr/0016-continuous-imagery-hips-style-tiles-an-offline-base-map-online-detail-through-a-host-interface.md)), under everything else (stars, lines, labels, cutouts).
+The `allsky` layer draws a continuous picture of the sky from HiPS-style tiles ([ADR 0016](adr/0016-continuous-imagery-hips-style-tiles-an-offline-base-map-online-detail-through-a-host-interface.md)), under everything else (stars, lines, labels).
 
 - **Tiles.** A survey is a set of HEALPix NESTED pixels of a coarse order, each with a small picture. Each frame the core chooses the order from the pixel scale (a tile pixel is at most 1.25 screen pixels, clamped to the survey), lists the tiles on the screen (a sample grid, nearest the middle first) and draws the ones the host has loaded. A tile is a mesh of 8 to 32 cells a side of points of the continuous HEALPix map, projected exactly, so it is right in the sky and in the horizon view and has no seam with its neighbours.
 - **No hole, no pop.** A tile is drawn over its ready ancestors (coarse first); a new tile fades in over a quarter of a second; a tile edge whose neighbour is not there (the boundary of a sparse region, or a tile still loading) fades out over one mesh cell. Nothing waits for a tile: a failed or slow tile leaves the frame as it was (the host marks a tile that does not exist with `absent`, nothing finer is asked for under it, and retries a failed one after 30 s).
@@ -110,4 +96,4 @@ Host ids are `user:<id>`, `dso:<primary name>`, `star:<number>`, `body:<name>`; 
 
 ## Tests
 
-`crates/skyview-core/tests/layers.rs` (every layer draws when on and leaves nothing when off, the id list, unknown ids, a property test that toggling a layer never changes the hit of the others), `crates/skyview-render/tests/layers.rs` (a CPU-raster golden hash per layer on and off, in `tests/golden/layers.txt`) and `crates/skyview-core/tests/imagery.rs` (the mesh against the exact projection, the fade, the controls, hit test) and `crates/skyview-render/tests/imagery.rs` (goldens, night tint, controls), `tests/e2e/layers.spec.ts` (the demo's panel and the state export, on a phone and an iPhone viewport).
+`crates/skyview-core/tests/layers.rs` (every layer draws when on and leaves nothing when off, the id list, unknown ids, a property test that toggling a layer never changes the hit of the others), `crates/skyview-render/tests/layers.rs` (a CPU-raster golden hash per layer on and off, in `tests/golden/layers.txt`) `tests/e2e/layers.spec.ts` (the demo's panel and the state export, on a phone and an iPhone viewport).

@@ -32,7 +32,7 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 
 ## State for tests and accessibility
 
-`getState()` and `getView()` (`mode`, `az_deg`, `alt_deg`, `roll_deg`), `layerDefs`, `images`, `imageAt`: what was drawn, never pixels. A browser test of the host waits for these.
+`getState()` and `getView()` (`mode`, `az_deg`, `alt_deg`, `roll_deg`), `layerDefs`: what was drawn, never pixels. A browser test of the host waits for these.
 
 ## Rules the host can rely on
 

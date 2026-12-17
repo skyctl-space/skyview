@@ -89,7 +89,7 @@ impl Gaia {
     }
 }
 
-/// A cutout of the DSS2 red survey as luminance (0 to 1, shaded like the imagery layer's default) with its place on the sky.
+/// A cutout of the DSS2 red survey as luminance (0 to 1) with its place on the sky.
 pub struct Cut {
     pub wcs: Wcs,
     pub side: usize,
