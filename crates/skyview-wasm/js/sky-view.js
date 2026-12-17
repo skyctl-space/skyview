@@ -86,7 +86,6 @@ export class SkyViewElement extends HTMLElement {
     this.#recompute();
     if (this.#timeMs !== null) this.#emitTime();
     if (this.#live) this.#startLive();
-    if (this.#viewMode) this.#sv.set_view_mode(this.#viewMode);
     // what was handed in before the element was connected could not be checked then: a bad one is dropped with a warning, it never
     // stops the rest (and `ready` still resolves)
     if (this.#userObjects) { try { this.#sv.set_user_objects(JSON.stringify(this.#userObjects)); } catch (e) { this.#userObjects = null; console.warn('<sky-view> setUserObjects dropped:', e?.message ?? e); } }
@@ -292,9 +291,9 @@ export class SkyViewElement extends HTMLElement {
   /** the info of a star, object or constellation id (null if unknown) */
   info(id) { return this.#sv ? JSON.parse(this.#sv.info(id)) : null; }
   /** site for the horizon: latitude and local sidereal time, degrees */
-  /** 'horizon' (the zenith is up, the ground stays level; a drag turns the azimuth and changes the altitude) or 'sky' (the chart, north up; the default). The same place stays in view. A horizon view needs setSite. */
-  get viewMode() { return this.#sv ? this.#sv.view_mode() : (this.#viewMode ?? 'sky'); }
-  set viewMode(m) { this.#viewMode = m; if (this.#sv) this.#sv.set_view_mode(m); }
+  /** DEPRECATED, ignored (ADR 0020): the ground is always kept level (zenith up, horizon horizontal), so this is always 'horizon'. Assigning 'horizon' or 'sky' is accepted and changes nothing; anything else throws. */
+  get viewMode() { return 'horizon'; }
+  set viewMode(m) { if (m !== 'horizon' && m !== 'sky') throw new RangeError("viewMode is 'horizon' or 'sky' (deprecated and ignored: the ground is always level)"); this.#viewMode = m; }
   /** look at an altitude and azimuth (degrees) of the site */
   /** The host's own objects, replacing the previous ones: [{id: 'user:..', name, ra_deg, dec_deg, kind?, size_arcmin?, mag?, note?}] (J2000). Throws on a bad one. */
   setUserObjects(list) { this.#sv?.set_user_objects(JSON.stringify(list)); this.#userObjects = list; } // remembered only after the component accepted it

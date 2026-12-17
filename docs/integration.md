@@ -14,7 +14,7 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 | The mount | `mount="ra,dec"`, `fov-rect="w,h,rotation"`, `mount-draggable` | done |
 | A landscape picture | a decoded bitmap through `setLandscapeImage`; never fetched by the component | done |
 | Which layers show | `layers` (ids are a contract, additive only, [layers](layers.md)) | done |
-| The view | `viewMode = 'horizon'` (the ground stays level) or `'sky'`; `setView`, `setViewAltAz` | done |
+| The view | always level (the ground stays level; `viewMode` is deprecated and ignored); `setView`, `setViewAltAz` | done |
 | Typed coordinates | `SkyViewElement.parseCoord('ra'\|'dec'\|'deg', text)` and `formatCoord`: the host's forms use the same parser ([coordinates](coordinates.md)) | done |
 | User objects, an observation list, pick-a-point | `setUserObjects`, `setList`, `setPickMode`, host ids; see below | done |
 | Satellites and comets | `setSatellites` (OMM JSON), `setComets` (elements JSON), `showAllSatellites`; the host fetches and refreshes the elements; see [Feeding satellites and comets](#feeding-satellites-and-comets) | done |

@@ -264,7 +264,7 @@ pub enum Frame {
 
 /// The lowest altitude the centre of a horizon view can have (a little ground is shown) and the highest (just short of the zenith, so
 /// that the azimuth is always defined; at the zenith the azimuth keeps turning around the vertical).
-pub const ALT_MIN: f64 = -10.0 * PI / 180.0;
+pub const ALT_MIN: f64 = -89.99 * PI / 180.0;
 pub const ALT_MAX: f64 = 89.99 * PI / 180.0;
 
 #[derive(Clone, Debug)]
@@ -400,6 +400,8 @@ impl View {
             // (and not on the other side of it, upside down); the azimuth keeps following the sideways move
             let (sd0, cd0) = self.dec0.sin_cos();
             py = py.max(self.h / 2.0 - self.scale * 2.0 * cd0 / (1.0 + sd0));
+            // and never under the nadir, for the same reason (the camera may look down at the ground, not turn over)
+            py = py.min(self.h / 2.0 + self.scale * 2.0 * cd0 / (1.0 - sd0));
         }
         let (a, d) = self.unproject_frame(px, py);
         self.ra0 = a;

@@ -93,7 +93,7 @@ test('the browser draws the same stars as the native core (wasm32 vs aarch64: sa
   await page.waitForFunction(() => { const el = document.querySelector('sky-view') as any; return el.getState().w === 320 && el.getState().h === 240; });
   await page.evaluate(() => { const el = document.querySelector('sky-view') as any; el.setView((1.0 * 180) / Math.PI, (0.3 * 180) / Math.PI, 70); el.wasm.render(); });
   const got = await state(page);
-  const golden = JSON.parse(fs.readFileSync(path.join(here, '../../crates/skyview-core/tests/golden/drawlist_day_wide.json'), 'utf8'));
+  const golden = JSON.parse(fs.readFileSync(path.join(here, '../../crates/skyview-core/tests/golden/drawlist_horizon_wide.json'), 'utf8'));
   expect(got.stars.map((s: number[]) => s[0])).toEqual(golden.stars.map((s: number[]) => s[0]));
   got.stars.forEach((s: number[], i: number) => { expect(Math.abs(s[1] - golden.stars[i][1])).toBeLessThan(0.1); expect(Math.abs(s[2] - golden.stars[i][2])).toBeLessThan(0.1); });
 });

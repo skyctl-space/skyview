@@ -2,6 +2,8 @@
 
 The element computes these when the host sets a time ([ADR 0018](adr/0018-time-and-bodies-the-host-sets-a-time-the-component-computes-the-sun-moon-and-planets.md)). The code is `crates/skyview-core/src/ephemeris.rs` and `lunar.rs` (pure Rust, no clock); the same numbers are available to a host as `SkyViewElement.bodiesAt(time, place)` and `siderealDeg(time, lon)`.
 
+The same bodies are what **search** finds (`Sun`/`Sol`, `Moon`/`Luna`, `Mercury` to `Neptune`): a hit carries the J2000 place at the component's time, so a search a day later answers with the new place; a host's own `bodies` replace them for search as for drawing ([ADR 0020](adr/0020-the-ground-is-always-level-and-bodies-are-searchable.md)). The view is always level, so time passing rotates these bodies and the stars over the fixed horizon.
+
 ## Sources (clean-room: published formulas and tables only)
 
 | What | Source |
