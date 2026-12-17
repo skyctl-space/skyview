@@ -23,6 +23,7 @@
   <button id="layers-open" type="button" aria-controls="panel-layers" aria-expanded="false" data-testid="layers-open">Layers</button>
   </div>
   <p id="notice" class="chip warn" role="status" hidden></p>
+  <p id="time-chip" class="chip" role="status" data-testid="time-chip"></p>
 </header>
 
 <nav class="tabs" aria-label="Panels">
@@ -111,15 +112,29 @@
 </section>
 
 <section class="panel" id="panel-site" role="tabpanel" aria-labelledby="tab-site" hidden>
+  <div class="timebox" data-testid="time-control">
+    <div class="steps" role="group" aria-label="Step the time">
+      <button type="button" data-step="-86400" data-testid="step-back-day">&minus;1 day</button>
+      <button type="button" data-step="-3600" data-testid="step-back-hour">&minus;1 hour</button>
+      <button type="button" data-step="-60" data-testid="step-back-min">&minus;1 min</button>
+      <button type="button" data-step="60" data-testid="step-fwd-min">+1 min</button>
+      <button type="button" data-step="3600" data-testid="step-fwd-hour">+1 hour</button>
+      <button type="button" data-step="86400" data-testid="step-fwd-day">+1 day</button>
+    </div>
+    <div class="nowrow">
+      <button id="s-now" type="button" class="nowbtn" aria-pressed="false" data-testid="now">Now</button>
+      <label class="tfield">Date and time (UTC) <input id="s-time" type="datetime-local" step="60" value="2026-12-21T04:00" data-testid="time-input"></label>
+    </div>
+    <p class="mono timeread" aria-live="off"><span id="s-utc" data-testid="time-utc"></span><br><span id="s-local" data-testid="time-local"></span></p>
+  </div>
   <div class="row">
     <label>Latitude (deg, north +) <input id="s-lat" type="number" step="0.1" min="-90" max="90" value="40" inputmode="decimal"></label>
     <label>Longitude (deg, east +) <input id="s-lon" type="number" step="0.1" min="-180" max="180" value="-100" inputmode="decimal"></label>
   </div>
-  <label>Time (UTC) <input id="s-time" type="datetime-local" value="2026-12-21T04:00"></label>
-  <div class="row"><button id="s-now" type="button">Use the clock now</button><button id="s-geo" type="button" data-testid="geo-button">Use my location</button></div>
+  <div class="row"><button id="s-geo" type="button" data-testid="geo-button">Use my location</button></div>
   <p id="s-geo-msg" class="muted status" role="status" data-testid="geo-msg">The button asks your browser for your position once. It stays on this page: it is not sent anywhere and not stored unless you tick the box below.</p>
   <label class="sw"><input type="checkbox" id="s-remember" data-testid="site-remember"> Remember this place in this browser</label>
-  <p class="muted">An example site, not a real place. Local sidereal time: <span id="s-lst" data-testid="lst"></span></p>
+  <p class="muted">An example site, not a real place. Local sidereal time: <span id="s-lst" data-testid="lst"></span>. The Sun, Moon and planets are computed by the component for this time.</p>
 </section>
 
 <section class="panel" id="panel-display" role="tabpanel" aria-labelledby="tab-display" hidden>

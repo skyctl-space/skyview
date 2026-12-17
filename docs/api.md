@@ -4,10 +4,23 @@ Layers, bottom to top: `skyview-core` (pure Rust) -> `skyview-render` (CPU raste
 
 ## The element `<sky-view>`
 
-Attributes (declarative state): `theme` (built-in name, JSON object, or `css`), `ra`, `dec`, `fov` (degrees; fov is the width of the element), `layers` (JSON, [layers reference](layers.md)), `cardinals` (`N,E,S,W` in the host's language), `mount-draggable`, `pack-base`, `fov-rect="w,h,rotation"` (degrees), `mount="ra,dec"` (absent: no crosshair, no rectangle), `selected` (object id), `pack` (URL of an SVP1 pack), `density`, `list-label` (the accessible list's name: the component contains no literal text).
+Attributes (declarative state): `time` (ISO string), `live` (boolean), `place="lat,lon"` (east longitude positive; see Time below), `theme` (built-in name, JSON object, or `css`), `ra`, `dec`, `fov` (degrees; fov is the width of the element), `layers` (JSON, [layers reference](layers.md)), `cardinals` (`N,E,S,W` in the host's language), `mount-draggable`, `pack-base`, `fov-rect="w,h,rotation"` (degrees), `mount="ra,dec"` (absent: no crosshair, no rectangle), `selected` (object id), `pack` (URL of an SVP1 pack), `density`, `list-label` (the accessible list's name: the component contains no literal text).
 
-Properties and methods: `theme`, `refreshCssTheme()`, `bodies` (Moon, planets, Sun), `setView(ra, dec, fov)`, `setViewAltAz(alt, az, fov)`, `viewMode` (`'sky'` or `'horizon'`, see [layers](layers.md)), `fovDeg`, `getState()` (what is drawn, parsed JSON), `ready` (promise). Static helpers `SkyViewElement.coordsReady()`, `parseCoord(kind, text)` and `formatCoord(kind, deg, decimals)`: typed coordinates, see [coordinates](coordinates.md).
-Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-view` (`detail: SkyViewChange`, at most once per frame).
+Properties and methods: `time`, `live`, `place`, `setTime`, `stepTime`, `now`, `clearTime`, `setPlace`, `theme`, `refreshCssTheme()`, `bodies` (Moon, planets, Sun), `setView(ra, dec, fov)`, `setViewAltAz(alt, az, fov)`, `viewMode` (`'sky'` or `'horizon'`, see [layers](layers.md)), `fovDeg`, `getState()` (what is drawn, parsed JSON), `ready` (promise). Static helpers `SkyViewElement.coordsReady()`, `parseCoord(kind, text)` and `formatCoord(kind, deg, decimals)`: typed coordinates, see [coordinates](coordinates.md).
+Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-view` (`detail: SkyViewChange`, at most once per frame), `sky-time` (`detail: SkyTimeChange`, see Time).
+
+### Time, sidereal time and the bodies ([ADR 0018](adr/0018-time-and-bodies-the-host-sets-a-time-the-component-computes-the-sun-moon-and-planets.md), [accuracy and sources](ephemeris.md))
+
+The element keeps a time only when the host sets one; without it nothing below is computed and a host that gives `setSite` and `bodies` sees no change.
+
+- `setTime(t)` (a `Date`, milliseconds since 1970 or an ISO string; a bad value throws a `RangeError`), `time` (a `Date` or `null`; assigning is `setTime`, `null` is `clearTime`), `stepTime(seconds)` (from the time set, or from the clock when none; negative goes back), `now()` (follow the clock, renewed every second), `live` (true while following; assigning is `now()` or stop), `clearTime()`. `setTime`, `stepTime` and `clearTime` stop live mode.
+- `setPlace(latDeg, lonEastDeg)` / `place` (`{lat_deg, lon_deg}` or `null`) / attribute `place="lat,lon"`: the observer. With a place and a time the element sets the apparent local sidereal time itself, so the horizon view, the altitude grid and the landscape follow the time; it also makes the Moon topocentric. `setSite(lat, lst)` still works and replaces the place.
+- Event `sky-time`, `detail: {time_ms, iso, jd, live, lst_deg}` (`lst_deg` is `null` without a place; everything is `null` after `clearTime`), fired by each of the calls above, by each live tick and once when the element becomes ready with a time set.
+- The of-date epoch (`setEpochJd`) follows the time while a time is set.
+- Bodies: with a time set and no `bodies` assigned, the element draws the Sun, the Moon and Mercury to Neptune (ids 1 to 9, host ids `body:Sun`, `body:Moon`, `body:Venus`, ...), J2000, with `size_deg`, `phase` (illuminated fraction) and `limb_deg` (position angle of the bright limb). **The host can override:** assigning a list to `bodies` (even `[]`) replaces them; assigning `null` gives them back. The getter returns what is drawn.
+- Static helpers (after `await SkyViewElement.coordsReady()`): `bodiesAt(time, place?)` and `siderealDeg(time, lonEastDeg)`, the same numbers for a host that draws its own.
+
+The attributes and the events are additive (ADR 0010's rule extends to them): none is renamed or removed once released.
 
 `SkyPick = { host_id: string | null, id: number | null, is_body, ra_deg, dec_deg, x, y, dist_px }`. `id` is a star id from the pack, `1_000_000 + id` for a body, `null` for empty sky (then `ra_deg`/`dec_deg` are the sky point under the finger). This is the Go to payload. In pick mode (`setPickMode`) the event is `sky-pick` and its detail is a different shape, `SkyPickPoint = { ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y }` (a point, not an object); the two were once declared under one name in `sky-view.d.ts` and merged into one wrong type.
 

@@ -25,7 +25,7 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 | `constellation_boundaries` | sky | off | the IAU boundaries | `boundary` |
 | `deep_sky_objects` | sky | on | ellipses at the catalogued size and position angle | `object` |
 | `deep_sky_labels` | sky | on | names of Messier, bright or large objects | `label` |
-| `planets` | sky | on | the Sun, Moon and planets the host gives, with their names | `body` |
+| `planets` | sky | on | the Sun, Moon and planets, with their names: the host's own list, or the ones the component computes when a time is set ([api](api.md#time-sidereal-time-and-the-bodies-adr-0018-accuracy-and-sources)) | `body` |
 | `satellites` | sky | off | **Later** | n/a |
 | `comets` | sky | off | **Later** | n/a |
 | `milky_way` | sky | off | the Milky Way background. **Later** | n/a |

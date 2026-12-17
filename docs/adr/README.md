@@ -21,3 +21,4 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0015](0015-source-files-are-mirrored-in-a-release-with-pinned-hashes.md) | Source files are mirrored in a public release with pinned hashes; the packer asks it first | Accepted |
 | [0016](0016-continuous-imagery-hips-style-tiles-an-offline-base-map-online-detail-through-a-host-interface.md) | Continuous imagery: HiPS-style tiles, an offline base map (Gaia) with detail regions (DSS2 cutouts), online CDS detail as an advanced option | Accepted |
 | [0017](0017-a-downloadable-pack-is-trusted-only-through-an-authenticated-index.md) | A downloadable pack is trusted only through an authenticated index (a pinned hash list first, a signed index later) | Proposed |
+| [0018](0018-time-and-bodies-the-host-sets-a-time-the-component-computes-the-sun-moon-and-planets.md) | Time and bodies: the host sets a time, the component computes the Sun, Moon and planets from published series | Accepted |

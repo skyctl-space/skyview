@@ -109,3 +109,19 @@ input[type=checkbox] { -webkit-appearance:none; appearance:none; border:2px soli
 input[type=checkbox]:checked { background:var(--accent); border-color:var(--accent); }
 input[type=checkbox]:checked::after { content:''; position:absolute; left:6px; top:1px; width:6px; height:12px; border:solid var(--bg); border-width:0 3px 3px 0; transform:rotate(45deg); }
 select { -webkit-appearance:none; appearance:none; padding-right:36px; background-image:linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%); background-position:calc(100% - 20px) 55%, calc(100% - 14px) 55%; background-size:6px 6px, 6px 6px; background-repeat:no-repeat; }
+
+/* ---- the time control (Site tab) and its chip on the map ---- */
+.top > #time-chip { pointer-events:none; margin-top:6px; min-height:26px; }
+.timebox { margin:0 0 6px; }
+.timebox .steps { display:grid; grid-template-columns:repeat(3, 1fr); gap:6px; }
+.timebox .steps button { min-width:0; padding:8px 4px; justify-content:center; }
+@media (min-width:520px) { .timebox .steps { grid-template-columns:repeat(6, 1fr); } }
+.timebox .nowrow { display:flex; gap:8px; align-items:flex-end; margin:8px 0 0; }
+.timebox .nowbtn { flex:none; min-width:76px; justify-content:center; font-weight:600; }
+.timebox .nowbtn[aria-pressed="true"] { background:var(--accent); border-color:var(--accent); color:var(--bg); }
+.timebox .tfield { flex:1; min-width:0; margin:0; }
+.timebox .tfield input { min-width:0; }
+.timeread { margin:6px 0 4px; min-height:2.7em; font-size:13px; line-height:1.35; overflow-wrap:anywhere; }
+input[type=datetime-local]::-webkit-calendar-picker-indicator { opacity:0; }
+/* the page behind the body (the last, half-covered pixel row of a fractional-DPR screen) must be night too: red only */
+html:has(body[data-theme="night"]) { background:#000; }

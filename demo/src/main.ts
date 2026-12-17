@@ -35,7 +35,8 @@ const hms = (ra: number) => { const t = ((ra / 15) % 24 + 24) % 24, h = Math.flo
 const dms = (d: number) => { const a = Math.abs(d), g = Math.floor(a), m = Math.floor((a - g) * 60), s = Math.round(((a - g) * 60 - m) * 60); return `${d < 0 ? '-' : '+'}${String(g).padStart(2, '0')}° ${String(m).padStart(2, '0')}′ ${String(s).padStart(2, '0')}″`; };
 const num = (id: string) => parseFloat($<HTMLInputElement>(id).value);
 const timeMs = () => Date.parse($<HTMLInputElement>('s-time').value + ':00Z');
-const lstDeg = (ms: number, lon: number) => { const T = ms / 86400000 + 2440587.5 - 2451545.0; return (((280.46061837 + 360.98564736629 * T + lon) % 360) + 360) % 360; };
+// the sidereal time is the component's (the same maths that turns the horizon): the demo only asks
+const lstDeg = (ms: number, lon: number) => (customElements.get('sky-view') as unknown as typeof SkyViewElement).siderealDeg(ms, lon);
 function altAz(ra: number, dec: number, lat: number, lst: number) {
   const H = (lst - ra) * RAD, d = dec * RAD, p = lat * RAD;
   const alt = Math.asin(Math.sin(d) * Math.sin(p) + Math.cos(d) * Math.cos(p) * Math.cos(H));
@@ -43,15 +44,38 @@ function altAz(ra: number, dec: number, lat: number, lst: number) {
   return { alt: alt / RAD, az: ((az / RAD) % 360 + 360) % 360 };
 }
 
-// ---- site and time ----
-function applySite() {
-  const lat = num('s-lat'), lon = num('s-lon'), t = timeMs();
-  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(t)) return;
-  const lst = lstDeg(t, lon);
-  sky.setSite(lat, lst);
-  $('s-lst').textContent = `${hms(lst)} (${lst.toFixed(2)}°)`;
+// ---- site and time: the component owns the time (setTime, stepTime, now, sky-time); the page only shows it ----
+let READY = false; // the wasm answers (the sidereal time) only once the element is ready
+void sky.ready.then(() => { READY = true; });
+const pad2 = (n: number) => String(n).padStart(2, '0');
+const utcText = (ms: number) => { const d = new Date(ms); return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`; };
+const localFmt = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short' });
+function showTime(d: { time_ms: number | null; live: boolean; lst_deg: number | null }) {
+  const nowBtn = $<HTMLButtonElement>('s-now'), chip = $('time-chip');
+  nowBtn.setAttribute('aria-pressed', String(d.live));
+  if (d.time_ms === null) { chip.textContent = 'No time set'; return; }
+  const iso = new Date(d.time_ms).toISOString();
+  const input = $<HTMLInputElement>('s-time');
+  if (document.activeElement !== input) input.value = iso.slice(0, 16);
+  $('s-utc').textContent = `UTC    ${utcText(d.time_ms)}`;
+  $('s-local').textContent = `Local  ${localFmt.format(new Date(d.time_ms)).replace(',', '')}`;
+  chip.textContent = d.live ? 'Live: now' : `${utcText(d.time_ms)} UTC`;
+  const lon = num('s-lon');
+  const lst = d.lst_deg ?? (READY && Number.isFinite(lon) ? lstDeg(d.time_ms, lon) : null);
+  if (lst !== null) $('s-lst').textContent = `${hms(lst)} (${lst.toFixed(2)}°)`;
   renderAltitude();
 }
+sky.addEventListener('sky-time', (e) => showTime(e.detail));
+function applySite() {
+  const lat = num('s-lat'), lon = num('s-lon'), t = timeMs();
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90) return;
+  sky.setPlace(lat, lon);
+  // the time field shows whole minutes: a place typed while the clock runs, or a field that still shows the same minute, keeps the time as it is
+  if (Number.isFinite(t) && (!sky.time || Math.floor(sky.time.getTime() / 60000) !== Math.floor(t / 60000))) sky.setTime(t);
+  else if (sky.time) showTime({ time_ms: sky.time.getTime(), live: sky.live, lst_deg: null });
+}
+for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-step]'))) b.onclick = () => sky.stepTime(Number(b.dataset.step));
+$('s-now').onclick = () => { if (sky.live) sky.setTime(sky.time ?? new Date()); else sky.now(); };
 
 // ---- the info card ----
 function nameOf(i: SkyInfo) { return i.names.find((n) => n.startsWith('M ')) ?? i.names[0] ?? ''; }
@@ -90,7 +114,7 @@ function renderAstrobin() {
 function renderAltitude() {
   const c = $<HTMLCanvasElement>('curve'), g = c.getContext('2d')!, i = S.selected, css = getComputedStyle(document.body);
   g.clearRect(0, 0, c.width, c.height);
-  const lat = num('s-lat'), lon = num('s-lon'), t0 = timeMs();
+  const lat = num('s-lat'), lon = num('s-lon'), t0 = sky.time?.getTime() ?? timeMs();
   $('c-altaz').textContent = '';
   if (!i || !Number.isFinite(t0)) return;
   const now = altAz(i.ra_deg, i.dec_deg, lat, lstDeg(t0, lon));
@@ -299,7 +323,6 @@ $('c-centre').onclick = () => { if (S.selected) sky.setView(S.selected.ra_deg, S
 
 // ---- site ----
 for (const id of ['s-lat', 's-lon', 's-time']) $(id).addEventListener('input', applySite);
-$('s-now').onclick = () => { $<HTMLInputElement>('s-time').value = new Date().toISOString().slice(0, 16); applySite(); };
 
 // ---- the place: typed, or "Use my location" (one ask, on a press; kept only if the person ticks the box) ----
 const SITE_KEY = 'skyview-demo-site';
