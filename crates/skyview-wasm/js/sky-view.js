@@ -107,12 +107,12 @@ export class SkyViewElement extends HTMLElement {
   }
   // ---- all-sky tiles (ADR 0016): the host (or the pack) supplies pictures, the core says which. No fetch code here. ----
   #lastLoopError = '';
-  #packTiles = false; #surveys = new Map(); #tilePending = new Set(); #tileFailed = new Map(); #tileLast = 0;
+  #surveyState = new Map(); #packTiles = false; #surveys = new Map(); #tilePending = new Set(); #tileFailed = new Map(); #tileLast = 0;
   /** Add a survey of HiPS-style tiles: `def` = {id (1..255), order_min, order_max, tile_w}; `source(order, npix)` returns a Promise of
    * an ImageBitmap, a Blob, bytes, or null when the tile does not exist. The host does the fetching (and any cache); a failed tile is
    * not asked for again for 30 s, at most 6 are in flight. The pack's own offline survey is id 0. */
   addSurvey(def, source) { this.#surveys.set(def.id, { def, source }); this.#syncSurveys(); }
-  removeSurvey(id) { this.#surveys.delete(id); this.#syncSurveys(); }
+  removeSurvey(id) { this.#surveys.delete(id); this.#surveyState.delete(id); this.#syncSurveys(); }
   #syncSurveys() {
     if (!this.#sv) return;
     const list = [];
@@ -134,6 +134,14 @@ export class SkyViewElement extends HTMLElement {
       this.#uploadTile(sid, o, n, key);
     }
   }
+  /** A host survey's state, told once per change and never per tile: 'unavailable' when its source throws or rejects (offline, an error
+   * page), 'ok' when a tile arrives again. Quiet by design: no console error, no `sky-error`; the host decides whether to say anything. */
+  #surveyNote(sid, state, err) {
+    if (sid === 0 || sid === 2 || this.#surveyState.get(sid) === state) return;
+    if (state === 'ok' && !this.#surveyState.has(sid)) { this.#surveyState.set(sid, 'ok'); return; }   // the first tile of a survey says nothing
+    this.#surveyState.set(sid, state);
+    this.dispatchEvent(new CustomEvent('sky-survey-state', { detail: { survey: sid, state, ...(err ? { message: String(err?.message ?? err) } : {}) } }));
+  }
   async #uploadTile(sid, o, n, key) {
     try {
       let src;
@@ -151,7 +159,8 @@ export class SkyViewElement extends HTMLElement {
       const [w, h] = [bmp.width, bmp.height];
       bmp.close?.();
       this.#sv?.set_tile_texture(sid, o, n, tex, w, h);
-    } catch { this.#tileFailed.set(key, performance.now() + 30000); }
+      this.#surveyNote(sid, 'ok');
+    } catch (err) { this.#tileFailed.set(key, performance.now() + 30000); this.#surveyNote(sid, 'unavailable', err); }
     finally { this.#tilePending.delete(key); }
   }
   /** Tile counts and the texture memory in use: {ready, fading, memory_bytes, drawn, finest_drawn}. */
