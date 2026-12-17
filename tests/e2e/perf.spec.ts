@@ -32,6 +32,7 @@ test('the pack loads coarse first and the first load is measured', async ({ page
 });
 
 test('frame time of a fixed pan and zoom is recorded', async ({ page }, info) => {
+  test.slow(); // software GL on a CI runner takes longer than the default for the recorded frames
   await page.goto(DEMO);
   await page.waitForFunction(() => document.body.dataset.pack === 'ready', null, { timeout: 120_000 });
   await page.waitForTimeout(3000);
