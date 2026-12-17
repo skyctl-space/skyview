@@ -773,10 +773,12 @@ pub fn coord_parse(kind: &str, text: &str) -> String {
     use skyview_core::coords::*;
     let r = match kind {
         "ra" => parse_ra(text),
+        "ra_deg" => parse_ra_with(text, BareUnit::Degrees),
+        "ra_hours" => parse_ra_with(text, BareUnit::Hours),
         "dec" => parse_dec(text),
         "deg" => parse_degrees(text),
         _ => {
-            return "{\"ok\":false,\"error\":\"kind\",\"message\":\"kind is ra, dec or deg\"}"
+            return "{\"ok\":false,\"error\":\"kind\",\"message\":\"kind is ra, ra_deg, ra_hours, dec or deg\"}"
                 .into()
         }
     };

@@ -10,7 +10,7 @@ test('typed coordinates parse and format through the element, with clear errors'
     const E = customElements.get('sky-view') as any;
     await E.coordsReady();
     return {
-      ra: E.parseCoord('ra', '05h35m17.3s'), ra2: E.parseCoord('ra', '83.82'), ra24: E.parseCoord('ra', '24:00:00'), raBad: E.parseCoord('ra', '25h'),
+      ra: E.parseCoord('ra', '05h35m17.3s'), ra2: E.parseCoord('ra', '83.82'), ra24: E.parseCoord('ra', '24:00:00'), raBad: E.parseCoord('ra', '25h'), amb: E.parseCoord('ra', '5.5'), ambH: E.parseCoord('ra_hours', '5.5'), ambD: E.parseCoord('ra_deg', '5.5'),
       dec: E.parseCoord('dec', '-05:23:28'), decZero: E.parseCoord('dec', '-00:00:00'), decPole: E.parseCoord('dec', '90 00 01'), garbage: E.parseCoord('dec', 'abc'),
       fra: E.formatCoord('ra', 83.822083333, 1), fdec: E.formatCoord('dec', -5.391111, 0), fdeg: E.formatCoord('deg', 83.822083333, 3), kind: E.parseCoord('x', '1'),
     };
@@ -19,6 +19,10 @@ test('typed coordinates parse and format through the element, with clear errors'
   expect(r.ra2.deg).toBeCloseTo(83.82, 9);
   expect(r.ra24).toMatchObject({ ok: true, deg: 0 });
   expect(r.raBad).toMatchObject({ ok: false, error: 'out_of_range' });
+  // a bare number up to 24 is ambiguous: the caller chooses the unit
+  expect(r.amb).toMatchObject({ ok: false, error: 'ambiguous_unit' });
+  expect(r.ambH.deg).toBeCloseTo(82.5, 9);
+  expect(r.ambD.deg).toBeCloseTo(5.5, 9);
   expect(r.dec.deg).toBeCloseTo(-5.391111, 5);
   expect(r.decZero).toMatchObject({ ok: true, negative_zero: true });
   expect(r.decPole).toMatchObject({ ok: false, error: 'out_of_range' });

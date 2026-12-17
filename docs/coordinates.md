@@ -4,7 +4,7 @@ The core parses and formats coordinates (`skyview_core::coords`, in the wasm API
 
 ## Right ascension (`kind = 'ra'`)
 
-Hours, minutes, seconds: `05h35m17.3s`, `5h 35m`, `5 35 17`, `05:35:17.3`, `05:35:17,3`. A bare number is **degrees** (`83.82`, `83.82d`, `83°49′`); two or three fields, or an `h`, are **hours**. 24h and 360 degrees are the same place as 0 and are returned as 0. The answer is in degrees, 0 up to but not including 360. A negative right ascension is refused.
+Hours, minutes, seconds: `05h35m17.3s`, `5h 35m`, `5 35 17`, `05:35:17.3`, `05:35:17,3`. A number with a unit mark (`83.82d`, `83°49′`, `5.5h`) or two or three fields (`5 35`) says its unit: `d` is degrees, `h` or several fields are **hours**. A **bare number** is **degrees** only when it is above 24 (`83.82`; it cannot be hours) or zero; a bare number from above 0 up to 24 (`5.5`) is **ambiguous**: it is refused with the error `ambiguous_unit` and **the caller chooses the unit**, with kind `'ra_hours'` or `'ra_deg'` (Rust: `parse_ra_with(text, BareUnit::Hours | Degrees)`). A CSV column's header or a field's own convention gives the unit; nothing guesses (decimal hours read as degrees would be 15 times off, and still a valid coordinate). 24h and 360 degrees are the same place as 0 and are returned as 0. The answer is in degrees, 0 up to but not including 360. A negative right ascension is refused.
 
 ## Declination (`kind = 'dec'`)
 
@@ -16,7 +16,7 @@ The same forms, -360 to 360 degrees: a latitude, a longitude, a field angle.
 
 ## Errors
 
-A text that is not a coordinate gives `{ok: false, error, message}`; the error code is one of `empty`, `too_long`, `garbage`, `shape`, `mixed_units`, `fraction_not_last`, `minutes_seconds` (60 or more, or too large), `out_of_range`, `negative`. Nothing panics, whatever is typed (a property test feeds arbitrary text).
+A text that is not a coordinate gives `{ok: false, error, message}`; the error code is one of `empty`, `too_long`, `garbage`, `shape`, `mixed_units`, `fraction_not_last`, `minutes_seconds` (60 or more, or too large), `out_of_range`, `negative`, `ambiguous_unit`. Nothing panics, whatever is typed (a property test feeds arbitrary text).
 
 ## Formatting
 

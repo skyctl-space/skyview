@@ -30,7 +30,7 @@ export class SkyViewElement extends HTMLElement {
   #pendingLayers = null; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
-  /** Typed coordinates, the same maths as the component's: `await SkyViewElement.coordsReady()` once, then `parseCoord('ra' | 'dec' | 'deg', text)` gives `{ok, deg}` or `{ok: false, error, message}` and `formatCoord(kind, deg, decimals)` a string. */
+  /** Typed coordinates, the same maths as the component's: `await SkyViewElement.coordsReady()` once, then `parseCoord('ra' | 'ra_deg' | 'ra_hours' | 'dec' | 'deg', text)` gives (a bare number up to 24 for `'ra'` is `{ok: false, error: 'ambiguous_unit'}`: say `'ra_hours'` or `'ra_deg'`) `{ok, deg}` or `{ok: false, error, message}` and `formatCoord(kind, deg, decimals)` a string. */
   static coordsReady() { wasmReady ??= init({ module_or_path: SkyViewElement.wasmUrl }); return wasmReady; }
   static parseCoord(kind, text) { return JSON.parse(coord_parse(kind, String(text))); }
   static formatCoord(kind, deg, decimals = 1) { return coord_format(kind, deg, decimals); }

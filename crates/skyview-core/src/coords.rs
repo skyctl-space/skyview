@@ -29,6 +29,8 @@ pub enum CoordError {
     OutOfRange,
     /// a negative right ascension
     Negative,
+    /// a bare number up to 24 for a right ascension: hours or degrees, the caller has to say (`parse_ra_with`)
+    AmbiguousUnit,
 }
 impl CoordError {
     pub fn code(self) -> &'static str {
@@ -42,6 +44,7 @@ impl CoordError {
             CoordError::MinutesSeconds => "minutes_seconds",
             CoordError::OutOfRange => "out_of_range",
             CoordError::Negative => "negative",
+            CoordError::AmbiguousUnit => "ambiguous_unit",
         }
     }
 }
@@ -57,6 +60,7 @@ impl fmt::Display for CoordError {
             CoordError::MinutesSeconds => "minutes and seconds are under 60",
             CoordError::OutOfRange => "out of range",
             CoordError::Negative => "a right ascension is not negative",
+            CoordError::AmbiguousUnit => "a bare number up to 24 could be hours or degrees: add h or d, or choose the unit",
         })
     }
 }
@@ -201,8 +205,27 @@ fn sexagesimal(nums: &[f64]) -> Result<f64, CoordError> {
     Ok(v)
 }
 
-/// A right ascension in decimal degrees, 0 up to but not including 360 (24h and 360 degrees give 0).
+/// What a bare number (no unit mark, one field) means for a right ascension. The caller decides: a CSV column's header says it, a
+/// typed field has its own convention. Nothing here guesses (security review F4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BareUnit {
+    Degrees,
+    Hours,
+}
+
+/// A right ascension in decimal degrees, 0 up to but not including 360 (24h and 360 degrees give 0). A bare number from 0 (exclusive)
+/// to 24 is `Err(AmbiguousUnit)`: `5.5` may be hours or degrees, 77 degrees apart, and both are valid coordinates. A bare number
+/// above 24 can only be degrees; `0` is the same either way; a field with a unit mark or several fields is never ambiguous.
 pub fn parse_ra(text: &str) -> Result<f64, CoordError> {
+    parse_ra_inner(text, None)
+}
+
+/// As `parse_ra`, with the unit of a bare number given by the caller.
+pub fn parse_ra_with(text: &str, bare: BareUnit) -> Result<f64, CoordError> {
+    parse_ra_inner(text, Some(bare))
+}
+
+fn parse_ra_inner(text: &str, bare: Option<BareUnit>) -> Result<f64, CoordError> {
     let p = scan(text)?;
     if p.negative {
         // `-0` is still zero: only a real negative number is refused
@@ -213,7 +236,17 @@ pub fn parse_ra(text: &str) -> Result<f64, CoordError> {
     let hours = match p.family {
         Family::Hours => true,
         Family::Degrees => false,
-        Family::None => p.nums.len() > 1,
+        Family::None if p.nums.len() > 1 => true,
+        Family::None => match bare {
+            Some(u) => u == BareUnit::Hours,
+            None => {
+                let v = p.nums[0];
+                if v > 0.0 && v <= 24.0 {
+                    return Err(CoordError::AmbiguousUnit);
+                }
+                false
+            }
+        },
     };
     let v = sexagesimal(&p.nums)?;
     let deg = if hours { v * 15.0 } else { v };
