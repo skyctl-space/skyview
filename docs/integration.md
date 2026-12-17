@@ -26,7 +26,7 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 | `sky-view` | `ra_deg`, `dec_deg`, `fov_deg`, `mode`, `az_deg`, `alt_deg` (at most once a frame) | done |
 | `sky-mount` | `ra_deg`, `dec_deg` (the crosshair was dragged) | done |
 | `sky-pack`, `sky-pack-error` | what was loaded / why not | done |
-| `sky-image`, `sky-landscape` | a picture is ready / a landscape changed | done |
+| `sky-landscape` | a landscape changed | done |
 | `sky-pick` | `ra_deg`, `dec_deg` (J2000), `ra_date_deg`, `dec_date_deg` (of the date), `x`, `y`: pick mode is on and the sky was tapped | done |
 | a user object dragged to a new place | the host edits coordinates, or picks a point | not planned |
 
@@ -55,3 +55,11 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 - `element.addSurvey({id: 1..255, order_min, order_max, tile_w}, source)` adds a survey whose tiles the **host** fetches: `source(order, npix)` returns a promise of an `ImageBitmap`, a `Blob`, bytes or `null` (the tile does not exist; throw for a network error). `removeSurvey(id)` takes it away. The component has no fetch code for tiles, keeps no tile in storage, asks at most 6 at a time and never the same one twice at once.
 - A host that fetches from a server (the demo does, by default and with an off switch, from the CDS in Strasbourg) owns the politeness (limits, cache, credit) and tells its visitor who sees the requests.
 - `element.tileStats` gives `{ready, fading, memory_bytes, drawn}`. The layer id is `allsky`.
+
+## The demo's own objects and list (a host example)
+
+The demo (the Lists tab) is a worked example of the three calls above; the component stores nothing, the demo keeps the data in `localStorage` (`skyview-demo-lists`) and says so.
+
+- **Add an object:** a form with a name, RA, Dec (typed with `parseCoord`; a bare RA number is hours or degrees as the person chooses, never guessed: `ra_hours` or `ra_deg`), or **Pick on the map** (`setPickMode`) or **Use the map centre**. Ids are `user:<uuid v4>`, made by the host.
+- **The list:** add the selected object, move up or down, make a target next, remove, clear, draw the path (`setList`).
+- **Export and import (JSON only; CSV belongs to the SkyCtl server):** `{"format": "skyview-list", "version": 1, "objects": [{id, name, ra_deg, dec_deg, kind?, note?}], "list": {"ids": [...], "path": true, "labels": {"dso:NGC 6205": "M 13"}}}`. On import the file's object ids are only keys into the file: every object gets a new `user:<uuid>`, the list is rewritten through that map, and a list id that is not one of the file's objects must look like `dso:`, `star:` or `body:` plus plain characters or it is dropped. Names and notes lose control characters, line separators and lone surrogates and are cut at 120 and 500 characters; a position outside 0 to 360 and -90 to +90 is skipped (and counted in the message); a file over 1 MiB, over 5,000 objects or 5,000 list entries, not JSON, not this format or another version is refused with a plain message. Everything is shown with `textContent`.

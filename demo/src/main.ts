@@ -1,6 +1,7 @@
 // The skyview demo: plain TypeScript over the <sky-view> element. State goes in through attributes and properties, events
 // come out; everything astronomical that is not drawing (time, sidereal time, altitude) is the HOST's job, so it is here.
 import '../../examples/pkg/sky-view.js';
+import * as LS_ from './lists';
 import type { SkyLayerDef, SkyLayers, SkyInfo, SkyPackInfo, SkySearchHit, SkyViewElement } from '../../examples/pkg/sky-view';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -60,7 +61,7 @@ function renderCard() {
   const i = S.selected, facts = $('c-facts');
   facts.replaceChildren();
   $<HTMLAnchorElement>('c-astrobin').toggleAttribute('hidden', !i);
-  for (const id of ['c-centre', 'c-mount']) $(id).toggleAttribute('disabled', !i);
+  for (const id of ['c-centre', 'c-mount', 'c-addlist']) $(id).toggleAttribute('disabled', !i);
   if (!i) { $('c-name').textContent = 'Nothing selected'; $('c-sub').textContent = 'Tap an object on the map or search for one.'; renderAstrobin(); renderAltitude(); return; }
   $('c-name').textContent = nameOf(i) || (i.kind === 'star' ? starDesignation(i.id) : 'Unnamed');
   $('c-sub').textContent = i.names.filter((n) => n !== nameOf(i)).slice(0, 4).join(' · ') || '';
@@ -134,7 +135,7 @@ q.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const h = sky.se
 sky.addEventListener('sky-tap', (e) => { const d = e.detail; if (d.id != null) select(d.id); });
 
 // ---- tabs ----
-const TABS = ['object', 'field', 'mount', 'site', 'display'], PANELS = [...TABS, 'credits', 'layers'];
+const TABS = ['object', 'lists', 'field', 'mount', 'site', 'display'], PANELS = [...TABS, 'credits', 'layers'];
 // the map shrinks to the free area above the open panel, so what is selected is never hidden behind it
 function updateDock() {
   const bar = document.querySelector('nav.tabs') as HTMLElement;
@@ -156,6 +157,111 @@ function showTab(name: string | null) {
 }
 for (const n of PANELS) new ResizeObserver(updateDock).observe($(`panel-${n}`));
 for (const n of TABS) $(`tab-${n}`).onclick = () => showTab(S.tab === n ? null : n);
+
+// ---- my objects and my list (kept in this browser's localStorage; the component keeps nothing) ----
+const LIST_KEY = 'skyview-demo-lists';
+let LST: LS_.Store = LS_.empty();
+try { LST = LS_.loadStore(localStorage.getItem(LIST_KEY)); } catch { /* no storage: a list for this visit only */ }
+let listNext: number | null = null;
+function persist() { try { localStorage.setItem(LIST_KEY, LS_.saveText(LST)); } catch { /* private mode: nothing to remember */ } }
+function labelOf(id: string) {
+  const u = LST.objects.find((o) => o.id === id);
+  if (u) return u.name;
+  return LST.labels[id] ?? String(id).slice(String(id).indexOf(':') + 1);
+}
+function msg(id: string, text: string) { $(id).textContent = text; }
+function applyLists() {
+  sky.setUserObjects(LST.objects);
+  sky.setList({ ids: LST.list, path: LST.path, next: LST.list.length ? Math.min(listNext ?? 0, LST.list.length - 1) : null });
+  const ol = $('li-items');
+  ol.replaceChildren(...LST.list.map((id, k) => {
+    const li = document.createElement('li'), nm = document.createElement('span'), mk = (t: string, label: string, f: () => void, off = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', `${label}: ${labelOf(id)}`); b.disabled = off; b.onclick = f; return b; };
+    nm.className = 'nm'; nm.textContent = `${k + 1}. ${labelOf(id)}`; nm.title = labelOf(id);
+    li.dataset.next = String(k === (listNext ?? 0)); li.dataset.id = id;
+    nm.onclick = () => { if (sky.selectHostId(id)) { const p = sky.hostPosition(id); if (p) sky.setView(p[0], p[1], sky.getView().fov_deg); } };
+    li.append(nm,
+      mk('Next', 'Make next target', () => { listNext = k; applyLists(); }, k === (listNext ?? 0)),
+      mk('\u2191', 'Move up', () => { moveItem(k, -1); }, k === 0),
+      mk('\u2193', 'Move down', () => { moveItem(k, 1); }, k === LST.list.length - 1),
+      mk('\u00d7', 'Remove', () => { LST.list.splice(k, 1); if (listNext != null && listNext >= LST.list.length) listNext = Math.max(0, LST.list.length - 1); persist(); applyLists(); }));
+    return li;
+  }));
+  $('li-empty').hidden = LST.list.length > 0;
+  $<HTMLInputElement>('li-path').checked = LST.path;
+}
+function moveItem(k: number, d: number) {
+  const j = k + d; if (j < 0 || j >= LST.list.length) return;
+  [LST.list[k], LST.list[j]] = [LST.list[j], LST.list[k]];
+  if (listNext === k) listNext = j; else if (listNext === j) listNext = k;
+  persist(); applyLists();
+}
+function hostIdOfSelected(): { id: string; label: string } | null {
+  const i = S.selected; if (!i) return null;
+  if (i.kind === 'star') return { id: `star:${i.id}`, label: nameOf(i) || starDesignation(i.id) };
+  if (i.kind !== 'object') return null;
+  const u = LST.objects.find((o) => o.name === nameOf(i) && Math.abs(o.ra_deg - i.ra_deg) < 1e-6 && Math.abs(o.dec_deg - i.dec_deg) < 1e-6);
+  if (u) return { id: u.id, label: u.name };
+  return i.names[0] ? { id: `dso:${i.names[0]}`, label: nameOf(i) } : null;
+}
+$('c-addlist').onclick = () => {
+  const h = hostIdOfSelected();
+  if (!h || !(LS_.isUserId(h.id) || LS_.isKnownId(h.id))) { msg('li-msg', 'That object cannot be put on the list.'); showTab('lists'); return; }
+  if (LST.list.includes(h.id)) { msg('li-msg', 'It is on the list already.'); showTab('lists'); return; }
+  if (LST.list.length >= LS_.MAX_LIST) { msg('li-msg', 'The list is full.'); showTab('lists'); return; }
+  LST.list.push(h.id); if (!LS_.isUserId(h.id)) LST.labels[h.id] = LS_.cleanText(h.label, LS_.MAX_NAME);
+  persist(); applyLists(); msg('li-msg', `Added ${h.label}.`); showTab('lists');
+};
+$('li-path').onchange = () => { LST.path = $<HTMLInputElement>('li-path').checked; persist(); applyLists(); };
+$('li-clear').onclick = () => { LST.list = []; listNext = null; persist(); applyLists(); msg('li-msg', 'The list is empty.'); };
+$('li-export').onclick = () => {
+  const url = URL.createObjectURL(new Blob([LS_.exportJson(LST)], { type: 'application/json' }));
+  const a = document.createElement('a'); a.href = url; a.download = 'skyview-list.json'; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  msg('li-msg', `Exported ${LST.objects.length} objects and ${LST.list.length} list entries.`);
+};
+const IMPORT_ERRORS: Record<string, string> = { too_big: 'That file is too big (1 MiB at most).', not_json: 'That file is not JSON.', not_ours: 'That is not a skyview list file.', version: 'That file is from another version of the format.', too_many: 'That file has too many entries.' };
+async function importFile(f: File) {
+  if (f.size > LS_.MAX_BYTES) { msg('li-msg', IMPORT_ERRORS.too_big); return; }
+  const r = LS_.parseImport(await f.text());
+  if (!r.ok) { msg('li-msg', IMPORT_ERRORS[r.error]); return; }
+  const room = LS_.MAX_OBJECTS - LST.objects.length;
+  if (r.objects.length > room) { msg('li-msg', IMPORT_ERRORS.too_many); return; }
+  LST.objects.push(...r.objects);
+  for (const id of r.list) if (!LST.list.includes(id) && LST.list.length < LS_.MAX_LIST) LST.list.push(id);
+  Object.assign(LST.labels, r.labels); LST.path = r.path;
+  persist(); applyLists();
+  msg('li-msg', `Imported ${r.objects.length} objects and ${r.list.length} list entries${r.skipped ? `; ${r.skipped} could not be read and were left out` : ''}.`);
+}
+$<HTMLInputElement>('li-import').onchange = (e) => { const el = e.target as HTMLInputElement, f = el.files?.[0]; el.value = ''; if (f) void importFile(f); };
+
+// the form: the same parser as a host's (the bare-number unit is the person's choice, never a guess)
+const raKind = () => $<HTMLSelectElement>('ob-unit').value as 'ra_hours' | 'ra_deg';
+$('ob-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const SV = window.customElements.get('sky-view') as unknown as typeof SkyViewElement;
+  await SV.coordsReady();
+  const ra = SV.parseCoord(raKind(), $<HTMLInputElement>('ob-ra').value);
+  const dec = SV.parseCoord('dec', $<HTMLInputElement>('ob-dec').value);
+  if (!ra.ok) { msg('ob-msg', `RA: ${ra.message}`); return; }
+  if (!dec.ok) { msg('ob-msg', `Dec: ${dec.message}`); return; }
+  if (LST.objects.length >= LS_.MAX_OBJECTS) { msg('ob-msg', 'There are too many objects.'); return; }
+  const o = LS_.makeObject({ name: $<HTMLInputElement>('ob-name').value, ra_deg: ra.deg, dec_deg: dec.deg, note: $<HTMLInputElement>('ob-note').value });
+  if (!o) { msg('ob-msg', 'Give the object a name.'); return; }
+  LST.objects.push(o); LST.list.push(o.id); persist(); applyLists();
+  for (const id of ['ob-name', 'ob-ra', 'ob-dec', 'ob-note']) $<HTMLInputElement>(id).value = '';
+  msg('ob-msg', `Added ${o.name}. It is on the map and at the end of the list.`);
+  sky.setView(o.ra_deg, o.dec_deg, sky.getView().fov_deg);
+});
+let picking = false;
+function setPicking(on: boolean) { picking = on; sky.setPickMode(on); $('ob-pick').setAttribute('aria-pressed', String(on)); $('ob-pick').textContent = on ? 'Tap the map...' : 'Pick on the map'; }
+$('ob-pick').onclick = () => setPicking(!picking);
+sky.addEventListener('sky-pick', (e) => {
+  if (!picking) return;
+  const d = e.detail; setPicking(false);
+  $<HTMLInputElement>('ob-unit').value = 'ra_deg';
+  $<HTMLInputElement>('ob-ra').value = d.ra_deg.toFixed(5); $<HTMLInputElement>('ob-dec').value = d.dec_deg.toFixed(5);
+});
+$('ob-centre').onclick = () => { const v = sky.getView(); $<HTMLInputElement>('ob-unit').value = 'ra_deg'; $<HTMLInputElement>('ob-ra').value = v.ra_deg.toFixed(5); $<HTMLInputElement>('ob-dec').value = v.dec_deg.toFixed(5); };
 
 // ---- field of view ----
 const fp = $<HTMLSelectElement>('f-preset');
@@ -325,7 +431,7 @@ function applyCds() {
 }
 try { const v = localStorage.getItem(CDS_KEY); $<HTMLInputElement>('a-cds').checked = v === null ? !navigator.webdriver : v === '1'; } catch { $<HTMLInputElement>('a-cds').checked = !navigator.webdriver; }
 $('a-cds').onchange = applyCds;
-sky.ready.then(() => { if ($<HTMLInputElement>('a-cds').checked) applyCds(); });
+sky.ready.then(() => { applyLists(); if ($<HTMLInputElement>('a-cds').checked) applyCds(); });
 $('l-all').onclick = () => setLayers(Object.fromEntries(defs.filter((d) => !d.later).map((d) => [d.id, true])));
 $('l-defaults').onclick = () => setLayers({ ...Object.fromEntries(defs.map((d) => [d.id, d.default])), mag_limit: null });
 $('l-mag-auto').onchange = () => setLayers({ mag_limit: $<HTMLInputElement>('l-mag-auto').checked ? null : num('l-mag') });
@@ -383,4 +489,5 @@ sky.ready.then(() => { sky.layers = { ...Object.fromEntries(sky.layerDefs.map((d
   viewMode: { mode: sky.viewMode, skyFixed: VIEW.skyFixed },
   landscape: { choice: LS.choice, note: LS.note, loaded: LS.loaded, ...sky.landscape },
   sky: sky.getState(),
+  lists: { objects: LST.objects.map((o) => ({ id: o.id, name: o.name, ra_deg: o.ra_deg, dec_deg: o.dec_deg })), list: LST.list.slice(), next: listNext ?? 0, path: LST.path },
 });

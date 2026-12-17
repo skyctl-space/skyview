@@ -25,6 +25,7 @@
   <p class="legal" id="legal"><button id="credits-open" type="button" class="linklike" data-testid="credits-open">Credits</button> <span id="legal-text" data-testid="legal">Code: MIT. Star data: ESA, CC BY-NC 3.0 IGO: non-commercial use; see Credits</span></p>
   <div class="tabrow" role="tablist">
   <button role="tab" id="tab-object" aria-controls="panel-object" aria-selected="false">Object</button>
+  <button role="tab" id="tab-lists" aria-controls="panel-lists" aria-selected="false" data-testid="tab-lists">Lists</button>
   <button role="tab" id="tab-field" aria-controls="panel-field" aria-selected="false">Field</button>
   <button role="tab" id="tab-mount" aria-controls="panel-mount" aria-selected="false">Mount</button>
   <button role="tab" id="tab-site" aria-controls="panel-site" aria-selected="false">Site</button>
@@ -40,12 +41,45 @@
     <div class="row">
       <button id="c-centre" type="button">Centre</button>
       <button id="c-mount" type="button">Set mount here</button>
+      <button id="c-addlist" type="button" data-testid="add-to-list">Add to list</button>
       <a id="c-astrobin" class="btn" target="_blank" rel="noopener noreferrer" data-testid="astrobin">Search on AstroBin</a>
     </div>
     <p id="c-astrobin-why" class="muted" hidden>You are offline: AstroBin opens only with a connection.</p>
     <canvas id="curve" width="320" height="110" role="img" aria-label="Altitude over the next 12 hours" data-testid="curve"></canvas>
     <p id="c-altaz" class="muted" data-testid="altaz"></p>
   </div>
+</section>
+
+<section class="panel" id="panel-lists" role="tabpanel" aria-labelledby="tab-lists" hidden>
+  <h2>My list</h2>
+  <ol id="li-items" data-testid="list-items" aria-label="Observation list"></ol>
+  <p id="li-empty" class="muted" data-testid="list-empty">The list is empty. Select an object and press Add to list, or add your own object below.</p>
+  <label class="sw"><input type="checkbox" id="li-path" data-testid="list-path" checked> Draw the path between the targets</label>
+  <div class="row">
+    <button id="li-export" type="button" data-testid="list-export">Export JSON</button>
+    <label class="btn filebtn">Import JSON<input type="file" id="li-import" accept="application/json,.json" data-testid="list-import" hidden></label>
+    <button id="li-clear" type="button" data-testid="list-clear">Clear the list</button>
+  </div>
+  <p id="li-msg" class="muted" role="status" data-testid="list-msg"></p>
+  <h3>Add an object</h3>
+  <form id="ob-form" data-testid="object-form" autocomplete="off">
+    <label>Name <input id="ob-name" maxlength="120" required data-testid="object-name"></label>
+    <div class="row">
+      <label>RA <input id="ob-ra" required placeholder="05h35m17s, 5 35 17 or 83.82" inputmode="text" data-testid="object-ra"></label>
+      <label>Dec <input id="ob-dec" required placeholder="-05 23 28 or -5.39" inputmode="text" data-testid="object-dec"></label>
+    </div>
+    <label>A bare RA number is in
+      <select id="ob-unit" data-testid="object-unit"><option value="ra_hours">hours (0 to 24)</option><option value="ra_deg">degrees (0 to 360)</option></select>
+    </label>
+    <label>Note (optional) <input id="ob-note" maxlength="500" data-testid="object-note"></label>
+    <div class="row">
+      <button type="submit" data-testid="object-add">Add object</button>
+      <button type="button" id="ob-pick" data-testid="object-pick" aria-pressed="false">Pick on the map</button>
+      <button type="button" id="ob-centre" data-testid="object-centre">Use the map centre</button>
+    </div>
+  </form>
+  <p id="ob-msg" class="muted" role="status" data-testid="object-msg"></p>
+  <p class="muted">Kept in this browser only (localStorage), nothing is uploaded. Export to keep a copy.</p>
 </section>
 
 <section class="panel" id="panel-field" role="tabpanel" aria-labelledby="tab-field" hidden>
