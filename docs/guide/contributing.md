@@ -14,7 +14,7 @@ One step per pull request; CI must be green (fmt, clippy, tests, goldens, wasm s
 
 ## Releases and pinning
 
-A pushed tag `vX.Y.Z` runs `release.yml` and attaches `skyview-X.Y.Z.tgz` and its `.sha256` to the GitHub release; SkyCtl pins that artifact by version, URL, size and sha256 ([integration](../integration.md), [ADR 0002](../adr/0002-own-repository-and-pinned-release-artifact.md)). The package must contain the licence files.
+A pushed tag `vX.Y.Z` runs `release.yml` and attaches `skyview-X.Y.Z.tgz`, `skyview-pack-X.Y.Z.tgz`, `skyview-artifact.json` and `SHA256SUMS` to the GitHub release (see [releasing.md](../releasing.md)); SkyCtl pins that artifact by version, URL, size and sha256 ([integration](../integration.md), [ADR 0002](../adr/0002-own-repository-and-pinned-release-artifact.md)). The package must contain the licence files.
 
 ## Licences
 

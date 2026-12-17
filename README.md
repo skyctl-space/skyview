@@ -62,7 +62,7 @@ Four built-in themes (`default`, `night` which is red only, `high-contrast`, `li
 
 ## How SkyCtl uses it
 
-SkyCtl does not build this repository. It pins a release: a tag `vX.Y.Z` builds `skyview-X.Y.Z.tgz` (wasm, JS glue, `sky-view.js`, `sky-view.d.ts`, the font, the licences and `SHA256SUMS`) with its `.sha256`, attached to the GitHub release and nowhere else. SkyCtl records version, URL, size and sha256 in a manifest and verifies the download. See [docs/integration.md](docs/integration.md).
+SkyCtl does not build this repository. It pins a release: a tag `vX.Y.Z` builds `skyview-X.Y.Z.tgz` (code: wasm, JS glue, `sky-view.js`, `sky-view.d.ts`, the font, the licences), `skyview-pack-X.Y.Z.tgz` (the data pack, per-file licences) and `skyview-artifact.json` (every file with its sha256, size and licence), attached to the GitHub release and nowhere else, with a build attestation. SkyCtl records the sha256 of the manifest and verifies the download. See [docs/releasing.md](docs/releasing.md) and [docs/integration.md](docs/integration.md).
 
 ## Licence
 

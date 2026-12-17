@@ -39,13 +39,16 @@ jobs:
       - run: TEST=1 scripts/build-wasm.sh && scripts/assemble.sh
       - name: the package carries the licence texts
         run: node scripts/check-licences.mjs --package examples/pkg
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: ".cache/skyview-pack\n.cache/skyview-dss", key: "skyview-release-${{ hashFiles('tools/pack/sources.json', 'tools/pack/dss2-red-cutouts.json') }}" }
       - name: the pack (each download from the mirror release is checked against its pin; built twice, same bytes)
         run: |
           cargo build --release -p skyview-packer
           target/release/skyview-packer fetch --cache .cache/skyview-pack
+          target/release/skyview-packer fetch-images --cache .cache/skyview-pack --cutouts .cache/skyview-dss
           target/release/skyview-packer fetch-gaia --cache .cache/skyview-pack
-          target/release/skyview-packer build --cache .cache/skyview-pack --out pack-a --allow-non-commercial --no-images --tiles
-          target/release/skyview-packer build --cache .cache/skyview-pack --out pack-b --allow-non-commercial --no-images --tiles > /dev/null
+          target/release/skyview-packer build --cache .cache/skyview-pack --cutouts .cache/skyview-dss --out pack-a --allow-non-commercial --no-images --tiles
+          target/release/skyview-packer build --cache .cache/skyview-pack --cutouts .cache/skyview-dss --out pack-b --allow-non-commercial --no-images --tiles > /dev/null
           diff -r pack-a pack-b
           node scripts/check-licences.mjs --pack pack-a
       - name: the archives and the artifact manifest
