@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark light">
+<!-- What this page may load: itself, the finer pictures from the CDS, nothing else (security review F17). The wasm needs
+     'wasm-unsafe-eval'; the component styles itself, so styles may be inline; a picture or a font may be a blob or data URL. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' https://alasky.cds.unistra.fr; font-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>skyview demo</title>
 <link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
 <link rel="stylesheet" href="demo.css">

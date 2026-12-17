@@ -210,6 +210,7 @@ impl Theme {
     }
     /// Colours may be written "#rrggbb" in JSON: this accepts either `[r,g,b]` arrays or hex strings by pre-normalising.
     pub fn from_json(s: &str) -> Result<Theme, String> {
+        crate::limits::check_len("theme", s, crate::limits::MAX_SMALL_JSON)?;
         let mut v: serde_json::Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
         normalise_colours(&mut v);
         // a theme may start from a built-in: {"extends":"night", ...overrides}

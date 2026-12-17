@@ -18,6 +18,26 @@ Types: `crates/skyview-wasm/js/sky-view.d.ts`.
 Landscape: property `landscape` (`{north_offset_deg, level_deg, tilt_deg, tilt_az_deg, opacity, brightness, pano}`, merged), `setLandscapeImage(bitmap, {vspanDeg})`, `clearLandscapeImage()`, event `sky-landscape`. See [layers](layers.md#landscape) and [landscapes](landscapes.md).
 The pictures of the sky are the `allsky` layer's tiles (see [layers](layers.md#all-sky-imagery) and `addSurvey`); the old `imagery` layer of raw cutouts (property `imagery`, `images`, `imageAt`, event `sky-image`, attribute `no-images` for the cutouts) was removed. `no-images` still leaves the offline tile files out of the download.
 
+## Size caps and what is refused
+
+Everything the host hands in is bounded, and the byte length is checked BEFORE the text is parsed (a hostile or mistaken input costs nothing). A refused input is an error thrown to the caller with the cap named, and the previous state stays. The numbers are in `crates/skyview-core/src/limits.rs` and are tested by `crates/skyview-core/tests/hostile.rs` (deterministic seeds, a counting allocator and a time bound).
+
+| Input | Cap |
+|---|---|
+| `setUserObjects(list)` (JSON text) | 4 MiB; at most 20,000 objects; id up to 64 characters (`user:` and 58 of letters, digits, `- _ : .`), name 120, kind 40, note 1,000 characters; `ra_deg` 0 to under 360, `dec_deg` -90 to 90, `size_arcmin` 0 to 600, `mag` -30 to 60, all finite; ids unique |
+| `setList({ids, path, next})` (JSON text) | 512 KiB; at most 5,000 ids of at most 80 bytes |
+| `theme`, `layers`, `setLandscape(...)`, `cardinals` (JSON text) | 64 KiB each (cardinals: four letters of at most 8 characters) |
+| `bodies` | 64 KiB; at most 100 bodies |
+| `addSurvey` / surveys | 64 KiB; at most 16 surveys; tile width at most 4096 |
+| A pack `manifest.json` | 1 MiB; a file at most 2 GiB and exactly the size and sha256 its manifest entry says, checked before it is parsed; a count inside a file is never trusted for an allocation (the file must hold the bytes it claims) |
+| An `SVP1` pack | every star's ra, dec and magnitude finite; counts checked against the file length with checked arithmetic |
+| A typed coordinate (`parseCoord`) | 64 characters after trimming |
+| The renderer's text-width cache | emptied when it holds 4,096 entries |
+
+A number that is not finite (`NaN`, `Infinity`) is refused by every setter that takes an angle, a size or a time (`setView`, `setViewAltAz`, `setSite`, `setEpochJd`, the `mount`, `fov-rect`, `ra`, `dec` and `fov` attributes): the call throws (an attribute warns on the console) and the state stays as it was. The one exception is `set_mag_limit(NaN)`, which means automatic. The observation list is resolved through an index (a host id is found in constant time), so a list at the cap costs no more than a short one.
+
+The host should keep its own caps lower where it stores the data: SkyCtl stores at most 5,000 user objects, 200 lists, 5,000 items per list and notes of 500 characters; skyview's caps are the outer bound. A host that offers a paste box refuses text above 256 KiB and checks `file.size` before it reads a file (the demo's import checks 1 MiB).
+
 ## The wasm class `SkyView` (what the element calls)
 
 State in: `set_user_objects`, `set_list`, `set_pick_mode`, `set_epoch_jd`, `select_host_id`, `resize`, `set_theme`, `set_view`, `set_layers`, `set_bodies`, `set_fov_rect`, `set_mount`/`clear_mount`, `set_selected`, `set_mag_limit`, `load_pack`.

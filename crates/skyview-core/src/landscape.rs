@@ -82,6 +82,7 @@ impl LandscapeParams {
     /// `"pano": null` goes back to the procedural landscape; `"pano": {"w","h","vspan_deg"}` is validated (`PanoInfo::check`) and
     /// an invalid one is an error and changes nothing.
     pub fn merge_json(&mut self, s: &str) -> Result<(), String> {
+        crate::limits::check_len("landscape", s, crate::limits::MAX_SMALL_JSON)?;
         let v: serde_json::Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
         let o = v.as_object().ok_or("landscape must be an object")?;
         let num = |k: &str, lo: f64, hi: f64| {

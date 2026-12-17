@@ -65,12 +65,14 @@ export class SkyViewElement extends HTMLElement {
     this.addEventListener('pointerup', up); this.addEventListener('pointercancel', (e) => { this.#sv.pointer_cancel(); });
     this.addEventListener('wheel', (e) => { e.preventDefault(); this.#sv.wheel(e.deltaY, ...o(e)); }, { passive: false });
     for (const a of SkyViewElement.observedAttributes) if (this.hasAttribute(a)) this.attributeChangedCallback(a, null, this.getAttribute(a));
-    if (this.#bodies.length) this.#sv.set_bodies(JSON.stringify(this.#bodies));
+    if (this.#bodies.length) { try { this.#sv.set_bodies(JSON.stringify(this.#bodies)); } catch (e) { this.#bodies = []; console.warn('<sky-view> bodies dropped:', e?.message ?? e); } }
     this.#applyTheme();
-    if (this.#site) this.#sv.set_site(...this.#site);
+    if (this.#site) { try { this.#sv.set_site(...this.#site); } catch (e) { this.#site = null; console.warn('<sky-view> setSite dropped:', e?.message ?? e); } }
     if (this.#viewMode) this.#sv.set_view_mode(this.#viewMode);
-    if (this.#userObjects) this.#sv.set_user_objects(JSON.stringify(this.#userObjects));
-    if (this.#obsList) this.#sv.set_list(JSON.stringify(this.#obsList));
+    // what was handed in before the element was connected could not be checked then: a bad one is dropped with a warning, it never
+    // stops the rest (and `ready` still resolves)
+    if (this.#userObjects) { try { this.#sv.set_user_objects(JSON.stringify(this.#userObjects)); } catch (e) { this.#userObjects = null; console.warn('<sky-view> setUserObjects dropped:', e?.message ?? e); } }
+    if (this.#obsList) { try { this.#sv.set_list(JSON.stringify(this.#obsList)); } catch (e) { this.#obsList = null; console.warn('<sky-view> setList dropped:', e?.message ?? e); } }
     if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
     // The frame loop never stops because of one bad frame: an exception is caught, reported once per kind as a `sky-error` event
@@ -183,11 +185,13 @@ export class SkyViewElement extends HTMLElement {
     if (name === 'theme') { this.#cssTheme = false; if (v === 'css') { this.#cssTheme = true; this.#theme = 'default'; } else this.#theme = v?.trim().startsWith('{') ? JSON.parse(v) : v; this.#applyTheme(); }
     else if (name === 'density') this.#applyTheme();
     if (!sv) return;
-    if (name === 'ra' || name === 'dec' || name === 'fov') this.#setViewFromAttrs();
+    // a number attribute that is not a number (mount="1,") is an error from the component and changes nothing: warn, never throw
+    const warn = (f) => { try { f(); } catch (e) { console.warn(`<sky-view> ${name}="${v}":`, e?.message ?? e); } };
+    if (name === 'ra' || name === 'dec' || name === 'fov') warn(() => this.#setViewFromAttrs());
     else if (name === 'layers') sv.set_layers(v ?? '{}');
     else if (name === 'cardinals' && v) sv.set_cardinals(v.trim().startsWith('[') ? v : JSON.stringify(v.split(',').map((x) => x.trim())));
-    else if (name === 'fov-rect') { const [w, h, r] = n(v); sv.set_fov_rect(w, h, r ?? 0); }
-    else if (name === 'mount') { if (v) { const [a, d] = n(v); sv.set_mount(a, d); } else sv.clear_mount(); }
+    else if (name === 'fov-rect') warn(() => { const [w, h, r] = n(v); sv.set_fov_rect(w, h, r ?? 0); });
+    else if (name === 'mount') { if (v) warn(() => { const [a, d] = n(v); sv.set_mount(a, d); }); else sv.clear_mount(); }
     else if (name === 'selected') sv.set_selected(v === null ? -1 : +v);
     else if (name === 'pack-base' && v) this.#loadPack(v);
     else if (name === 'pack' && v) fetch(v).then((r) => r.arrayBuffer()).then((b) => sv.load_pack(new Uint8Array(b)));
@@ -263,9 +267,9 @@ export class SkyViewElement extends HTMLElement {
   set viewMode(m) { this.#viewMode = m; if (this.#sv) this.#sv.set_view_mode(m); }
   /** look at an altitude and azimuth (degrees) of the site */
   /** The host's own objects, replacing the previous ones: [{id: 'user:..', name, ra_deg, dec_deg, kind?, size_arcmin?, mag?, note?}] (J2000). Throws on a bad one. */
-  setUserObjects(list) { this.#userObjects = list; this.#sv?.set_user_objects(JSON.stringify(list)); }
+  setUserObjects(list) { this.#sv?.set_user_objects(JSON.stringify(list)); this.#userObjects = list; } // remembered only after the component accepted it
   /** The observation list: {ids: ['user:..', 'dso:M 31', ...], path?: boolean, next?: index}. */
-  setList(list) { this.#obsList = list; this.#sv?.set_list(JSON.stringify(list)); }
+  setList(list) { this.#sv?.set_list(JSON.stringify(list)); this.#obsList = list; }
   /** Pick-a-point mode: a tap fires 'sky-pick' ({ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y}) and shows a preview crosshair. */
   setPickMode(on) { this.#sv?.set_pick_mode(!!on); this.toggleAttribute('picking', !!on); }
   /** Epoch of the of-date coordinates as a Julian date (default: now). */
@@ -274,7 +278,7 @@ export class SkyViewElement extends HTMLElement {
   hostPosition(hid) { return this.#sv ? JSON.parse(this.#sv.host_position(hid)) : null; }
   precess(raDeg, decDeg, toDate = true) { return this.#sv ? JSON.parse(this.#sv.precess(raDeg, decDeg, toDate)) : null; }
   setViewAltAz(altDeg, azDeg, fovDeg) { this.#sv.set_view_altaz(altDeg, azDeg, fovDeg); }
-  setSite(latDeg, lstDeg) { this.#site = [latDeg, lstDeg]; this.#sv?.set_site(latDeg, lstDeg); }
+  setSite(latDeg, lstDeg) { if (!Number.isFinite(latDeg) || !Number.isFinite(lstDeg)) throw new RangeError('setSite: numbers must be finite'); this.#sv?.set_site(latDeg, lstDeg); this.#site = [latDeg, lstDeg]; }
   #setViewFromAttrs() { const g = (a, d) => (this.hasAttribute(a) ? +this.getAttribute(a) : d); this.#sv.set_view(g('ra', 60), g('dec', 20), g('fov', 60)); }
 
   // properties (typed in sky-view.d.ts)
@@ -282,7 +286,7 @@ export class SkyViewElement extends HTMLElement {
   set theme(t) { this.#cssTheme = false; this.#theme = t; this.#applyTheme(); }
   /** re-read the --sky-* custom properties (call after the host's own theme class changed) */
   refreshCssTheme() { this.#cssTheme = true; this.#applyTheme(); }
-  set bodies(b) { this.#bodies = b; this.#sv?.set_bodies(JSON.stringify(b)); }
+  set bodies(b) { this.#sv?.set_bodies(JSON.stringify(b)); this.#bodies = b; }
   setView(ra, dec, fov) { this.#sv.set_view(ra, dec, fov); }
   get fovDeg() { return this.#sv.fov_deg(); }
   /** what is drawn, parsed (the state export) */

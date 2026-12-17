@@ -6,7 +6,7 @@
 //! deep-sky object, `star:<number>` for a star, `body:<name>` for a Sun, Moon or planet. The numeric ids of the draw list stay
 //! internal (user objects use `USER_ID_BASE` and up, which no bundled id reaches).
 use crate::{ang_sep, ObjectRec, Scene, BODY_ID_BASE, CON_ID_BASE, DSO_ID_BASE};
-use serde_json::Value;
+use serde::Deserialize;
 use std::f64::consts::PI;
 
 /// The numeric id of the first user object in the draw list, selection and hit tests (bundled ids stay below it).
@@ -27,36 +27,52 @@ pub struct UserObject {
     pub note: String,
 }
 
-fn num(o: &Value, k: &str) -> Option<f64> {
-    o.get(k).and_then(Value::as_f64)
+/// One object as the host writes it. Typed on purpose: a `serde_json::Value` of the whole text would cost about ten times the text
+/// in memory before any check; a wrong type is an error that names the problem, and an unknown key is skipped.
+#[derive(Deserialize)]
+struct RawUserObject {
+    #[serde(default)]
+    id: String,
+    #[serde(default)]
+    name: String,
+    ra_deg: Option<f64>,
+    dec_deg: Option<f64>,
+    #[serde(default)]
+    kind: String,
+    size_arcmin: Option<f64>,
+    mag: Option<f64>,
+    #[serde(default)]
+    note: String,
 }
-fn text(o: &Value, k: &str) -> String {
-    o.get(k).and_then(Value::as_str).unwrap_or("").to_string()
-}
+
 /// Check and read the host's user objects: `[{id, name, ra_deg, dec_deg, kind?, size_arcmin?, mag?, note?}]`. An error names the
-/// object; nothing is kept on an error.
+/// object; nothing is kept on an error. The text is at most `MAX_OBJECTS_JSON` bytes, checked before it is parsed.
 pub fn parse_user_objects(json: &str) -> Result<Vec<UserObject>, String> {
-    let root: Value = serde_json::from_str(json).map_err(|e| format!("user objects: {e}"))?;
-    let arr = root
-        .as_array()
-        .ok_or("user objects: an array is expected")?;
-    if arr.len() > MAX_USER_OBJECTS {
+    crate::limits::check_len("user objects", json, crate::limits::MAX_OBJECTS_JSON)?;
+    let raw: Vec<RawUserObject> = serde_json::from_str(json).map_err(|e| {
+        if json.trim_start().starts_with('[') {
+            format!("user objects: {e}")
+        } else {
+            "user objects: an array is expected".to_string()
+        }
+    })?;
+    if raw.len() > MAX_USER_OBJECTS {
         return Err(format!("user objects: at most {MAX_USER_OBJECTS}"));
     }
-    let mut v = Vec::with_capacity(arr.len());
-    for (i, o) in arr.iter().enumerate() {
-        let (Some(ra_deg), Some(dec_deg)) = (num(o, "ra_deg"), num(o, "dec_deg")) else {
+    let mut v = Vec::with_capacity(raw.len());
+    for (i, o) in raw.into_iter().enumerate() {
+        let (Some(ra_deg), Some(dec_deg)) = (o.ra_deg, o.dec_deg) else {
             return Err(format!("user object {i}: ra_deg and dec_deg are numbers"));
         };
         v.push(UserObject {
-            id: text(o, "id"),
-            name: text(o, "name"),
+            id: o.id,
+            name: o.name,
             ra_deg,
             dec_deg,
-            kind: text(o, "kind"),
-            size_arcmin: num(o, "size_arcmin"),
-            mag: num(o, "mag"),
-            note: text(o, "note"),
+            kind: o.kind,
+            size_arcmin: o.size_arcmin,
+            mag: o.mag,
+            note: o.note,
         });
     }
     let mut seen = std::collections::HashSet::new();
@@ -98,6 +114,16 @@ pub fn parse_user_objects(json: &str) -> Result<Vec<UserObject>, String> {
     Ok(v)
 }
 
+/// Host id to numeric id, for the ids that need a search (see `Scene::with_host_index`).
+#[derive(Clone, Debug, Default)]
+pub struct HostIndex {
+    built: bool,
+    n_dso: usize,
+    n_user: usize,
+    user: std::collections::HashMap<String, u32>,
+    dso: std::collections::HashMap<String, u32>,
+}
+
 /// The list the host is working through: ordered host ids, whether to draw the path between them, and which one is next.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ListState {
@@ -107,22 +133,39 @@ pub struct ListState {
     pub next: Option<usize>,
 }
 impl ListState {
+    /// At most `MAX_LIST_JSON` bytes (checked before parsing), `MAX_LIST` ids of at most 80 characters.
     pub fn parse(json: &str) -> Result<ListState, String> {
-        let v: Value = serde_json::from_str(json).map_err(|e| format!("list: {e}"))?;
-        let ids: Vec<String> = v.get("ids").and_then(Value::as_array).map_or(vec![], |a| {
-            a.iter()
-                .filter_map(|x| x.as_str().map(String::from))
-                .collect()
-        });
-        if ids.len() > MAX_LIST || ids.iter().any(|i| i.len() > 80) {
+        #[derive(Deserialize)]
+        struct Raw {
+            #[serde(default)]
+            ids: Vec<serde_json::Value>,
+            path: Option<serde_json::Value>,
+            next: Option<serde_json::Value>,
+        }
+        crate::limits::check_len("list", json, crate::limits::MAX_LIST_JSON)?;
+        let r: Raw = serde_json::from_str(json).map_err(|e| format!("list: {e}"))?;
+        if r.ids.len() > MAX_LIST {
+            return Err(format!(
+                "list: at most {MAX_LIST} ids of at most 80 characters"
+            ));
+        }
+        let ids: Vec<String> = r
+            .ids
+            .into_iter()
+            .filter_map(|x| match x {
+                serde_json::Value::String(s) => Some(s),
+                _ => None,
+            })
+            .collect();
+        if ids.iter().any(|i| i.len() > 80) {
             return Err(format!(
                 "list: at most {MAX_LIST} ids of at most 80 characters"
             ));
         }
         Ok(ListState {
             ids,
-            path: v.get("path").and_then(Value::as_bool).unwrap_or(false),
-            next: v.get("next").and_then(Value::as_u64).map(|n| n as usize),
+            path: r.path.and_then(|p| p.as_bool()).unwrap_or(false),
+            next: r.next.and_then(|n| n.as_u64()).map(|n| n as usize),
         })
     }
 }
@@ -134,6 +177,30 @@ fn key(s: &str) -> String {
 impl Scene {
     pub fn set_user_objects(&mut self, v: Vec<UserObject>) {
         self.user_objects = v;
+        self.host_index.borrow_mut().built = false;
+    }
+    /// Run `f` on the map of host ids to numeric ids, built once (and again only when the number of objects changes): a list of
+    /// 5,000 ids is resolved on every frame, so each lookup must not scan the catalogue.
+    fn with_host_index<R>(&self, f: impl FnOnce(&HostIndex) -> R) -> R {
+        let mut ix = self.host_index.borrow_mut();
+        if !ix.built || ix.n_dso != self.objects.len() || ix.n_user != self.user_objects.len() {
+            ix.n_dso = self.objects.len();
+            ix.n_user = self.user_objects.len();
+            ix.user.clear();
+            ix.dso.clear();
+            for (i, o) in self.user_objects.iter().enumerate() {
+                ix.user
+                    .entry(o.id.clone())
+                    .or_insert(USER_ID_BASE + i as u32);
+            }
+            for (i, o) in self.objects.iter().enumerate() {
+                if let Some(first) = o.names.first() {
+                    ix.dso.entry(key(first)).or_insert(DSO_ID_BASE + i as u32);
+                }
+            }
+            ix.built = true;
+        }
+        f(&ix)
     }
     fn dso_name(&self, i: usize) -> String {
         self.objects[i].names.first().cloned().unwrap_or_default()
@@ -163,11 +230,7 @@ impl Scene {
     pub fn resolve_host_id(&self, hid: &str) -> Option<u32> {
         if let Some(rest) = hid.strip_prefix("user:") {
             let _ = rest;
-            return self
-                .user_objects
-                .iter()
-                .position(|o| o.id == hid)
-                .map(|i| USER_ID_BASE + i as u32);
+            return self.with_host_index(|ix| ix.user.get(hid).copied());
         }
         if let Some(n) = hid.strip_prefix("star:") {
             let id: u32 = n.parse().ok()?;
@@ -175,11 +238,7 @@ impl Scene {
         }
         if let Some(n) = hid.strip_prefix("dso:") {
             let k = key(n);
-            return self
-                .objects
-                .iter()
-                .position(|o| o.names.first().is_some_and(|f| key(f) == k))
-                .map(|i| DSO_ID_BASE + i as u32);
+            return self.with_host_index(|ix| ix.dso.get(&k).copied());
         }
         if let Some(n) = hid.strip_prefix("body:") {
             return self

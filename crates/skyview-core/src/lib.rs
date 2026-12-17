@@ -13,6 +13,7 @@ pub mod healpix;
 pub mod hips;
 pub mod landscape;
 pub mod layers;
+pub mod limits;
 pub mod pack;
 pub mod packfmt;
 pub mod search;
@@ -77,6 +78,7 @@ pub struct Scene {
     pub con_labels: Vec<ConLabel>,
     /// the host's own objects (ADR 0014)
     pub user_objects: Vec<UserObject>,
+    host_index: std::cell::RefCell<userobjects::HostIndex>,
     /// the all-sky pictures (ADR 0016): the surveys, and which of their tiles the host has loaded, with how visible each is (0 to 1,
     /// the host raises it over a few frames so a finer tile fades in over its parent)
     pub surveys: Vec<Survey>,
@@ -90,7 +92,7 @@ pub struct Scene {
 impl Scene {
     pub fn from_pack(p: &dyn Pack) -> Scene {
         let mut s = p.stars();
-        s.sort_by(|a, b| a.mag.partial_cmp(&b.mag).unwrap().then(a.id.cmp(&b.id)));
+        s.sort_by(|a, b| a.mag.total_cmp(&b.mag).then(a.id.cmp(&b.id)));
         let id_index: HashMap<u32, usize> = s.iter().enumerate().map(|(i, r)| (r.id, i)).collect();
         let segs = p
             .segments()
@@ -116,6 +118,7 @@ impl Scene {
             boundaries: vec![],
             con_labels: vec![],
             user_objects: vec![],
+            host_index: Default::default(),
             surveys: vec![],
             tiles_ready: HashMap::new(),
             tiles_absent: Default::default(),

@@ -130,16 +130,25 @@ impl BinPack {
         let f32at = |o: usize| f32::from_le_bytes(b[o..o + 4].try_into().unwrap());
         let n = u32at(4) as usize;
         let mut o = 8;
-        if b.len() < o + n * 17 + 4 {
+        // checked arithmetic: on wasm32 `n * 17` of a hostile count would wrap and pass the length check
+        let need = n
+            .checked_mul(17)
+            .and_then(|x| x.checked_add(o + 4))
+            .ok_or("truncated")?;
+        if b.len() < need {
             return Err("truncated".into());
         }
         let mut stars = Vec::with_capacity(n);
         for _ in 0..n {
+            let (ra, dec, mag) = (f32at(o + 4), f32at(o + 8), f32at(o + 12));
+            if !(ra.is_finite() && dec.is_finite() && mag.is_finite()) {
+                return Err("a star has a number that is not finite".into());
+            }
             stars.push(StarRec {
                 id: u32at(o),
-                ra: (f32at(o + 4) as f64).to_radians(),
-                dec: (f32at(o + 8) as f64).to_radians(),
-                mag: f32at(o + 12) as f64,
+                ra: (ra as f64).to_radians(),
+                dec: (dec as f64).to_radians(),
+                mag: mag as f64,
                 class: b[o + 16],
                 name: None,
             });
@@ -147,7 +156,10 @@ impl BinPack {
         }
         let m = u32at(o) as usize;
         o += 4;
-        if b.len() < o + m * 8 {
+        if m.checked_mul(8)
+            .and_then(|x| x.checked_add(o))
+            .is_none_or(|need| b.len() < need)
+        {
             return Err("truncated segments".into());
         }
         let segs = (0..m)
