@@ -20,7 +20,7 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0014](0014-user-objects-the-observation-list-and-pick-a-point.md) | User objects, the observation list and pick-a-point: host ids, two layers, `sky-pick` with precession | Accepted |
 | [0015](0015-source-files-are-mirrored-in-a-release-with-pinned-hashes.md) | Source files are mirrored in a public release with pinned hashes; the packer asks it first | Accepted |
 | [0016](0016-continuous-imagery-hips-style-tiles-an-offline-base-map-online-detail-through-a-host-interface.md) | Continuous imagery: HiPS-style tiles, an offline base map (Gaia) with detail regions (DSS2 cutouts), online CDS detail as an advanced option | Accepted |
-| [0017](0017-a-downloadable-pack-is-trusted-only-through-an-authenticated-index.md) | A downloadable pack is trusted only through an authenticated index (a pinned hash list first, a signed index later) | Proposed |
+| [0017](0017-a-downloadable-pack-is-trusted-only-through-an-authenticated-index.md) | A downloadable pack is trusted only through an authenticated index (a pinned hash list first, a signed index later) | Accepted (Option A) |
 | [0018](0018-time-and-bodies-the-host-sets-a-time-the-component-computes-the-sun-moon-and-planets.md) | Time and bodies: the host sets a time, the component computes the Sun, Moon and planets from published series | Accepted |
 | [0019](0019-satellites-and-comets-the-host-feeds-the-elements-the-component-propagates-them.md) | Satellites and comets: the host feeds the elements, the component propagates them (near-Earth SGP4, two-body comets) | Accepted |
 | [0020](0020-the-ground-is-always-level-and-bodies-are-searchable.md) | The ground is always level; the Sun, Moon and planets are searchable | Accepted |
