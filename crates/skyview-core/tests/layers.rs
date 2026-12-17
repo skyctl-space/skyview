@@ -295,6 +295,11 @@ proptest! {
         // the stated rule: a star right under the finger wins over the catalogue object behind it, so the stars layer may turn an
         // object hit into a star hit
         let star_over_object = |h: &Hit| id == "stars" && kind_of_hit(h) == "object";
+        // the planets layer's own marker (the Sun, the Moon, a planet) answers before a star or object under the finger, as the
+        // host's own objects do: so switching it on may turn a star or object hit into a body hit (the Sun and the Moon are in
+        // this layer, and a body is large and tapped on purpose)
+        let body_of_planets = |h: &Option<Hit>| id == "planets" && h.as_ref().is_some_and(|h| h.is_body);
+        prop_assume!(!body_of_planets(&ha) && !body_of_planets(&hb));
         if let Some(h) = ha.as_ref().filter(|h| !star_over_object(h)) {
             if Some(kind_of_hit(h)) != kind_of(id) {
                 prop_assert_eq!(hb.as_ref().map(|x| x.id), Some(h.id), "layer {} changed another layer's hit", id);
@@ -339,4 +344,30 @@ fn milky_way_is_deprecated_and_always_reads_and_writes_the_same_as_allsky() {
     assert_eq!((l.milky_way, l.allsky), (true, true));
     let l = Layers::from_json(r#"{"milky_way": false}"#).unwrap();
     assert!(!l.allsky, "the old id switches the picture");
+}
+
+/// The case the property test found (mask 11310847, planets toggled, tap at 153.0, 132.5): the Sun's marker is 19 px away and a
+/// star is under the finger. With `planets` off the star answers; with it on the body answers (a body wins within the tap radius).
+#[test]
+fn the_planets_layer_marker_answers_before_a_star_under_the_finger() {
+    let scene = Scene::synthetic_rich();
+    let mut l = none();
+    for (i, d) in LAYER_DEFS.iter().enumerate() {
+        l.set(d.id, 11310847u32 >> i & 1 == 1);
+    }
+    l.set("landscape", false);
+    let mut hit = |on: bool| {
+        l.set("planets", on);
+        hit_test(
+            &scene,
+            &dl_of(&scene, l.clone()),
+            153.01479699936885,
+            132.4908427213635,
+            22.0,
+        )
+        .unwrap()
+    };
+    assert!(hit(true).is_body);
+    let off = hit(false);
+    assert!(!off.is_body && off.id == 27701);
 }

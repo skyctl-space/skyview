@@ -100,6 +100,9 @@ test('the mount crosshair is draggable and "Go to here" shows the RA and Dec', a
   await page.click('#tab-mount');
   await settled(page);
   const before = (await demo(page)).mount;
+  // the mount is wherever the clock puts it: bring it to the middle, so the crosshair is on the map at any hour
+  await page.evaluate(([ra, dec]) => (document.querySelector('sky-view') as any).setView(ra, dec, 60), [before.ra, before.dec]);
+  await settled(page);
   const xy = await page.evaluate(() => { const sv = document.querySelector('sky-view') as any, r = sv.getBoundingClientRect(), c = sv.getState().crosshair; return { x: r.left + c[0], y: r.top + c[1] }; });
   await page.mouse.move(xy.x, xy.y); await page.mouse.down(); await page.mouse.move(xy.x + 60, xy.y + 40, { steps: 6 }); await page.mouse.up();
   await expect.poll(async () => Math.hypot((await demo(page)).mount.ra - before.ra, (await demo(page)).mount.dec - before.dec)).toBeGreaterThan(0.1);
