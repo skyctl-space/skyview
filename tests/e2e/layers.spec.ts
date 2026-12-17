@@ -31,7 +31,7 @@ test('the catalogue: every layer has a stable id, a default and a group, and the
   const d = await defs(page);
   const st = await layers(page);
   for (const x of d) expect(st, x.id).toHaveProperty(x.id);
-  expect(d.map((x) => x.id)).toEqual(expect.arrayContaining(['imagery', 'stars', 'star_labels', 'constellation_lines', 'constellation_names', 'constellation_boundaries', 'deep_sky_objects', 'deep_sky_labels', 'planets', 'satellites', 'comets', 'milky_way', 'meridian', 'equator', 'ecliptic', 'grid_equatorial', 'grid_altaz', 'horizon', 'horizon_fill', 'cardinals', 'fov', 'fov_compass', 'mount_crosshair', 'selection']));
+  expect(d.map((x) => x.id)).toEqual(expect.arrayContaining(['allsky', 'stars', 'star_labels', 'constellation_lines', 'constellation_names', 'constellation_boundaries', 'deep_sky_objects', 'deep_sky_labels', 'planets', 'satellites', 'comets', 'milky_way', 'meridian', 'equator', 'ecliptic', 'grid_equatorial', 'grid_altaz', 'horizon', 'horizon_fill', 'cardinals', 'fov', 'fov_compass', 'mount_crosshair', 'selection']));
   expect(st.mag_limit).toBeNull();
   expect(errors).toEqual([]);
 });
@@ -43,7 +43,7 @@ test('the panel: opens from the header button, groups the switches, every switch
   for (const g of ['Sky', 'Lines', 'Overlays']) await expect(page.locator(`#l-groups [role=group][aria-label="${g}"]`)).toBeVisible();
   const boxes = page.locator('#l-groups label.sw');
   const n = await boxes.count();
-  expect(n).toBe((await defs(page)).length);
+  expect(n).toBe((await defs(page)).filter((d) => d.id !== 'imagery').length);   // the raw cutouts layer has no switch in the demo (ADR 0016)
   for (let i = 0; i < n; i++) {
     const b = (await boxes.nth(i).boundingBox())!;
     expect(b.height, `switch ${i} is a 44 px target`).toBeGreaterThanOrEqual(43.5);
@@ -76,9 +76,9 @@ test('Sky group: stars, constellations, objects, labels switch the drawing and t
   expect((await layers(page)).planets).toBe(false);
   // layers that need data the pack does not have are disabled and say so
   for (const id of ['satellites', 'comets', 'milky_way']) await expect(sw(page, id)).toBeDisabled();
-  // the pictures are in the pack now: the switch works and is on
-  await expect(sw(page, 'imagery')).toBeEnabled();
-  await expect(sw(page, 'imagery')).toBeChecked();
+  // the all-sky pictures are in the pack: the switch works and is on (the raw cutouts layer is gone from the demo, ADR 0016)
+  await expect(sw(page, 'allsky')).toBeEnabled();
+  await expect(sw(page, 'allsky')).toBeChecked();
 });
 
 test('Lines group: equator, ecliptic, meridian, grids, horizon and ground draw when switched on', async ({ page }) => {
@@ -165,7 +165,7 @@ test('the choice is remembered across reloads (by the demo, not the component), 
   expect(r).not.toHaveProperty('a_layer_from_the_future');
   expect(r.meridian).toBe(true);
   // the component itself stores nothing: only the demo's own keys exist (the layers and the picture controls)
-  expect((await page.evaluate(() => Object.keys(localStorage))).sort()).toEqual(['skyview-demo-imagery', 'skyview-demo-layers']);
+  expect((await page.evaluate(() => Object.keys(localStorage))).sort()).toEqual(['skyview-demo-layers']);
 });
 
 test('keyboard: the switches are reachable with Tab and toggle with Space', async ({ page }) => {

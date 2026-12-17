@@ -48,3 +48,10 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 - Pick a point for a Go to or a new object: `el.setPickMode(true)`; listen to `sky-pick` (`ra_deg`/`dec_deg` J2000 and `ra_date_deg`/`dec_date_deg` of the date); `el.setPickMode(false)` clears the crosshair.
 - Both layers are on by default; turn them off with `layers`. The night theme draws them in red only.
 - Not stored anywhere: if the person's objects must survive a reload, the host keeps them (SkyCtl keeps them in its own storage).
+
+## All-sky pictures (tiles)
+
+- The pack's own tile files (role `tiles`) are loaded after the first frame; attribute `no-images` leaves them out. The event `sky-tiles` fires when they have all been read.
+- `element.addSurvey({id: 1..255, order_min, order_max, tile_w}, source)` adds a survey whose tiles the **host** fetches: `source(order, npix)` returns a promise of an `ImageBitmap`, a `Blob`, bytes or `null` (the tile does not exist; throw for a network error). `removeSurvey(id)` takes it away. The component has no fetch code for tiles, keeps no tile in storage, asks at most 6 at a time and never the same one twice at once.
+- A host that fetches from a server (the demo does, by default and with an off switch, from the CDS in Strasbourg) owns the politeness (limits, cache, credit) and tells its visitor who sees the requests.
+- `element.tileStats` gives `{ready, fading, memory_bytes, drawn}`. The layer id is `allsky`.

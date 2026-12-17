@@ -118,6 +118,20 @@ fn with_user_objects(mut scene: Scene, v: &View) -> Scene {
         note: String::new(),
     };
     scene.set_user_objects(vec![mk(1, 0.0, 0.0), mk(2, 2.0, 1.0), mk(3, -3.0, 1.5)]);
+    // a coarse all-sky survey, ready, so the `allsky` layer has tiles to draw (the other layers' pictures are unchanged: tiles are
+    // drawn under them and do not change what the others add)
+    scene.surveys = vec![Survey {
+        id: 0,
+        order_min: 0,
+        order_max: 2,
+        tile_w: 64,
+        overlay: false,
+    }];
+    for o in 0..=2u32 {
+        for p in 0..healpix::npix(o) {
+            scene.tiles_ready.insert((0, o as u8, p as u32), 1.0);
+        }
+    }
     scene
 }
 

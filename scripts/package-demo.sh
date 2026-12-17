@@ -12,8 +12,9 @@ CUTOUTS="${SKYVIEW_CUTOUTS:-.cache/skyview-dss}"   # the DSS2 red cutouts (slow 
 cargo build --release -p skyview-packer
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch --cache "$CACHE"
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch-images --cache "$CACHE" --cutouts "$CUTOUTS"
+"$CARGO_TARGET_DIR/release/skyview-packer" fetch-gaia --cache "$CACHE"
 rm -rf "$OUT"; mkdir -p "$OUT/pkg"
-"$CARGO_TARGET_DIR/release/skyview-packer" build --cache "$CACHE" --cutouts "$CUTOUTS" --out "$OUT/pack" --allow-non-commercial > /dev/null
+"$CARGO_TARGET_DIR/release/skyview-packer" build --cache "$CACHE" --cutouts "$CUTOUTS" --out "$OUT/pack" --allow-non-commercial --no-images --tiles > /dev/null
 cp examples/pkg/skyview_wasm_bg.wasm examples/pkg/skyview_wasm.js examples/pkg/sky-view.js examples/pkg/DejaVuSansMono.ttf examples/pkg/DejaVu-LICENSE.txt "$OUT/pkg/"
 cp LICENSE THIRD_PARTY_LICENSES.md "$OUT/"
 cp demo/index.html demo/demo.css "$OUT/"

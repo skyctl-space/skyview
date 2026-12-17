@@ -193,7 +193,7 @@ $('s-now').onclick = () => { $<HTMLInputElement>('s-time').value = new Date().to
 // The component keeps no state outside the page: THIS demo remembers the choice in localStorage; the component never stores anything.
 const STORE = 'skyview-demo-layers';
 const GROUPS: Record<string, string> = { sky: 'Sky', lines: 'Lines', overlays: 'Overlays' };
-const LABELS: Record<string, string> = { landscape: 'Landscape', imagery: 'Imagery', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
+const LABELS: Record<string, string> = { landscape: 'Landscape', allsky: 'All-sky pictures', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
 let defs: SkyLayerDef[] = [];
 function loadLayers(): SkyLayers {
   try { const o = JSON.parse(localStorage.getItem(STORE) ?? '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
@@ -224,7 +224,7 @@ function buildLayerUI() {
   box.replaceChildren(...Object.entries(GROUPS).map(([g, title]) => {
     const f = document.createElement('div'); f.className = 'group'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', title); f.dataset.group = g;
     const h = document.createElement('h3'); h.textContent = title; f.append(h);
-    for (const d of defs.filter((x) => x.group === g)) {
+    for (const d of defs.filter((x) => x.group === g && x.id !== 'imagery')) {
       const l = document.createElement('label'), c = document.createElement('input'), t = document.createElement('span');
       l.className = 'sw'; l.dataset.later = String(d.later); c.type = 'checkbox'; c.dataset.layer = d.id; c.disabled = d.later; c.setAttribute('aria-label', LABELS[d.id] ?? d.id);
       t.textContent = LABELS[d.id] ?? d.id; l.append(c, t);
@@ -289,18 +289,43 @@ async function loadLandscapes() {
     $('cr-landscapes').replaceChildren(...LS.list.map((l) => { const li = document.createElement('li'), a = document.createElement('a'); a.href = l.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l.name; const t = document.createElement('a'); t.href = `landscapes/${l.license_file}`; t.target = '_blank'; t.rel = 'noopener noreferrer'; t.textContent = l.license_file; li.append(`${l.attribution} [${l.spdx}] `, a, ' ', t); return li; }));
   } catch { /* the demo works without them */ }
 }
-// the pictures: how strong, and whether only the framed targets show; the pack decides whether there are any
-const IMG_KEY = 'skyview-demo-imagery';
-function applyImagery() {
-  const o = { opacity: num('i-opacity'), framing_only: $<HTMLInputElement>('i-framing').checked };
-  sky.imagery = o;
-  try { localStorage.setItem(IMG_KEY, JSON.stringify(o)); } catch { /* nothing to remember */ }
-  const total = sky.images.total;
-  $('i-note').textContent = total ? `${total} pictures in the pack. They appear when you zoom in on an object.` : 'This pack has no pictures.';
+// finer pictures from the CDS, fetched by THIS page (the component never fetches): ON by default, with an off switch, remembered on this
+// device only. Direct from the CDS (alasky.cds.unistra.fr), politely: the browser names itself (no personal detail is sent: no referrer,
+// no credentials), at most 6 requests in flight (the element's cap) and one new request every 40 ms, only the tiles the screen shows,
+// no tile twice (a Cache API cache of at most 1500 tiles, about 60 MB), a coarser tile under a finer one while it loads. Automated test
+// browsers (navigator.webdriver) start with it off, so a test run never asks the CDS.
+const CDS_KEY = 'skyview-demo-cds', CDS_BASE = 'https://alasky.cds.unistra.fr/DSS/DSSColor', CDS_CACHE = 'skyview-cds-tiles-v1', CDS_MAX = 1500;
+let cdsGate = 0;
+async function cdsPoliteWait() {
+  const now = performance.now(), at = Math.max(now, cdsGate);
+  cdsGate = at + 40;
+  if (at > now) await new Promise((r) => setTimeout(r, at - now));
 }
-try { const o = JSON.parse(localStorage.getItem(IMG_KEY) ?? '{}'); if (typeof o.opacity === 'number') $<HTMLInputElement>('i-opacity').value = String(o.opacity); $<HTMLInputElement>('i-framing').checked = o.framing_only === true; } catch { /* defaults */ }
-$('i-opacity').addEventListener('input', applyImagery);
-$('i-framing').onchange = applyImagery;
+async function cdsTile(order: number, npix: number): Promise<Blob | null> {
+  const url = `${CDS_BASE}/Norder${order}/Dir${Math.floor(npix / 10000) * 10000}/Npix${npix}.jpg`;
+  const cache = 'caches' in window ? await caches.open(CDS_CACHE).catch(() => null) : null;
+  const hit = await cache?.match(url);
+  if (hit) return hit.blob();
+  await cdsPoliteWait();
+  const r = await fetch(url, { referrerPolicy: 'no-referrer', credentials: 'omit' });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(`CDS ${r.status}`);
+  if (cache) {
+    await cache.put(url, r.clone()).catch(() => { /* a full disk: no cache, the tile still shows */ });
+    const keys = await cache.keys();
+    for (const k of keys.slice(0, Math.max(0, keys.length - CDS_MAX))) await cache.delete(k);
+  }
+  return r.blob();
+}
+function applyCds() {
+  const on = $<HTMLInputElement>('a-cds').checked;
+  try { localStorage.setItem(CDS_KEY, on ? '1' : '0'); } catch { /* nothing to remember */ }
+  if (on) sky.addSurvey({ id: 1, order_min: 5, order_max: 9, tile_w: 512 }, cdsTile); else sky.removeSurvey(1);
+  $('cr-cds').hidden = false;
+}
+try { const v = localStorage.getItem(CDS_KEY); $<HTMLInputElement>('a-cds').checked = v === null ? !navigator.webdriver : v === '1'; } catch { $<HTMLInputElement>('a-cds').checked = !navigator.webdriver; }
+$('a-cds').onchange = applyCds;
+sky.ready.then(() => { if ($<HTMLInputElement>('a-cds').checked) applyCds(); });
 $('l-all').onclick = () => setLayers(Object.fromEntries(defs.filter((d) => !d.later).map((d) => [d.id, true])));
 $('l-defaults').onclick = () => setLayers({ ...Object.fromEntries(defs.map((d) => [d.id, d.default])), mag_limit: null });
 $('l-mag-auto').onchange = () => setLayers({ mag_limit: $<HTMLInputElement>('l-mag-auto').checked ? null : num('l-mag') });
@@ -322,7 +347,6 @@ sky.addEventListener('sky-pack', (e) => {
   n.hidden = !e.detail.synthetic;
   n.textContent = 'Demo stars are synthetic: not a real sky';
   renderCredits(e.detail);
-  applyImagery();
   document.body.dataset.pack = 'ready';
 });
 // credits: everything comes from the pack's manifest, so a swapped pack shows its own credits with no code change

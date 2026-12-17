@@ -1,0 +1,16 @@
+> **Sent by the owner on 2026-12-16, awaiting a reply.** The text below is what was asked.
+
+# Draft: a question to the CDS (not sent)
+
+To: cds-question@unistra.fr (the CDS helpdesk, as given on https://cds.unistra.fr/about/contact/, read 2026-12-16)
+
+Subject: May resampled tiles of the DSS2 colour HiPS (P/DSS2/color) be bundled in a non-commercial open-source sky pack?
+
+Hello,
+
+We are building skyview, a small open-source (MIT) sky viewer component for amateur astronomy web pages (https://github.com/skyctl-space/skyview). We would like to show the DSS2 colour survey as the all-sky background. Your HiPS `P/DSS2/color` is marked `hips_status = public master clonableOnce`, `hips_license = ODbL-1.0`, `obs_copyright = Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS`.
+
+Could you tell us whether we may include tiles of it in a data pack that we publish (a GitHub release and a web demo), for non-commercial use, with the credit "Image: DSS2 colour, STScI/CDS (CDS HiPS), ODbL-1.0" and the STScI acknowledgement? The tiles would be derived: resampled to 64 x 64 pixels, re-encoded as lossy WebP, in our own file format (not a HiPS tree). If that is not allowed, we will keep fetching tiles live from alasky.cds.unistra.fr in the user's browser, with at most 6 requests in flight, one new request every 40 ms and a browser cache, and a switch to turn it off.
+
+Thank you for the service,
+(the owner's name)

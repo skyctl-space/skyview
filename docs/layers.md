@@ -45,6 +45,7 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 | `selection` | overlays | on | the ring around the selected object | `selection` |
 | `user_objects` | overlays | on | the host's own objects (by name and J2000 coordinates) as diamonds, searchable and selectable; see [User objects and the observation list](#user-objects-and-the-observation-list) | `user_object` |
 | `observation_list` | overlays | on | the host's observation list: numbered rings in order, an optional path and the next target highlighted | `list_marker`, `list_next`, `list_path` |
+| `allsky` | sky | on | the continuous all-sky picture from HiPS tiles (the pack's offline map, finer tiles when the host supplies them), under everything; see [All-sky imagery](#all-sky-imagery) | n/a |
 
 Notes:
 
@@ -76,6 +77,19 @@ The `imagery` layer draws the pack's cutouts (DSS2 red, a separate non-commercia
 - **Decoding** is the host's: the component asks the pack reader for the encoded bytes, decodes them in the browser (`createImageBitmap`, no codec in the wasm), and uploads a texture. The pure core only does the geometry (placement, culling, the fade, hit tests). The CPU raster used for the goldens draws from pixels made in code.
 - **State export.** `getState().images` lists the pictures the last frame drew (`index`, `name`, `alpha`, screen position); absent when none.
 - Attribute `no-images` on the element leaves the picture file out of the download.
+
+## All-sky imagery
+
+The `allsky` layer draws a continuous picture of the sky from HiPS-style tiles ([ADR 0016](adr/0016-continuous-imagery-hips-style-tiles-an-offline-base-map-online-detail-through-a-host-interface.md)), under everything else (stars, lines, labels, cutouts).
+
+- **Tiles.** A survey is a set of HEALPix NESTED pixels of a coarse order, each with a small picture. Each frame the core chooses the order from the pixel scale (a tile pixel is at most 1.25 screen pixels, clamped to the survey), lists the tiles on the screen (a sample grid, nearest the middle first) and draws the ones the host has loaded. A tile is a mesh of 8 to 32 cells a side of points of the continuous HEALPix map, projected exactly, so it is right in the sky and in the horizon view and has no seam with its neighbours.
+- **No hole, no pop.** A tile is drawn over its ready ancestors (coarse first); a new tile fades in over a quarter of a second; a tile edge whose neighbour is not there (the boundary of a sparse region, or a tile still loading) fades out over one mesh cell. Nothing waits for a tile: a failed or slow tile leaves the frame as it was (the host marks a tile that does not exist with `absent`, nothing finer is asked for under it, and retries a failed one after 30 s).
+- **Which tiles to load.** `tiles_wanted` (the host reads it after each frame): the coarsest missing tile of each chain first, then the nearest the middle, at most 24 asked per frame (48 in the core); the element keeps at most 6 requests in flight and asks for no tile twice.
+- **The offline sky.** The pack's tile files (pack-format section 8a) make survey 0: Gaia colour map for the whole sky and the Milky Way regions, the DSS2 detail around the framing targets is survey 2, an *overlay*: luminance tiles with no Gaia pixel, added as light to the base when drawn (the finest ready tile of a place only, never over a finer replacing survey that is sharp there). They are loaded after the first frame.
+- **Overlay surveys.** `overlay: true` in a survey says its pictures are light to add (screened on dark themes, tinted red at night, ink multiplied on the light theme), not pictures that replace the sky.
+- **Themes.** The default theme shows the pictures' own colours (blended over the background); the night theme takes the luminance multiplied into the red tint (green and blue exactly 0, tested); the light theme draws the luminance as ink on the paper.
+- **Texture memory.** The element keeps at most 160 MB of tile textures; the tiles not drawn in the last frame go first, longest unused first, and are asked for again when they are wanted. `element.tileStats` shows `ready`, `fading`, `memory_bytes`, `drawn`.
+- **A host's own survey** (online detail): `element.addSurvey({id, order_min, order_max, tile_w}, source)`; `source(order, npix)` returns an `ImageBitmap`, a `Blob`, bytes, or `null` for a tile that does not exist, and throws on a network error. A survey with `order_min` finer than the screen needs says nothing until the view is sharp enough. The component never fetches.
 
 ## The view: horizon or sky-fixed
 

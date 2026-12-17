@@ -1,0 +1,26 @@
+SKYVIEW SKY PICTURE (ALL-SKY TILES): DATA LICENCE AND CREDIT
+============================================================
+
+This file belongs to the tile files of the skyview data pack (tiles-sky-*.svt). It is NOT part of the MIT licence of the skyview
+code. The code is MIT. These data are not.
+
+Source:     ESA, "The Milky Way in full colour from Gaia's Data Release 4" (Cartesian projection, 16000 x 8000 pixels)
+            https://www.esa.int/media/about-us/directorates/science/gaia/the-milky-way-in-full-colour-from-gaia-s-data-release-4
+Credit:     ESA/Gaia/DPAC
+Licence:    the page (read 2026-12-16) says: "CC BY-SA 3.0 IGO or ESA Standard Licence". The pack uses the first:
+            Creative Commons Attribution-ShareAlike 3.0 IGO (CC BY-SA 3.0 IGO)
+            https://creativecommons.org/licenses/by-sa/3.0/igo/
+ESA's terms for images and videos (https://www.esa.int/terms-and-conditions/terms-and-conditions-for-images-and-videos, read
+2026-12-16, section iv): "Some images or videos available on the ESA Website are licensed under Creative Commons (CC BY-SA 3.0
+IGO) licence." "Such images or videos shall be used in accordance with the terms and conditions of such licence".
+
+CHANGES (the licence asks for a clear statement): skyview reprojected the picture from galactic coordinates (a Cartesian map)
+into HEALPix tiles of the equatorial ICRS frame, resampled it (area averaged) into 64 x 64 pixel tiles, and re-encoded the tiles as
+lossy WebP. Nothing else was added to the tiles of the files marked CC-BY-SA-3.0-IGO in manifest.json.
+
+CREDIT (keep it with the data, and show it where the data are shown)
+    Image: ESA/Gaia/DPAC, CC BY-SA 3.0 IGO. Reprojected and re-encoded by skyview.
+
+The DSS2 detail (tiles-sky-2.svt) contains NO Gaia pixel: it is the plates' luminance alone, under CC BY-NC-SA 4.0 (LICENSE-DATA-images-DSS2.txt). The
+viewer adds it to the Gaia picture when it draws; the two are kept in SEPARATE files on purpose, so the Gaia-only files stay CC BY-SA 3.0 IGO alone. This is
+not legal advice.
