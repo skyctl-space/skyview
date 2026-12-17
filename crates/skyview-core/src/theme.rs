@@ -47,6 +47,9 @@ pub struct Theme {
     pub list_next: Rgb,
     pub list_path: Rgb,
     pub pick: Rgb,
+    /// the satellites' squares and the comets' rings and tails
+    pub satellite: Rgb,
+    pub comet: Rgb,
     /// the label font (the host loads it; the CPU raster uses the pinned font file)
     pub font_family: String,
     /// label size in CSS px before `density`
@@ -103,6 +106,8 @@ impl Default for Theme {
             list_next: h("#ffd23a"),
             list_path: h("#4a8ab0"),
             pick: h("#ff5a9a"),
+            satellite: h("#7fd8ff"),
+            comet: h("#9dffb4"),
             font_family: "SkyviewMono".into(),
             font_px: 9.0,
             density: 1.0,
@@ -144,6 +149,8 @@ impl Theme {
             list_next: [255, 0, 0],
             list_path: [130, 0, 0],
             pick: [255, 0, 0],
+            satellite: [220, 0, 0],
+            comet: [255, 0, 0],
             ..Theme::default()
         }
     }
@@ -169,6 +176,8 @@ impl Theme {
             altaz_grid: [96, 96, 96],
             ground: [40, 40, 40],
             cardinal: [255, 255, 255],
+            satellite: [0, 255, 255],
+            comet: [0, 255, 0],
             font_px: 11.0,
             ..Theme::default()
         }
@@ -196,6 +205,8 @@ impl Theme {
             altaz_grid: h("#cfc3d8"),
             ground: h("#d9d2c0"),
             cardinal: h("#6a4a20"),
+            satellite: h("#0b6a8f"),
+            comet: h("#1b7a3a"),
             ..Theme::default()
         }
     }
@@ -264,6 +275,8 @@ impl Theme {
             self.list_next,
             self.list_path,
             self.pick,
+            self.satellite,
+            self.comet,
         ];
         v.extend(self.star_spectral);
         v

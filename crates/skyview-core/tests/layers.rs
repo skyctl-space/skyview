@@ -134,10 +134,75 @@ fn with_user_objects(mut scene: Scene, v: &View) -> Scene {
     scene
 }
 
+/// Two satellites (the ISS by name, one more) and two comets placed near the middle of the view, written straight into the scene's
+/// moving state (a test fixture: the shared scenes have none, so their goldens stay). The orbits are real ones; only the places are set.
+fn with_moving(mut scene: Scene, v: &View) -> Scene {
+    use skyview_core::{comets::*, satellites::*};
+    let sat = |id: u32, name: &str| {
+        format!(
+            r#"{{"OBJECT_NAME":"{name}","NORAD_CAT_ID":{id},"EPOCH":"2026-12-15T12:00:00.000","MEAN_MOTION":15.5,"ECCENTRICITY":0.0005,"INCLINATION":51.6,"RA_OF_ASC_NODE":100.0,"ARG_OF_PERICENTER":50.0,"MEAN_ANOMALY":10.0,"BSTAR":0.0001}}"#
+        )
+    };
+    let (sats, _) = parse_satellites(&format!(
+        "[{},{}]",
+        sat(25544, "ISS (ZARYA)"),
+        sat(99001, "ANON 1")
+    ))
+    .unwrap();
+    let comet = |d: &str, name: &str, h: f64| {
+        format!(
+            r#"{{"designation":"{d}","name":"{name}","epoch_jd":2461000.5,"perihelion_jd":2461010.5,"q_au":1.2,"e":0.98,"incl_deg":40,"node_deg":10,"peri_deg":20,"h_mag":{h}}}"#
+        )
+    };
+    let (comets, _) = parse_comets(&format!(
+        "[{},{}]",
+        comet("C/2026 A1", "Bright", 6.0),
+        comet("C/2026 B2", "Faint", 14.0)
+    ))
+    .unwrap();
+    let (ra, dec) = v.centre_eq();
+    let f = v.fov_deg();
+    let at = |dra: f64, ddec: f64| {
+        (
+            (ra.to_degrees() + dra * f / 100.0).rem_euclid(360.0),
+            dec.to_degrees() + ddec * f / 100.0,
+        )
+    };
+    scene.set_satellites(sats);
+    scene.set_comets(comets);
+    for (i, e) in scene.moving.sats.iter_mut().enumerate() {
+        let (r, d) = at(8.0 + i as f64 * 8.0, -5.0);
+        e.look = Some(Look {
+            ra_deg: r,
+            dec_deg: d,
+            alt_deg: 20.0,
+            az_deg: 180.0,
+            range_km: 600.0,
+            sunlit: true,
+            visible_pass: true,
+        });
+    }
+    for (i, e) in scene.moving.comets.iter_mut().enumerate() {
+        let (r, d) = at(-8.0 - i as f64 * 9.0, 5.0);
+        e.state = Some(CometState {
+            ra_deg: r,
+            dec_deg: d,
+            r_au: 1.5,
+            delta_au: 1.0,
+            mag: e.el.h_mag,
+            tail_ra_deg: Some(r + 1.0),
+            tail_dec_deg: Some(d + 1.0),
+        });
+    }
+    scene.moving.time_ms = Some(1_797_000_000_000.0);
+    scene
+}
+
 #[test]
 fn every_layer_draws_when_on_and_disappears_when_off() {
     let scene = Scene::synthetic_imagery();
     let scene = with_user_objects(scene, &Scene::synthetic_imagery().imagery_view());
+    let scene = with_moving(scene, &Scene::synthetic_imagery().imagery_view());
     for d in LAYER_DEFS {
         let im = false;
         let base = sig(&dl_of_view(&scene, none(), im));
@@ -179,12 +244,18 @@ fn kind_of(layer: &str) -> Option<&'static str> {
         "planets" => Some("body"),
         "deep_sky_objects" => Some("object"),
         "user_objects" => Some("user"),
+        "satellites" => Some("satellite"),
+        "comets" => Some("comet"),
         _ => None,
     }
 }
 fn kind_of_hit(h: &Hit) -> &'static str {
     if h.is_body {
         "body"
+    } else if h.id >= COMET_ID_BASE {
+        "comet"
+    } else if h.id >= SAT_ID_BASE {
+        "satellite"
     } else if h.id >= USER_ID_BASE {
         "user"
     } else if h.id >= DSO_ID_BASE {
@@ -202,6 +273,7 @@ proptest! {
     fn toggling_a_layer_never_changes_the_hit_of_the_others(mask in 0u32..(1 << 27), which in 0usize..27, px in 0.0f64..320.0, py in 0.0f64..240.0) {
         let scene = Scene::synthetic_rich();
         let scene = with_user_objects(scene, &Scene::synthetic_rich().fixture_view());
+        let scene = with_moving(scene, &Scene::synthetic_rich().fixture_view());
         let mut l = none();
         for (i, d) in LAYER_DEFS.iter().enumerate() {
             l.set(d.id, mask >> i & 1 == 1);
@@ -210,6 +282,8 @@ proptest! {
         // the one stated exception: the landscape takes the taps on the ground (tests/landscape.rs), so it is left out here
         // and the host's own objects, which sit on top of a star or object under the same marker on purpose (tests/userobjects.rs)
         prop_assume!(id != "user_objects");
+        // the same for a satellite or comet marker the host asked to see (the deterministic test is in tests/moving.rs)
+        prop_assume!(id != "satellites" && id != "comets");
         prop_assume!(id != "landscape");
         l.set("landscape", false);
         let mut a = l.clone();

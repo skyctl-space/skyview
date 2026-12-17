@@ -146,6 +146,16 @@
       <option value="contrast">High contrast</option>
     </select>
   </label>
+  <fieldset class="movingbox" data-testid="moving-box">
+    <legend>Satellites and comets</legend>
+    <p class="muted">Your own element files; nothing is downloaded and nothing is bundled (elements go stale in days). Satellites need the time and place of the Site tab. Switch the layers on in Layers.</p>
+    <div class="row">
+      <label class="btn filebtn">Load satellites (OMM JSON)<input type="file" id="sat-file" accept="application/json,.json" data-testid="sat-file" hidden></label>
+      <label class="btn filebtn">Load comets (JSON)<input type="file" id="com-file" accept="application/json,.json" data-testid="com-file" hidden></label>
+    </div>
+    <label class="sw"><input type="checkbox" id="sat-all" data-testid="sat-all"> Show satellites below the horizon too</label>
+    <p id="mv-msg" class="muted status" role="status" data-testid="mv-msg">Satellites: OMM JSON as CelesTrak and Space-Track give it. Comets: the elements format of docs/api.md.</p>
+  </fieldset>
   <p class="muted"><button id="d-credits" type="button" class="linklike">About, credits and data licences</button></p>
 </section>
 

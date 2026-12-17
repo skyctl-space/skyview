@@ -74,8 +74,8 @@ test('Sky group: stars, constellations, objects, labels switch the drawing and t
   await expect.poll(() => n('labels')).toBe(0);
   await sw(page, 'planets').uncheck();
   expect((await layers(page)).planets).toBe(false);
-  // layers that need data the pack does not have are disabled and say so
-  for (const id of ['satellites', 'comets']) await expect(sw(page, id)).toBeDisabled();
+  // satellites and comets draw what the host feeds (tests/e2e/moving.spec.ts); they are off by default and no longer "later"
+  for (const id of ['satellites', 'comets']) { await expect(sw(page, id)).toBeEnabled(); expect((await defs(page)).find((x) => x.id === id)!.later).toBe(false); }
   // `milky_way` is deprecated: not offered to a person, but still an id that follows allsky (ADR 0010)
   await expect(sw(page, 'milky_way')).toHaveCount(0);
   // the all-sky pictures are in the pack: the switch works and is on (the raw cutouts layer is gone from the demo, ADR 0016)

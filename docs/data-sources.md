@@ -25,6 +25,17 @@ Two panoramas in `demo/landscapes/` for the demo's Landscape control; the compon
 
 Quoted from polyhaven.com/license (read 2026-12-16): "Our assets are all licensed as CC0, which is effectively Public Domain even in jurisdictions that do not support the Public Domain." and "You can redistribute them, share them around, include them when sharing your own work, or even in a product you sell." and "You do not need to give credit or attribution when using them (although it is appreciated)." The originals came from the documented API (`api.polyhaven.com`, an identifying User-Agent, one file at a time); the site's terms forbid scraping. The credit is given although CC0 does not require it, and the files say they are modified (`tools/landscapes/build.py`: a band of 90 degrees around the horizon, scaled, the sky faded out above 4 degrees of altitude, lossy WebP with alpha at quality 80). Sizes: 483,034 and 89,930 bytes, 573 KB together. Not chosen: ESO and NASA/JPL panoramas (not needed for the demo), Unsplash and Pexels (their terms do not allow redistribution in a pack).
 
+### Orbital elements (not in the pack, not bundled)
+
+The satellite and comet layers draw what the **host** feeds ([integration](integration.md#feeding-satellites-and-comets)); skyview ships and fetches no element data, and the demo bundles none (it has a file chooser for the person's own files). Reasons, as read on 2026-12-17:
+
+| Source | Licence or terms (as stated) | Decision |
+|---|---|---|
+| CelesTrak GP data (OMM, TLE), celestrak.org | the usage policy (celestrak.org/usage-policy.php, updated 2026 Nov 16) asks applications to download only the data they need, once per update (every 2 hours for the GP data), to prefer compressed responses; **it states no licence for redistributing a copy** | not bundled: no redistribution grant was found, and an element set is stale in days; a host fetches by its own policy |
+| Space-Track (18th/19th Space Defense Squadron) | an account and user agreement are required | not used |
+| Minor Planet Center comet elements (`CometEls.txt`) | the MPC's terms for automated download and redistribution were **not checked**; an automated request from this project was refused earlier (HTTP 403) | not bundled; a host reads the terms first |
+| The SGP4 verification set (AIAA 2006-6753, D. Vallado, CelesTrak) | published with the paper to let others check their implementations | **22 rows of numbers** (no source code) are in `crates/skyview-core/tests/data/sgp4-verification.txt` with the paper cited at the top of the file |
+
 ## Excluded
 
 | Source | Licence as read | Decision |

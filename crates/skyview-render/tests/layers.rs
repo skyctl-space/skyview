@@ -57,6 +57,66 @@ fn each_layer_draws_and_disappears() {
         note: String::new(),
     };
     scene.set_user_objects(vec![mk(1, 0.0, 0.0), mk(2, 2.0, 1.0), mk(3, -3.0, 1.5)]);
+    // two satellites and two comets, written straight into the moving state (the orbits are real, the places are set by hand)
+    {
+        use skyview_core::{comets::*, satellites::*};
+        let sat = |id: u32, name: &str| {
+            format!(
+                r#"{{"OBJECT_NAME":"{name}","NORAD_CAT_ID":{id},"EPOCH":"2026-12-15T12:00:00.000","MEAN_MOTION":15.5,"ECCENTRICITY":0.0005,"INCLINATION":51.6,"RA_OF_ASC_NODE":100.0,"ARG_OF_PERICENTER":50.0,"MEAN_ANOMALY":10.0,"BSTAR":0.0001}}"#
+            )
+        };
+        scene.set_satellites(
+            parse_satellites(&format!(
+                "[{},{}]",
+                sat(25544, "ISS (ZARYA)"),
+                sat(99001, "ANON 1")
+            ))
+            .unwrap()
+            .0,
+        );
+        let comet = |d: &str, name: &str, h: f64| {
+            format!(
+                r#"{{"designation":"{d}","name":"{name}","epoch_jd":2461000.5,"perihelion_jd":2461010.5,"q_au":1.2,"e":0.98,"incl_deg":40,"node_deg":10,"peri_deg":20,"h_mag":{h}}}"#
+            )
+        };
+        scene.set_comets(
+            parse_comets(&format!(
+                "[{},{}]",
+                comet("C/2026 A1", "Bright", 6.0),
+                comet("C/2026 B2", "Faint", 14.0)
+            ))
+            .unwrap()
+            .0,
+        );
+        let f = scene.imagery_view().fov_deg();
+        for (i, e) in scene.moving.sats.iter_mut().enumerate() {
+            e.look = Some(Look {
+                ra_deg: ra.to_degrees() + f * (0.08 + 0.08 * i as f64),
+                dec_deg: dec.to_degrees() - f * 0.05,
+                alt_deg: 20.0,
+                az_deg: 180.0,
+                range_km: 600.0,
+                sunlit: true,
+                visible_pass: true,
+            });
+        }
+        for (i, e) in scene.moving.comets.iter_mut().enumerate() {
+            let (r, d) = (
+                ra.to_degrees() - f * (0.08 + 0.09 * i as f64),
+                dec.to_degrees() + f * 0.05,
+            );
+            e.state = Some(CometState {
+                ra_deg: r,
+                dec_deg: d,
+                r_au: 1.5,
+                delta_au: 1.0,
+                mag: e.el.h_mag,
+                tail_ra_deg: Some(r + 1.0),
+                tail_dec_deg: Some(d + 1.0),
+            });
+        }
+        scene.moving.time_ms = Some(1_797_000_000_000.0);
+    }
     scene.surveys = vec![Survey {
         id: 0,
         order_min: 0,

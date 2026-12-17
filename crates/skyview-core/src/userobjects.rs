@@ -207,6 +207,9 @@ impl Scene {
     }
     /// The stable host id of a numeric draw-list id.
     pub fn host_id(&self, id: u32) -> Option<String> {
+        if id >= crate::moving::SAT_ID_BASE {
+            return self.moving_host_id(id);
+        }
         if id >= USER_ID_BASE {
             return self
                 .user_objects
@@ -228,6 +231,9 @@ impl Scene {
     }
     /// The numeric id of a host id (None when it is unknown now: an object of a pack that is not loaded, a deleted user object).
     pub fn resolve_host_id(&self, hid: &str) -> Option<u32> {
+        if hid.starts_with("sat:") || hid.starts_with("comet:") {
+            return self.resolve_moving_host_id(hid);
+        }
         if let Some(rest) = hid.strip_prefix("user:") {
             let _ = rest;
             return self.with_host_index(|ix| ix.user.get(hid).copied());
@@ -252,6 +258,10 @@ impl Scene {
     /// J2000 (ra, dec) in radians of a host id.
     pub fn position_of_host_id(&self, hid: &str) -> Option<(f64, f64)> {
         let id = self.resolve_host_id(hid)?;
+        if id >= crate::moving::SAT_ID_BASE {
+            let (ra, dec) = self.moving_position(id)?;
+            return Some((ra.to_radians(), dec.to_radians()));
+        }
         if id >= USER_ID_BASE {
             let o = &self.user_objects[(id - USER_ID_BASE) as usize];
             return Some((o.ra_deg.to_radians(), o.dec_deg.to_radians()));

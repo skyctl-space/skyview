@@ -6,7 +6,7 @@ export interface SkyTheme {
   background?: Rgb; star_mode?: 'mono' | 'spectral'; star_mono?: Rgb; star_spectral?: Rgb[];
   constellation_line?: Rgb; constellation_alpha?: number; label?: Rgb; horizon?: Rgb; grid?: Rgb;
   fov?: Rgb; crosshair?: Rgb; selection?: Rgb; body?: Rgb; object?: Rgb; boundary?: Rgb;
-  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb; landscape_tint?: Rgb; image_tint?: Rgb; image_ink?: boolean; image_mono?: boolean; landscape_mono?: boolean;
+  meridian?: Rgb; equator?: Rgb; ecliptic?: Rgb; altaz_grid?: Rgb; ground?: Rgb; cardinal?: Rgb; landscape_tint?: Rgb; image_tint?: Rgb; image_ink?: boolean; image_mono?: boolean; landscape_mono?: boolean; satellite?: Rgb; comet?: Rgb;
   font_family?: string; font_px?: number; density?: number;
 }
 /** opacity 0..1, brightness -1..1 (added after the contrast), contrast 0..4 (around 0.5), framing_only: only the picture of the selected object and the one under the mount */
@@ -15,9 +15,9 @@ export interface SkyLandscape { north_offset_deg?: number; level_deg?: number; t
 /** Layer ids are a contract (docs/layers.md): only ever added. Unknown ids are ignored. */
 export interface SkyLayers { stars?: boolean; star_labels?: boolean; constellation_lines?: boolean; constellation_names?: boolean; constellation_boundaries?: boolean; deep_sky_objects?: boolean; deep_sky_labels?: boolean; planets?: boolean; satellites?: boolean; comets?: boolean; milky_way?: boolean; meridian?: boolean; equator?: boolean; ecliptic?: boolean; grid_equatorial?: boolean; grid_altaz?: boolean; horizon?: boolean; horizon_fill?: boolean; landscape?: boolean; cardinals?: boolean; fov?: boolean; fov_compass?: boolean; mount_crosshair?: boolean; selection?: boolean; /** limiting magnitude of the stars, null for automatic */ mag_limit?: number | null }
 export interface SkyLayerDef { id: string; default: boolean; group: 'sky' | 'lines' | 'overlays'; /** true while the layer draws nothing yet */ later: boolean; /** kept for old hosts: do not offer it to a person (`milky_way` is `allsky`) */ deprecated?: boolean; doc: string }
-export interface SkySearchHit { id: number; kind: 'star' | 'object' | 'constellation'; matched: string; label: string; ra_deg: number; dec_deg: number }
+export interface SkySearchHit { id: number; kind: 'star' | 'object' | 'constellation' | 'user' | 'satellite' | 'comet'; matched: string; label: string; ra_deg: number; dec_deg: number }
 /** names are in the pack's order (primary id first); type_code is the pack's object type (docs/pack-format.md) */
-export interface SkyInfo { id: number; kind: 'star' | 'object' | 'constellation'; names: string[]; mag?: number | null; class?: number; type_code?: number; major_arcmin?: number | null; minor_arcmin?: number | null; pa_deg?: number | null; constellation?: string | null; ra_deg: number; dec_deg: number }
+export interface SkyInfo { id: number; kind: 'star' | 'object' | 'constellation' | 'user' | 'satellite' | 'comet'; names: string[]; mag?: number | null; class?: number; type_code?: number; major_arcmin?: number | null; minor_arcmin?: number | null; pa_deg?: number | null; constellation?: string | null; ra_deg: number; dec_deg: number; /** satellites and comets: `sat:<NORAD>` or `comet:<designation>` */ host_id?: string; /** satellites and comets: the element epoch (ISO, UTC), its age in days at the component's time and whether it is stale (more than 14 days either way); null without a time */ epoch?: string; age_days?: number | null; stale?: boolean | null; /** satellites: NORAD number, altitude and azimuth, range (km), in sunlight, a pass a person can see (dark sky, lit satellite); null when not placed */ norad_id?: number; alt_deg?: number | null; az_deg?: number | null; range_km?: number | null; sunlit?: boolean | null; visible_pass?: boolean | null; /** comets: estimated total magnitude, distances from the Sun and the Earth in AU */ r_au?: number | null; delta_au?: number | null }
 export interface SkyPackInfo { notice: string; pack_version: string; generated: string; synthetic: boolean; stars: number; objects: number; constellations: number; sources: { id: string; name: string; spdx: string; attribution: string; url: string; non_commercial: boolean }[]; files: { path: string; role: string; bytes: number; spdx: string; synthetic: boolean }[] }
 export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | 'sun'; ra_deg: number; dec_deg: number; size_deg: number; phase?: number; limb_deg?: number }
 /** tap and long press: `id` is a star id, or 1_000_000 + body id, or null for empty sky (ra/dec are then the sky point under the finger) */
@@ -71,6 +71,12 @@ export class SkyViewElement extends HTMLElement {
   /** 'horizon': the zenith is up, the ground stays level, a drag turns the azimuth and changes the altitude (held between -10 and 89.99 degrees); 'sky' (default): the chart, north up. The same place stays in view. Needs setSite. */
   viewMode: 'horizon' | 'sky';
   setViewAltAz(altDeg: number, azDeg: number, fovDeg: number): void;
+  /** The host's satellites as OMM JSON (array or its text); replaces the previous ones; throws on a bad input; see `SkyOmm`. */
+  setSatellites(list: SkyOmm[] | string): SkyFeedReport & { skipped_deep_space: number };
+  /** The host's comets (array or its text); replaces the previous ones; throws on a bad input; see `SkyCometElements`. */
+  setComets(list: SkyCometElements[] | string): SkyFeedReport & { skipped_hyperbolic: number };
+  /** Draw the satellites below the horizon too (default false). */
+  showAllSatellites: boolean;
   /** The host's own objects (J2000), replacing the previous ones; throws on a bad one. */
   setUserObjects(list: SkyUserObject[]): void;
   /** Add a survey of HiPS-style tiles; `source(order, npix)` resolves to an ImageBitmap, Blob, bytes or null. Ids 1..255 (0 is the pack's). */
@@ -113,3 +119,9 @@ declare global { interface HTMLElementTagNameMap { 'sky-view': SkyViewElement } 
 export interface SkyUserObject { id: string; name: string; ra_deg: number; dec_deg: number; kind?: string; size_arcmin?: number; mag?: number; note?: string }
 /** The point `sky-pick` reports in pick mode (`setPickMode`): J2000 and of-date coordinates and the screen position. Not an object: see `SkyPick`. */
 export interface SkyPickPoint { ra_deg: number; dec_deg: number; ra_date_deg: number; dec_date_deg: number; x: number; y: number }
+
+/** One satellite as OMM JSON (CelesTrak or Space-Track `FORMAT=json`); other keys are ignored. Epoch is UTC. Near-Earth orbits only (period under 225 minutes). */
+export interface SkyOmm { OBJECT_NAME?: string; NORAD_CAT_ID: number; EPOCH: string; MEAN_MOTION: number; ECCENTRICITY: number; INCLINATION: number; RA_OF_ASC_NODE: number; ARG_OF_PERICENTER: number; MEAN_ANOMALY: number; BSTAR: number }
+/** One comet: heliocentric elements, angles of ecliptic and equinox J2000, perihelion_jd in TT; `k` defaults to 10. */
+export interface SkyCometElements { designation: string; name?: string; epoch_jd: number; perihelion_jd: number; q_au: number; e: number; incl_deg: number; node_deg: number; peri_deg: number; h_mag: number; k?: number }
+export interface SkyFeedReport { accepted: number }

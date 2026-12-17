@@ -17,6 +17,7 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 | The view | `viewMode = 'horizon'` (the ground stays level) or `'sky'`; `setView`, `setViewAltAz` | done |
 | Typed coordinates | `SkyViewElement.parseCoord('ra'\|'dec'\|'deg', text)` and `formatCoord`: the host's forms use the same parser ([coordinates](coordinates.md)) | done |
 | User objects, an observation list, pick-a-point | `setUserObjects`, `setList`, `setPickMode`, host ids; see below | done |
+| Satellites and comets | `setSatellites` (OMM JSON), `setComets` (elements JSON), `showAllSatellites`; the host fetches and refreshes the elements; see [Feeding satellites and comets](#feeding-satellites-and-comets) | done |
 
 ## The component emits
 
@@ -49,6 +50,25 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 - Pick a point for a Go to or a new object: `el.setPickMode(true)`; listen to `sky-pick` (`ra_deg`/`dec_deg` J2000 and `ra_date_deg`/`dec_date_deg` of the date); `el.setPickMode(false)` clears the crosshair.
 - Both layers are on by default; turn them off with `layers`. The night theme draws them in red only.
 - Not stored anywhere: if the person's objects must survive a reload, the host keeps them (SkyCtl keeps them in its own storage).
+
+## Feeding satellites and comets
+
+The component never fetches orbital elements (it makes no request at all, and the demo bundles none: the data licences are unclear for redistribution and the data is old in days). The host gets them, checks its own size limits, and hands them over; the component validates them again.
+
+```js
+const sky = document.querySelector('sky-view');
+sky.setPlace(48.1, 11.6); sky.now();                  // satellites need a place and a time, comets a time
+const r = sky.setSatellites(omm);                     // an array of OMM objects (or its text); returns {accepted, skipped_deep_space}
+sky.setComets(comets);                                // {accepted, skipped_hyperbolic}
+sky.layers = { satellites: true, comets: true };      // both are off by default
+sky.showAllSatellites = false;                        // only those above the horizon
+```
+
+- **Satellites: OMM JSON.** `https://celestrak.org/NORAD/elements/gp.php?GROUP=stations&FORMAT=json` (the space stations), `?CATNR=20580&FORMAT=json` (Hubble), `GROUP=visual` and others give exactly the array `setSatellites` takes; Space-Track's `gp` class with `format/json` does too. The host uses the JSON form because it carries 6-digit catalogue numbers (the TLE text format cannot) and the epoch in a field that needs no century guess.
+- **Be polite and say so.** CelesTrak asks (usage policy, read 2026-12-17) that an application download an element set only when it will use it and not more often than the data changes (every 2 hours for the GP data), ask for compressed responses, and keep a copy. The host owns that: fetch at most once a day or two, store the last good set and its date, and show the age. The component helps with the age: `info(id).epoch`, `age_days` and `stale` (more than 14 days from the time shown).
+- **Comets.** The Minor Planet Center publishes heliocentric elements for comets (the format is described at minorplanetcenter.net/iau/info/CometOrbitFormat.html, fixed-width text, angles of J2000, perihelion time in TT); the host converts a line to `{designation, name, epoch_jd, perihelion_jd, q_au, e, incl_deg, node_deg, peri_deg, h_mag, k}` (the perihelion day to a Julian date, the epoch likewise, `k` from the slope parameter). The terms of the MPC's data for automated download and redistribution have **not** been checked by this project; read them before you fetch.
+- **What comes back.** A report object, or a thrown error that names the object and the rule (`satellite 3: NORAD_CAT_ID must be 1 to 999999999`) with the previous elements kept. A set of 2,000 satellites is the cap; a host should feed the groups it needs (the stations, the visual group), not the whole catalogue.
+- **Not stored, not fetched, not tracked.** The component keeps the last accepted set in memory only, and positions follow `setTime`. Following a satellite with a mount, other satellite types and deep-space orbits are not part of this.
 
 ## All-sky pictures (tiles)
 
