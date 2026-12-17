@@ -20,7 +20,7 @@ The demo is a small plain TypeScript page (`demo/`) over the `<sky-view>` elemen
 scripts/package-demo.sh demo-dist      # builds the wasm, fetches and builds the pack, bundles the page
 ```
 
-`demo-dist/` is a plain folder with relative URLs (`index.html`, `demo.js`, `demo.css`, `pkg/`, `pack/`). Copy it to any static server (a Raspberry Pi with nginx or `python3 -m http.server`); plain HTTP works. The pack is fetched next to the page (`pack-base="pack/"`); the component never talks to the internet.
+`demo-dist/` is a plain folder with relative URLs (`index.html`, `demo.js`, `demo.css`, `pkg/`, `pack/`). Copy it to any static server (GitHub Pages, nginx or `python3 -m http.server`). The pack is fetched next to the page (`pack-base="pack/"`); the component itself never talks to the internet (the demo page can fetch finer sky pictures when the visitor leaves that switch on).
 
 ## Tests
 
