@@ -88,9 +88,13 @@ class Handler(SimpleHTTPRequestHandler):
         super().log_message(fmt, *args)
 
 
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128  # a page asks for many files at once; Python's default of 5 makes macOS reset connections
+
+
 def main():
     port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    srv = ThreadingHTTPServer(("0.0.0.0", port), partial(Handler, directory=EXAMPLES))
+    srv = Server(("0.0.0.0", port), partial(Handler, directory=EXAMPLES))
     print(f"serving {EXAMPLES} on http://0.0.0.0:{port}/  (phone: http://<computer-name>.local:{port}/index.html)\nresults go to {RESULTS}/ ; Ctrl-C stops", flush=True)
     try:
         srv.serve_forever()
