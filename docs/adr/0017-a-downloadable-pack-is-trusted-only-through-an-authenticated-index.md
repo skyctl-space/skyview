@@ -1,6 +1,6 @@
 # 0017. A downloadable pack is trusted only through an authenticated index
 
-- Status: Proposed (the owner decides; nothing is built until then)
+- Status: Accepted, Option A (the owner, 2026-12-17). Option B (a signed, downloaded index) stays a later step, built on A; nothing of either is built yet.
 - Date: 2026-12-16
 
 ## Context
@@ -15,7 +15,7 @@ What that means depends on where a pack comes from:
 
 The threat is a replaced or replayed manifest, not a broken file: a file that differs from its manifest entry is already refused.
 
-## Decision (recommended; the owner has not decided yet)
+## Decision (accepted 2026-12-17: Option A for the first downloadable pack; Option B later, on the same index format)
 
 1. **A downloadable pack is trusted only through an index that the host already trusts.** The reader keeps checking each file against the manifest; the host additionally checks the manifest against the index. The index is one line per pack version: `pack_version`, the sha256 of its `manifest.json`, the total size of its layers (the size cap per layer comes from the index, not from the manifest), and the earliest host version that may use it.
 2. **Option A, the one recommended for the first downloadable pack: the index is a file that ships inside the host's package** (`pack-index.json` in the `.deb`), and a pack is installable only if its manifest hash is in it. Packs then change with host releases, which is the cadence of the data today (a catalogue release a few times a year). It needs no key, no key custody and no signature code; the publisher is, as for T0, whoever merges the pin and tags the host release.
