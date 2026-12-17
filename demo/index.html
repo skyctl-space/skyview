@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark light">
 <title>skyview demo</title>
+<link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
 <link rel="stylesheet" href="demo.css">
 </head>
 <body data-theme="dark">
@@ -124,7 +125,7 @@
       <option value="contrast">High contrast</option>
     </select>
   </label>
-  <p class="muted"><button id="d-credits" type="button" class="linklike">Credits and data licences</button></p>
+  <p class="muted"><button id="d-credits" type="button" class="linklike">About, credits and data licences</button></p>
 </section>
 
 <section class="panel" id="panel-layers" role="dialog" aria-label="Layers" hidden>
@@ -171,7 +172,15 @@
   <p class="muted" id="l-note">Layers marked later need data that the pack does not have yet.</p>
 </section>
 
-<section class="panel" id="panel-credits" role="tabpanel" aria-label="Credits and data licences" hidden>
+<section class="panel" id="panel-credits" role="tabpanel" aria-label="About, credits and data licences" hidden>
+  <div class="about" data-testid="about">
+    <img src="brand/skyctl-mark.svg" width="56" height="56" alt="SkyCtl mark: a telescope on a tripod in an orange disc" data-testid="about-mark">
+    <div>
+      <h2>skyview</h2>
+      <p class="muted">A sky map component for the web, by the SkyCtl project. The code is MIT-licensed and it runs entirely in your browser.</p>
+      <p class="links"><a href="https://github.com/skyctl-space/skyview" target="_blank" rel="noopener noreferrer" data-testid="about-source">Source code</a> <a href="https://github.com/skyctl-space" target="_blank" rel="noopener noreferrer" data-testid="about-org">SkyCtl on GitHub</a></p>
+    </div>
+  </div>
   <h2>Credits and data licences</h2>
   <p id="cr-notice" data-testid="credits-notice"></p>
   <ul id="cr-sources" data-testid="credits-sources"></ul>

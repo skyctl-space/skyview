@@ -66,3 +66,8 @@ a { color:var(--accent); }
 #li-items li[data-next="true"] .nm { color:var(--accent); font-weight:600; }
 #li-items button { min-width:44px; padding:4px 8px; }
 .filebtn { cursor:pointer; color:var(--fg); margin:0; }
+
+.about { display:flex; gap:12px; align-items:center; margin-bottom:8px; }
+.about img { flex:none; width:56px; height:56px; }
+.about h2 { margin:0; }
+.about .links a { margin-right:14px; display:inline-block; min-height:32px; line-height:32px; }
