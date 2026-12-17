@@ -192,3 +192,112 @@ fn an_overlay_is_light_on_top_of_the_base_one_finest_tile_a_place_and_never_over
         "no light is added over a sharp finer picture"
     );
 }
+
+// ---- coverage first (the live demo at 2000 x 1100 showed only a blob of the imagery, cut in tile-shaped steps) ----
+
+fn wide_view(w: f64, h: f64, fov: f64, ra_deg: f64, dec_deg: f64) -> View {
+    let mut v = view(fov);
+    v.resize(w, h);
+    v.set_fov_deg(fov);
+    v.set_centre_eq(ra_deg.to_radians(), dec_deg.to_radians());
+    v
+}
+/// The screen points (a grid) that no drawn tile covers: a point is covered when a drawn tile is the HEALPix pixel that holds it.
+fn uncovered(s: &Scene, v: &View) -> (usize, usize) {
+    let dl = draw(s, v);
+    let drawn: std::collections::HashSet<(u8, u32)> =
+        dl.tiles.iter().map(|t| (t.key.1, t.key.2)).collect();
+    let (mut total, mut bad) = (0, 0);
+    let mut y = 6.0;
+    while y < v.h {
+        let mut x = 6.0;
+        while x < v.w {
+            let (ra, dec) = v.unproject(x, y);
+            if ra.is_finite() && dec.is_finite() {
+                total += 1;
+                let hit = (0..=8u8)
+                    .any(|o| drawn.contains(&(o, healpix::ang2pix(o as u32, ra, dec) as u32)));
+                if !hit {
+                    bad += 1;
+                }
+            }
+            x += 40.0;
+        }
+        y += 40.0;
+    }
+    (bad, total)
+}
+
+#[test]
+fn at_any_wide_field_the_whole_screen_shows_the_base_and_never_a_blob_around_the_middle() {
+    // the base (orders 0 to 2) is ready, nothing finer: every visible point must be drawn, whatever order the field would like
+    let s = scene(7, 2);
+    for (w, h) in [
+        (2000.0, 1100.0),
+        (1440.0, 900.0),
+        (390.0, 844.0),
+        (320.0, 240.0),
+    ] {
+        for fov in [170.0, 140.0, 110.0, 90.0, 60.0, 40.0] {
+            for (ra, dec) in [
+                (0.0, 0.0),
+                (350.0, 60.0),
+                (300.0, 40.0),
+                (83.0, -5.0),
+                (10.0, 85.0),
+            ] {
+                let v = wide_view(w, h, fov, ra, dec);
+                let (bad, total) = uncovered(&s, &v);
+                assert_eq!(
+                    bad, 0,
+                    "{w}x{h} fov {fov} at {ra},{dec}: {bad} of {total} points have no tile"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_pan_sequence_keeps_every_point_covered_and_asks_for_the_coarse_cover_first() {
+    // a finer order is ready only around the first view; the view then pans and zooms in steps: no frame has a gap
+    let mut s = scene(7, 2);
+    let first = wide_view(2000.0, 1100.0, 80.0, 310.0, 50.0);
+    for p in hips::visible(&first, 4, 60) {
+        let mut q = p as u64;
+        for o in (3..=4u32).rev() {
+            s.tiles_ready.insert((0, o as u8, q as u32), 1.0);
+            q >>= 2;
+        }
+        s.tiles_ready.insert((0, 4, p), 1.0);
+    }
+    let mut last_drawn = 0;
+    for (k, (ra, dec, fov)) in [
+        (310.0, 50.0, 80.0),
+        (330.0, 50.0, 80.0),
+        (350.0, 55.0, 100.0),
+        (20.0, 60.0, 120.0),
+        (60.0, 40.0, 150.0),
+        (60.0, 40.0, 60.0),
+        (10.0, 20.0, 45.0),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let v = wide_view(2000.0, 1100.0, fov, ra, dec);
+        let (bad, total) = uncovered(&s, &v);
+        assert_eq!(
+            bad, 0,
+            "step {k} ({ra},{dec},{fov}): {bad} of {total} points have no tile"
+        );
+        let n = draw(&s, &v).tiles.len();
+        assert!(n <= hips::MAX_DRAWN, "step {k}: {n} tiles drawn");
+        last_drawn = n;
+        // what the host is asked for: the coarse cover of the screen before any fine tile
+        let want = hips::missing(&s, &v, 24);
+        assert!(
+            want.windows(2).all(|w| w[0].1 <= w[1].1),
+            "coarse first: {want:?}"
+        );
+    }
+    assert!(last_drawn > 0);
+}

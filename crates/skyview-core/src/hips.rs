@@ -25,8 +25,13 @@ pub struct Survey {
 }
 
 /// Most tiles drawn in a frame and most a frame asks the host for.
-pub const MAX_DRAWN: usize = 192;
+pub const MAX_DRAWN: usize = 420;
 pub const WANT_CAP: usize = 48;
+/// Coverage comes first: the whole screen is covered by tiles of ONE order that is coarse enough to need at most `COVER_CAP` of them,
+/// and the nearest the middle are refined in steps of `TIER_CAP` tiles per finer order. A wide field never shows a blob of detail around
+/// the middle with the rest of the sky bare (it did while the finest order was cut to the nearest tiles).
+pub const COVER_CAP: usize = 128;
+pub const TIER_CAP: usize = 48;
 /// A tile pixel may be this many screen pixels before the next order is wanted (a little blur is fine, and a high order costs).
 pub const SHARPNESS: f64 = 1.25;
 
@@ -134,6 +139,28 @@ pub fn visible(view: &View, order: u32, cap: usize) -> Vec<u32> {
     found.into_iter().map(|f| f.1).collect()
 }
 
+/// The tiles to draw and ask for, as `(rank, order, pixel)`: the cover (every visible tile of the finest order that fits `COVER_CAP`)
+/// first, then, nearest the middle first, the finer tiles the field wants. `rank` is the distance rank within an order.
+pub fn plan(view: &View, order: u32, order_min: u32) -> Vec<(usize, u32, u32)> {
+    let mut cover = visible(view, order, usize::MAX);
+    let mut ob = order;
+    while cover.len() > COVER_CAP && ob > order_min {
+        ob -= 1;
+        cover = visible(view, ob, usize::MAX);
+    }
+    let mut out: Vec<(usize, u32, u32)> =
+        cover.iter().enumerate().map(|(i, &p)| (i, ob, p)).collect();
+    for o in ob + 1..=order {
+        out.extend(
+            visible(view, o, TIER_CAP)
+                .into_iter()
+                .enumerate()
+                .map(|(i, p)| (i, o, p)),
+        );
+    }
+    out
+}
+
 /// The mesh of a tile on the screen, or None when a point of it cannot be projected.
 pub fn mesh(view: &View, order: u32, p: u64, n: u32) -> Option<Vec<[f64; 2]>> {
     let mut out = Vec::with_capacity(((n + 1) * (n + 1)) as usize);
@@ -229,11 +256,11 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
         let mut drawn: HashSet<TileKey> = HashSet::new();
         let mut layer: Vec<TileDraw> = Vec::new();
         let ideal = ideal_order(view, s.tile_w);
-        for (rank, p) in visible(view, order, WANT_CAP * 4).into_iter().enumerate() {
+        for (rank, lo, p) in plan(view, order, s.order_min as u32) {
             // a tile that the host found absent has nothing finer under it: the chain stops above it
-            let mut top = order as i32;
-            for o in s.order_min as u32..=order {
-                let q = (p as u64) >> (2 * (order - o));
+            let mut top = lo as i32;
+            for o in s.order_min as u32..=lo {
+                let q = (p as u64) >> (2 * (lo - o));
                 if scene.tiles_absent.contains(&(s.id, o as u8, q as u32)) {
                     top = o as i32 - 1;
                     break;
@@ -243,7 +270,7 @@ pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
             // chain stops there; a fading tile or one with an open edge needs its parent under it
             let mut o = top;
             while o >= s.order_min as i32 {
-                let q = (p as u64) >> (2 * (order as i32 - o) as u32);
+                let q = (p as u64) >> (2 * (lo as i32 - o) as u32);
                 let key: TileKey = (s.id, o as u8, q as u32);
                 o -= 1;
                 let Some(&a) = scene.tiles_ready.get(&key) else {
@@ -300,9 +327,9 @@ pub fn missing(scene: &Scene, view: &View, cap: usize) -> Vec<TileKey> {
             continue;
         }
         let order = chosen_order(view, s);
-        for (rank, p) in visible(view, order, WANT_CAP * 4).into_iter().enumerate() {
-            for o in s.order_min as u32..=order {
-                let q = (p as u64) >> (2 * (order - o));
+        for (rank, lo, p) in plan(view, order, s.order_min as u32) {
+            for o in s.order_min as u32..=lo {
+                let q = (p as u64) >> (2 * (lo - o));
                 let key: TileKey = (s.id, o as u8, q as u32);
                 if scene.tiles_absent.contains(&key) {
                     break;
