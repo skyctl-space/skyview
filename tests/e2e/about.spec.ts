@@ -9,7 +9,8 @@ test('About shows the SkyCtl mark and two safe links, and the page has the mark 
   await page.getByTestId('credits-open').click();
   const mark = page.getByTestId('about-mark');
   await expect(mark).toBeVisible();
-  expect(await mark.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0)).toBe(true);
+  expect(await mark.evaluate((e) => getComputedStyle(e).maskImage || getComputedStyle(e).webkitMaskImage)).toContain('brand/skyctl-mark.svg');
+  expect((await page.request.get('/brand/skyctl-mark.svg')).ok()).toBe(true);
   for (const id of ['about-source', 'about-org']) {
     const a = page.getByTestId(id);
     await expect(a).toHaveAttribute('href', /^https:\/\/github\.com\/skyctl-space/);

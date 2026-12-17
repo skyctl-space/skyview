@@ -52,35 +52,38 @@
 </section>
 
 <section class="panel" id="panel-lists" role="tabpanel" aria-labelledby="tab-lists" hidden>
-  <h2>My list</h2>
-  <ol id="li-items" data-testid="list-items" aria-label="Observation list"></ol>
-  <p id="li-empty" class="muted" data-testid="list-empty">The list is empty. Select an object and press Add to list, or add your own object below.</p>
-  <label class="sw"><input type="checkbox" id="li-path" data-testid="list-path" checked> Draw the path between the targets</label>
-  <div class="row">
-    <button id="li-export" type="button" data-testid="list-export">Export JSON</button>
-    <label class="btn filebtn">Import JSON<input type="file" id="li-import" accept="application/json,.json" data-testid="list-import" hidden></label>
-    <button id="li-clear" type="button" data-testid="list-clear">Clear the list</button>
+  <div class="lhead">
+    <h2>My list <span id="li-count" class="muted" data-testid="list-count"></span></h2>
+    <label class="sw sm"><input type="checkbox" id="li-path" data-testid="list-path" checked> Path</label>
   </div>
-  <p id="li-msg" class="muted" role="status" data-testid="list-msg"></p>
-  <h3>Add an object</h3>
-  <form id="ob-form" data-testid="object-form" autocomplete="off">
+  <ol id="li-items" data-testid="list-items" aria-label="Observation list"></ol>
+  <p id="li-empty" class="muted" data-testid="list-empty">Empty. Select an object and press Add to list, or add your own.</p>
+  <div class="row tools">
+    <button id="ob-toggle" type="button" class="primary" aria-expanded="false" aria-controls="ob-form" data-testid="object-toggle">Add object</button>
+    <button id="li-export" type="button" data-testid="list-export">Export</button>
+    <label class="btn filebtn">Import<input type="file" id="li-import" accept="application/json,.json" data-testid="list-import" hidden></label>
+    <button id="li-clear" type="button" data-testid="list-clear">Clear</button>
+  </div>
+  <p id="li-msg" class="muted status" role="status" data-testid="list-msg">Kept in this browser only (localStorage); nothing is uploaded. Export to keep a copy.</p>
+  <form id="ob-form" data-testid="object-form" autocomplete="off" hidden>
     <label>Name <input id="ob-name" maxlength="120" required data-testid="object-name"></label>
-    <div class="row">
-      <label>RA <input id="ob-ra" required placeholder="05h35m17s, 5 35 17 or 83.82" inputmode="text" data-testid="object-ra"></label>
+    <div class="two">
+      <label>RA <input id="ob-ra" required placeholder="05h35m17s or 83.82" inputmode="text" data-testid="object-ra"></label>
       <label>Dec <input id="ob-dec" required placeholder="-05 23 28 or -5.39" inputmode="text" data-testid="object-dec"></label>
     </div>
-    <label>A bare RA number is in
-      <select id="ob-unit" data-testid="object-unit"><option value="ra_hours">hours (0 to 24)</option><option value="ra_deg">degrees (0 to 360)</option></select>
-    </label>
-    <label>Note (optional) <input id="ob-note" maxlength="500" data-testid="object-note"></label>
+    <div class="two">
+      <label>A bare RA number is in
+        <select id="ob-unit" data-testid="object-unit"><option value="ra_hours">hours (0 to 24)</option><option value="ra_deg">degrees (0 to 360)</option></select>
+      </label>
+      <label>Note (optional) <input id="ob-note" maxlength="500" data-testid="object-note"></label>
+    </div>
     <div class="row">
-      <button type="submit" data-testid="object-add">Add object</button>
+      <button type="submit" class="primary" data-testid="object-add">Add</button>
       <button type="button" id="ob-pick" data-testid="object-pick" aria-pressed="false">Pick on the map</button>
       <button type="button" id="ob-centre" data-testid="object-centre">Use the map centre</button>
     </div>
+    <p id="ob-msg" class="muted status" role="status" data-testid="object-msg"></p>
   </form>
-  <p id="ob-msg" class="muted" role="status" data-testid="object-msg"></p>
-  <p class="muted">Kept in this browser only (localStorage), nothing is uploaded. Export to keep a copy.</p>
 </section>
 
 <section class="panel" id="panel-field" role="tabpanel" aria-labelledby="tab-field" hidden>
@@ -111,7 +114,7 @@
   </div>
   <label>Time (UTC) <input id="s-time" type="datetime-local" value="2026-12-21T04:00"></label>
   <div class="row"><button id="s-now" type="button">Use the clock now</button><button id="s-geo" type="button" data-testid="geo-button">Use my location</button></div>
-  <p id="s-geo-msg" class="muted" role="status" data-testid="geo-msg">The button asks your browser for your position once. It stays on this page: it is not sent anywhere and not stored unless you tick the box below.</p>
+  <p id="s-geo-msg" class="muted status" role="status" data-testid="geo-msg">The button asks your browser for your position once. It stays on this page: it is not sent anywhere and not stored unless you tick the box below.</p>
   <label class="sw"><input type="checkbox" id="s-remember" data-testid="site-remember"> Remember this place in this browser</label>
   <p class="muted">An example site, not a real place. Local sidereal time: <span id="s-lst" data-testid="lst"></span></p>
 </section>
@@ -174,7 +177,7 @@
 
 <section class="panel" id="panel-credits" role="tabpanel" aria-label="About, credits and data licences" hidden>
   <div class="about" data-testid="about">
-    <img src="brand/skyctl-mark.svg" width="56" height="56" alt="SkyCtl mark: a telescope on a tripod in an orange disc" data-testid="about-mark">
+    <span class="mark" role="img" aria-label="SkyCtl mark: a telescope on a tripod in a disc" data-testid="about-mark"></span>
     <div>
       <h2>skyview</h2>
       <p class="muted">A sky map component for the web, by the SkyCtl project. The code is MIT-licensed and it runs entirely in your browser.</p>

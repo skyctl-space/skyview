@@ -143,8 +143,9 @@ function updateDock() {
   const p = S.tab ? $(`panel-${S.tab}`) : null;
   document.documentElement.style.setProperty('--dock', `calc(var(--bar) + var(--safe-b) + ${p ? p.offsetHeight : 0}px)`);
 }
-new ResizeObserver(updateDock).observe(document.body);
-new ResizeObserver(updateDock).observe(document.querySelector('nav.tabs')!);
+const dockSoon = () => requestAnimationFrame(updateDock);
+new ResizeObserver(dockSoon).observe(document.body);
+new ResizeObserver(dockSoon).observe(document.querySelector('nav.tabs')!);
 function showTab(name: string | null) {
   S.tab = name;
   requestAnimationFrame(updateDock);
@@ -155,7 +156,7 @@ function showTab(name: string | null) {
   layersBtn.setAttribute('aria-expanded', String(name === 'layers'));
   updateDock();
 }
-for (const n of PANELS) new ResizeObserver(updateDock).observe($(`panel-${n}`));
+for (const n of PANELS) new ResizeObserver(dockSoon).observe($(`panel-${n}`));
 for (const n of TABS) $(`tab-${n}`).onclick = () => showTab(S.tab === n ? null : n);
 
 // ---- my objects and my list (kept in this browser's localStorage; the component keeps nothing) ----
@@ -170,23 +171,26 @@ function labelOf(id: string) {
   return LST.labels[id] ?? String(id).slice(String(id).indexOf(':') + 1);
 }
 function msg(id: string, text: string) { $(id).textContent = text; }
+const ico = (d: string) => `<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+const ICON = { up: ico('M5 12l5-5 5 5'), down: ico('M5 8l5 5 5-5'), x: ico('M6 6l8 8M14 6l-8 8') };
 function applyLists() {
   sky.setUserObjects(LST.objects);
   sky.setList({ ids: LST.list, path: LST.path, next: LST.list.length ? Math.min(listNext ?? 0, LST.list.length - 1) : null });
   const ol = $('li-items');
   ol.replaceChildren(...LST.list.map((id, k) => {
-    const li = document.createElement('li'), nm = document.createElement('span'), mk = (t: string, label: string, f: () => void, off = false) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', `${label}: ${labelOf(id)}`); b.disabled = off; b.onclick = f; return b; };
+    const li = document.createElement('li'), nm = document.createElement('span'), mk = (t: string, label: string, f: () => void, off = false) => { const b = document.createElement('button'); b.type = 'button'; if (t.startsWith('<svg')) b.innerHTML = t; else b.textContent = t; b.setAttribute('aria-label', `${label}: ${labelOf(id)}`); b.disabled = off; b.onclick = f; return b; };
     nm.className = 'nm'; nm.textContent = `${k + 1}. ${labelOf(id)}`; nm.title = labelOf(id);
     li.dataset.next = String(k === (listNext ?? 0)); li.dataset.id = id;
     nm.onclick = () => { if (sky.selectHostId(id)) { const p = sky.hostPosition(id); if (p) sky.setView(p[0], p[1], sky.getView().fov_deg); } };
     li.append(nm,
       mk('Next', 'Make next target', () => { listNext = k; applyLists(); }, k === (listNext ?? 0)),
-      mk('\u2191', 'Move up', () => { moveItem(k, -1); }, k === 0),
-      mk('\u2193', 'Move down', () => { moveItem(k, 1); }, k === LST.list.length - 1),
-      mk('\u00d7', 'Remove', () => { LST.list.splice(k, 1); if (listNext != null && listNext >= LST.list.length) listNext = Math.max(0, LST.list.length - 1); persist(); applyLists(); }));
+      mk(ICON.up, 'Move up', () => { moveItem(k, -1); }, k === 0),
+      mk(ICON.down, 'Move down', () => { moveItem(k, 1); }, k === LST.list.length - 1),
+      mk(ICON.x, 'Remove', () => { LST.list.splice(k, 1); if (listNext != null && listNext >= LST.list.length) listNext = Math.max(0, LST.list.length - 1); persist(); applyLists(); }));
     return li;
   }));
   $('li-empty').hidden = LST.list.length > 0;
+  $('li-count').textContent = LST.list.length ? `(${LST.list.length})` : '';
   $<HTMLInputElement>('li-path').checked = LST.path;
 }
 function moveItem(k: number, d: number) {
@@ -235,6 +239,8 @@ async function importFile(f: File) {
 $<HTMLInputElement>('li-import').onchange = (e) => { const el = e.target as HTMLInputElement, f = el.files?.[0]; el.value = ''; if (f) void importFile(f); };
 
 // the form: the same parser as a host's (the bare-number unit is the person's choice, never a guess)
+function openForm(on: boolean) { $('ob-form').hidden = !on; $('ob-toggle').setAttribute('aria-expanded', String(on)); if (on) requestAnimationFrame(() => $<HTMLInputElement>('ob-name').focus({ preventScroll: false })); }
+$('ob-toggle').onclick = () => openForm(!!$('ob-form').hidden);
 const raKind = () => $<HTMLSelectElement>('ob-unit').value as 'ra_hours' | 'ra_deg';
 $('ob-form').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -249,7 +255,7 @@ $('ob-form').addEventListener('submit', async (e) => {
   if (!o) { msg('ob-msg', 'Give the object a name.'); return; }
   LST.objects.push(o); LST.list.push(o.id); persist(); applyLists();
   for (const id of ['ob-name', 'ob-ra', 'ob-dec', 'ob-note']) $<HTMLInputElement>(id).value = '';
-  msg('ob-msg', `Added ${o.name}. It is on the map and at the end of the list.`);
+  msg('ob-msg', ''); msg('li-msg', `Added ${o.name}: on the map and at the end of the list.`); openForm(false);
   sky.setView(o.ra_deg, o.dec_deg, sky.getView().fov_deg);
 });
 let picking = false;
