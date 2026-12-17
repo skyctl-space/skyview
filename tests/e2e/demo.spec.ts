@@ -16,8 +16,11 @@ async function start(page: Page) {
   expect(await page.evaluate(() => document.body.dataset.pack)).toBe('ready');
   return errors;
 }
-/** the map shrinks above an open panel: wait until its size and the picture have settled */
-const settled = (page: Page) => expect.poll(async () => { const a = await page.locator('sky-view').boundingBox(); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); const b = await page.locator('sky-view').boundingBox(); return a!.height === b!.height && (await page.evaluate(() => (document.querySelector('sky-view') as any).wasm.needs_render())) === false; }).toBe(true);
+/** the map shrinks above an open panel: wait until its size is stable and a frame has been drawn at it. Three animation frames: the frame
+ * loop renders anything changed, a ResizeObserver runs after the callbacks of its frame, and the next frame draws at the new size. Do not
+ * wait for `needs_render() === false` here: the offline tiles stream in after the first frame and mark the picture dirty again and again,
+ * for longer than any time limit on a slow software GPU. */
+const settled = (page: Page) => expect.poll(() => page.evaluate(async () => { const sv = document.querySelector('sky-view')!; const h = sv.getBoundingClientRect().height; for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); return sv.getBoundingClientRect().height === h; })).toBe(true);
 const search = async (page: Page, q: string) => { await page.fill('#q', q); await page.locator('#results button').first().waitFor(); };
 
 test('the pack loads (a real sky, no synthetic label), the footer says the data licence, and the page does not scroll', async ({ page }) => {
@@ -102,7 +105,8 @@ test('the mount crosshair is draggable and "Go to here" shows the RA and Dec', a
   const before = (await demo(page)).mount;
   // the mount is wherever the clock puts it: bring it to the middle, so the crosshair is on the map at any hour
   await page.evaluate(([ra, dec]) => (document.querySelector('sky-view') as any).setView(ra, dec, 60), [before.ra, before.dec]);
-  await settled(page);
+  // the crosshair comes from the last drawn frame: wait until that frame has it in the middle of the map as it is now
+  await expect.poll(() => page.evaluate(() => { const sv = document.querySelector('sky-view') as any, r = sv.getBoundingClientRect(), c = sv.getState().crosshair; return c ? Math.hypot(c[0] - r.width / 2, c[1] - r.height / 2) : Infinity; })).toBeLessThan(2);
   const xy = await page.evaluate(() => { const sv = document.querySelector('sky-view') as any, r = sv.getBoundingClientRect(), c = sv.getState().crosshair; return { x: r.left + c[0], y: r.top + c[1] }; });
   await page.mouse.move(xy.x, xy.y); await page.mouse.down(); await page.mouse.move(xy.x + 60, xy.y + 40, { steps: 6 }); await page.mouse.up();
   await expect.poll(async () => Math.hypot((await demo(page)).mount.ra - before.ra, (await demo(page)).mount.dec - before.dec)).toBeGreaterThan(0.1);
