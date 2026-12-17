@@ -112,8 +112,30 @@ pub fn tiles_in(order: u32, ra_deg: f64, dec_deg: f64, radius_deg: f64) -> BTree
 pub fn plan(regions: &[Region], base_order: u32) -> BTreeMap<u32, BTreeMap<u32, Vec<String>>> {
     let mut out: BTreeMap<u32, BTreeMap<u32, Vec<String>>> = BTreeMap::new();
     for r in regions {
+        // the tiles of every order a region has: the circle's own, their ancestors, and then every child of each of those, so that
+        // a coarser tile that has a finer tile under it has ALL its finer tiles (an overlay draws only the finest tile of a place)
+        let mut sets: BTreeMap<u32, std::collections::BTreeSet<u32>> = BTreeMap::new();
         for o in base_order + 1..=r.order {
-            for p in tiles_in(o, r.ra_deg, r.dec_deg, r.radius_deg) {
+            sets.insert(
+                o,
+                tiles_in(o, r.ra_deg, r.dec_deg, r.radius_deg)
+                    .into_iter()
+                    .collect(),
+            );
+        }
+        for o in (base_order + 2..=r.order).rev() {
+            let parents: Vec<u32> = sets[&o].iter().map(|p| p >> 2).collect();
+            sets.get_mut(&(o - 1)).unwrap().extend(parents);
+        }
+        for o in base_order + 1..r.order {
+            let kids: Vec<u32> = sets[&o]
+                .iter()
+                .flat_map(|p| (0..4).map(move |k| p * 4 + k))
+                .collect();
+            sets.get_mut(&(o + 1)).unwrap().extend(kids);
+        }
+        for (o, ps) in sets {
+            for p in ps {
                 let e = out.entry(o).or_default().entry(p).or_default();
                 if !e.contains(&r.id) && e.len() < 3 {
                     e.push(r.id.clone());

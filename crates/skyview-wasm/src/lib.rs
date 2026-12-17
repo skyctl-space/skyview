@@ -457,7 +457,7 @@ impl SkyView {
                 order_min: lo as u8,
                 order_max: hi as u8,
                 tile_w: w as u32,
-                overlay: false,
+                overlay: o.get("overlay").and_then(|x| x.as_bool()).unwrap_or(false),
             });
         }
         self.scene

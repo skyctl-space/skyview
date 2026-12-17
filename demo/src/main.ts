@@ -193,7 +193,7 @@ $('s-now').onclick = () => { $<HTMLInputElement>('s-time').value = new Date().to
 // The component keeps no state outside the page: THIS demo remembers the choice in localStorage; the component never stores anything.
 const STORE = 'skyview-demo-layers';
 const GROUPS: Record<string, string> = { sky: 'Sky', lines: 'Lines', overlays: 'Overlays' };
-const LABELS: Record<string, string> = { landscape: 'Landscape', imagery: 'Imagery', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
+const LABELS: Record<string, string> = { landscape: 'Landscape', allsky: 'All-sky pictures', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
 let defs: SkyLayerDef[] = [];
 function loadLayers(): SkyLayers {
   try { const o = JSON.parse(localStorage.getItem(STORE) ?? '{}'); return o && typeof o === 'object' ? o : {}; } catch { return {}; }
@@ -224,7 +224,7 @@ function buildLayerUI() {
   box.replaceChildren(...Object.entries(GROUPS).map(([g, title]) => {
     const f = document.createElement('div'); f.className = 'group'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', title); f.dataset.group = g;
     const h = document.createElement('h3'); h.textContent = title; f.append(h);
-    for (const d of defs.filter((x) => x.group === g)) {
+    for (const d of defs.filter((x) => x.group === g && x.id !== 'imagery')) {
       const l = document.createElement('label'), c = document.createElement('input'), t = document.createElement('span');
       l.className = 'sw'; l.dataset.later = String(d.later); c.type = 'checkbox'; c.dataset.layer = d.id; c.disabled = d.later; c.setAttribute('aria-label', LABELS[d.id] ?? d.id);
       t.textContent = LABELS[d.id] ?? d.id; l.append(c, t);
@@ -347,7 +347,6 @@ sky.addEventListener('sky-pack', (e) => {
   n.hidden = !e.detail.synthetic;
   n.textContent = 'Demo stars are synthetic: not a real sky';
   renderCredits(e.detail);
-  applyImagery();
   document.body.dataset.pack = 'ready';
 });
 // credits: everything comes from the pack's manifest, so a swapped pack shows its own credits with no code change

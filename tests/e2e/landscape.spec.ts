@@ -91,7 +91,8 @@ test('my own picture: read in the browser, shown, and never sent anywhere', asyn
   await look(page, 180, 5, 60);
   await expect.poll(async () => (await drawn(page))?.textured).toBe(true);
   // nothing went over the network because of the file: no request at all since it was chosen, and certainly no upload
-  expect(requests.filter((r) => !r.includes('/ping'))).toEqual([]);
+  // (the pack's own tile files may still be arriving: they are loaded after the first frame, and are not caused by the file)
+  expect(requests.filter((r) => !r.includes('/ping') && !r.includes('/pack/tiles-'))).toEqual([]);
   expect(requests.some((r) => r.startsWith('POST') || r.startsWith('PUT'))).toBe(false);
   // and the page forgets it on the next load
   await page.reload();

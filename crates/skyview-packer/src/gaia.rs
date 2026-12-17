@@ -102,8 +102,8 @@ pub struct Cut {
 impl Cut {
     /// From the 8-bit grey picture the pack stores (top row first) and its WCS.
     pub fn new(grey: &[u8], side: usize, wcs: Wcs) -> Cut {
-        // the plate's own sky glow and grain are left out: the median is the background of a mostly empty plate (the 20th percentile of
-        // the old imagery layer left the haze in), and only what stands out of it is light to add to the Gaia picture
+        // the plate's own sky glow and grain are left out: the 10th percentile, not the median: a nebula or a galaxy fills much of its
+        // plate, and the median would take its own light for background, and only what stands out of it is light to add to the Gaia picture
         let mut h = [0usize; 256];
         for &v in grey {
             h[v as usize] += 1;
@@ -111,7 +111,7 @@ impl Cut {
         let (mut cum, mut black) = (0usize, 0.0);
         for (v, c) in h.iter().enumerate() {
             cum += c;
-            if cum * 2 > grey.len() {
+            if cum * 10 > grey.len() {
                 black = v as f64 / 255.0;
                 break;
             }
@@ -151,13 +151,13 @@ impl Cut {
         let (dx, dy) = (x / n - 0.5, y / n - 0.5);
         let r = (dx * dx + dy * dy).sqrt() / 0.5;
         let w = (1.0 - ((r - 0.7) / 0.3).clamp(0.0, 1.0)).max(0.0);
-        let w = 0.5 - 0.5 * (std::f64::consts::PI * (1.0 - w)).cos();
+        let w = 0.5 - 0.5 * (std::f64::consts::PI * w).cos();
         Some((t * (1.0 - ty) + b * ty, w))
     }
 }
 
 /// How strongly the red plate's light is stored (the renderer adds it to the base, screened and tinted by the theme).
-pub const DSS_GAIN: f64 = 0.8;
+pub const DSS_GAIN: f64 = 0.7;
 
 /// One tile of `w x w` pixels of order `order` of the Gaia map alone. Rows run along `u`, columns along `v` (see `healpix::pix_point`).
 pub fn tile(g: &Gaia, order: u32, p: u64, w: usize) -> Vec<u8> {
@@ -236,6 +236,9 @@ pub fn dss_tile(cuts: &[Cut], order: u32, p: u64, w: usize) -> Vec<u8> {
             }
             // a soft shoulder so a bright core (the Trapezium, a galaxy's nucleus) keeps its structure instead of one white blot
             let l = (dss / (ss * ss) as f64 * DSS_GAIN).clamp(0.0, 1.0);
+            // the stored 8-bit plates are stretched and saturate in a bright core: a power above 1 keeps the faint nebulosity dim and
+            // the shoulder leaves room for the structure of a core instead of one white disc
+            let l = l.powf(1.8);
             let l = l / (1.0 + 0.6 * l) * 1.6;
             let v = (l.clamp(0.0, 1.0) * 255.0).round() as u8;
             let o = (r * w + c) * 3;
