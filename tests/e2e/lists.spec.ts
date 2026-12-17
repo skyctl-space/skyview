@@ -26,6 +26,7 @@ async function start(page: Page) {
   return errors;
 }
 const add = async (page: Page, name: string, ra: string, dec: string, unit = 'ra_hours') => {
+  if (await page.getByTestId('object-form').isHidden()) await page.getByTestId('object-toggle').click();
   await page.getByTestId('object-name').fill(name);
   await page.getByTestId('object-ra').fill(ra);
   await page.getByTestId('object-dec').fill(dec);
@@ -36,9 +37,9 @@ const add = async (page: Page, name: string, ra: string, dec: string, unit = 'ra
 test('an object added by the form has a uuid id, is on the list, and a bare RA follows the chosen unit', async ({ page }) => {
   const errors = await start(page);
   await add(page, 'Hours one', '5.5', '10');
-  await expect(page.getByTestId('object-msg')).toContainText('Added Hours one');
+  await expect(page.getByTestId('list-msg')).toContainText('Added Hours one');
   await add(page, 'Degrees one', '5.5', '10', 'ra_deg');
-  await expect(page.getByTestId('object-msg')).toContainText('Added Degrees one');
+  await expect(page.getByTestId('list-msg')).toContainText('Added Degrees one');
   const s = await lists(page);
   expect(s.objects.map((o) => o.name)).toEqual(['Hours one', 'Degrees one']);
   expect(s.objects[0].ra_deg).toBeCloseTo(82.5, 6);
@@ -47,6 +48,17 @@ test('an object added by the form has a uuid id, is on the list, and a bare RA f
   expect(s.list).toEqual(s.objects.map((o) => o.id));
   await expect(page.locator('#li-items li')).toHaveCount(2);
   expect(errors).toEqual([]);
+});
+
+test('the Add object form is one tap away, closed until asked, and closes after an add', async ({ page }) => {
+  await start(page);
+  await expect(page.getByTestId('object-form')).toBeHidden();
+  await expect(page.getByTestId('object-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await page.getByTestId('object-toggle').click();
+  await expect(page.getByTestId('object-name')).toBeFocused();
+  await add(page, 'One', '1h', '1');
+  await expect(page.getByTestId('object-form')).toBeHidden();
+  await expect(page.getByTestId('list-count')).toHaveText('(1)');
 });
 
 test('a bad coordinate is refused with the reason and nothing is added', async ({ page }) => {
