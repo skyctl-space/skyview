@@ -1,5 +1,5 @@
 #!/bin/bash
-# Build the demo as a plain folder that any static web server can serve (also from a Raspberry Pi): index.html, demo.js, demo.css,
+# Build the demo as a plain folder that any static web server can serve: index.html, demo.js, demo.css,
 # pkg/ (wasm, glue, font) and pack/ (the data pack), all with relative URLs, no server logic. HTTP is enough: no service worker,
 # no SharedArrayBuffer.   scripts/package-demo.sh [OUTDIR]   (default: demo-dist). The release wasm must be built first (TEST=1 scripts/build-wasm.sh && scripts/assemble.sh; assemble needs both builds).
 set -e
