@@ -238,12 +238,14 @@ impl SkyView {
     pub fn image_at(&self, x: f64, y: f64) -> String {
         match imagery::hit(&self.scene, &self.view, &self.view.imagery, x, y) {
             Some((i, px, py)) => format!(
-                "{{\"index\":{i},\"name\":\"{}\",\"x\":{px:.1},\"y\":{py:.1}}}",
-                self.scene.images[i]
-                    .names
-                    .first()
-                    .cloned()
-                    .unwrap_or_default()
+                "{{\"index\":{i},\"name\":{},\"x\":{px:.1},\"y\":{py:.1}}}",
+                skyview_core::json_str(
+                    &self.scene.images[i]
+                        .names
+                        .first()
+                        .cloned()
+                        .unwrap_or_default()
+                )
             ),
             None => "null".into(),
         }
@@ -618,7 +620,7 @@ impl SkyView {
     }
     fn hit_json(&self, kind: &str, x: f64, y: f64) -> String {
         match hit_test(&self.scene, &self.last, x, y, 24.0) {
-            Some(h) => format!("{{\"type\":\"{kind}\",\"host_id\":{},\"id\":{},\"is_body\":{},\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":{:.2}}}", self.scene.host_id(h.id).map_or("null".to_string(), |s| format!("\"{}\"", s.replace('"', ""))), h.id, h.is_body, h.ra.to_degrees(), h.dec.to_degrees(), h.dist_px),
+            Some(h) => format!("{{\"type\":\"{kind}\",\"host_id\":{},\"id\":{},\"is_body\":{},\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":{:.2}}}", self.scene.host_id(h.id).map_or("null".to_string(), |s| skyview_core::json_str(&s)), h.id, h.is_body, h.ra.to_degrees(), h.dec.to_degrees(), h.dist_px),
             None => { let (ra, dec) = self.view.unproject(x, y); format!("{{\"type\":\"{kind}\",\"host_id\":null,\"id\":null,\"is_body\":false,\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1},\"dist_px\":0}}", ra.to_degrees(), dec.to_degrees()) }
         }
     }
@@ -680,8 +682,11 @@ impl SkyView {
             .iter()
             .map(|l| {
                 format!(
-                    "{{\"id\":{},\"text\":\"{}\",\"x\":{},\"y\":{}}}",
-                    l.id, l.text, l.x, l.y
+                    "{{\"id\":{},\"text\":{},\"x\":{},\"y\":{}}}",
+                    l.id,
+                    skyview_core::json_str(&l.text),
+                    l.x,
+                    l.y
                 )
             })
             .collect();

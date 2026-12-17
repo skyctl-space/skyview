@@ -74,8 +74,20 @@ export class SkyViewElement extends HTMLElement {
     if (this.#pendingImagery) { this.#sv.set_imagery(JSON.stringify(this.#pendingImagery)); this.#pendingImagery = null; }
     if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
-    const loop = (t) => { if (!this.isConnected) return; this.#sv.tick(t); if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); this.#serveImages(); }
-      this.#serveTiles(); this.#raf = requestAnimationFrame(loop); };
+    // The frame loop never stops because of one bad frame: an exception is caught, reported once per kind as a `sky-error` event
+    // (detail.message) and the next frame is scheduled all the same (security review F3: one object name used to freeze the map).
+    const loop = (t) => {
+      if (!this.isConnected) return;
+      try {
+        this.#sv.tick(t);
+        if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); this.#serveImages(); }
+        this.#serveTiles();
+      } catch (err) {
+        const message = String(err?.message ?? err);
+        if (message !== this.#lastLoopError) { this.#lastLoopError = message; this.dispatchEvent(new CustomEvent('sky-error', { detail: { message } })); }
+      }
+      this.#raf = requestAnimationFrame(loop);
+    };
     this.#raf = requestAnimationFrame(loop);
     this._ready(this);
   }
@@ -129,6 +141,7 @@ export class SkyViewElement extends HTMLElement {
     } catch { /* the picture stays out; a new pack load tries again */ }
   }
   // ---- all-sky tiles (ADR 0016): the host (or the pack) supplies pictures, the core says which. No fetch code here. ----
+  #lastLoopError = '';
   #packTiles = false; #surveys = new Map(); #tilePending = new Set(); #tileFailed = new Map(); #tileLast = 0;
   /** Add a survey of HiPS-style tiles: `def` = {id (1..255), order_min, order_max, tile_w}; `source(order, npix)` returns a Promise of
    * an ImageBitmap, a Blob, bytes, or null when the tile does not exist. The host does the fetching (and any cache); a failed tile is
