@@ -1409,14 +1409,23 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
     })
 }
 
+/// A string as a JSON literal (quotes included): every text that goes into JSON by hand goes through this, never `format!("\"{}\"")`: a
+/// quote, a backslash or a control character in an object name must not break the page's `JSON.parse` (security review F3).
+pub fn json_str(s: &str) -> String {
+    serde_json::to_string(s).unwrap_or_else(|_| "\"\"".to_string())
+}
+
 impl DrawList {
     /// Deterministic JSON of what is drawn: the "state export" a test or an accessible list reads.
     pub fn to_json(&self) -> String {
         let mut s = String::new();
         let _ = write!(
             s,
-            "{{\"w\":{},\"h\":{},\"theme\":\"{}\",\"culled\":{},\"stars\":[",
-            self.w, self.h, self.theme.name, self.culled
+            "{{\"w\":{},\"h\":{},\"theme\":{},\"culled\":{},\"stars\":[",
+            self.w,
+            self.h,
+            json_str(&self.theme.name),
+            self.culled
         );
         for (i, t) in self.stars.iter().enumerate() {
             if i > 0 {
@@ -1442,8 +1451,13 @@ impl DrawList {
             }
             let _ = write!(
                 s,
-                "{{\"id\":{},\"text\":\"{}\",\"x\":{},\"y\":{},\"w\":{:.2},\"h\":{:.2}}}",
-                l.id, l.text, l.x, l.y, l.w, l.h
+                "{{\"id\":{},\"text\":{},\"x\":{},\"y\":{},\"w\":{:.2},\"h\":{:.2}}}",
+                l.id,
+                json_str(&l.text),
+                l.x,
+                l.y,
+                l.w,
+                l.h
             );
         }
         s.push_str("],\"bodies\":[");
@@ -1453,8 +1467,12 @@ impl DrawList {
             }
             let _ = write!(
                 s,
-                "{{\"id\":{},\"name\":\"{}\",\"x\":{:.2},\"y\":{:.2},\"r\":{:.2}}}",
-                b.id, b.name, b.x, b.y, b.r
+                "{{\"id\":{},\"name\":{},\"x\":{:.2},\"y\":{:.2},\"r\":{:.2}}}",
+                b.id,
+                json_str(&b.name),
+                b.x,
+                b.y,
+                b.r
             );
         }
         s.push_str("],\"fov\":[");
@@ -1536,9 +1554,9 @@ impl DrawList {
                 }
                 let _ = write!(
                     s,
-                    "{{\"index\":{},\"name\":\"{}\",\"alpha\":{:.3},\"x\":{:.1},\"y\":{:.1}}}",
+                    "{{\"index\":{},\"name\":{},\"alpha\":{:.3},\"x\":{:.1},\"y\":{:.1}}}",
                     d.index,
-                    d.name,
+                    json_str(&d.name),
                     d.alpha,
                     d.pts[d.pts.len() / 2][0],
                     d.pts[d.pts.len() / 2][1]
