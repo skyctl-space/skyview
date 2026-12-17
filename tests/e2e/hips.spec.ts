@@ -99,7 +99,7 @@ test('the CDS switch is in the layers sheet, off in an automated browser, and th
 
 test('the pack has no raw cutouts any more: the DSS detail is overlay tiles, and the footer carries the DSS credit', async ({ page }) => {
   const errors = await start(page);
-  expect(await page.evaluate(() => (window as any).demoState().images.total)).toBe(0);
+  expect(await page.evaluate(() => (window as any).demoState().images)).toBeUndefined();
   await expect(page.getByTestId('legal')).toContainText('Pictures: DSS2 red, CC BY-NC-SA 4.0');
   // zoomed in on M 13 the finest overlay tile that is ready is drawn as light (order 6 or 7), the base under it
   await page.evaluate(() => (document.querySelector('sky-view') as any).setView(250.42, 36.46, 1));

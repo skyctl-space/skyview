@@ -43,7 +43,7 @@ test('the panel: opens from the header button, groups the switches, every switch
   for (const g of ['Sky', 'Lines', 'Overlays']) await expect(page.locator(`#l-groups [role=group][aria-label="${g}"]`)).toBeVisible();
   const boxes = page.locator('#l-groups label.sw');
   const n = await boxes.count();
-  expect(n).toBe((await defs(page)).filter((d) => d.id !== 'imagery').length);   // the raw cutouts layer has no switch in the demo (ADR 0016)
+  expect(n).toBe((await defs(page)).length);   // the raw cutouts layer has no switch in the demo (ADR 0016)
   for (let i = 0; i < n; i++) {
     const b = (await boxes.nth(i).boundingBox())!;
     expect(b.height, `switch ${i} is a 44 px target`).toBeGreaterThanOrEqual(43.5);

@@ -139,38 +139,6 @@ fn a_fading_tile_is_drawn_over_its_parent_and_a_missing_one_never_blocks() {
 }
 
 #[test]
-fn the_cutouts_stay_until_the_tiles_are_as_sharp_as_the_screen_asks() {
-    let mut v = Scene::synthetic_imagery().imagery_view();
-    v.mount = None;
-    // a survey that stops at order 2 is not sharp at 10 degrees: the cutouts still show
-    let s = scene(2, 2);
-    assert!(!draw(&s, &v).images.is_empty());
-    // a survey that has the ideal order ready is: no double image
-    let ideal = ideal_order(&v, 64).clamp(0, 6) as u8;
-    let mut s2 = Scene::synthetic_imagery();
-    s2.surveys = vec![Survey {
-        id: 0,
-        order_min: 0,
-        order_max: ideal,
-        tile_w: 64,
-        overlay: false,
-    }];
-    for o in 0..=ideal as u32 {
-        for p in 0..healpix::npix(o).min(50_000) {
-            s2.tiles_ready.insert((0, o as u8, p as u32), 1.0);
-        }
-    }
-    // order 4 has 3072 tiles, order 5 49k: all of them are inserted up to the cap above, enough for this view
-    assert!(
-        draw(&s2, &v).images.is_empty(),
-        "sharp tiles replace the cutouts"
-    );
-    let mut off = v.clone();
-    off.layers.allsky = false;
-    assert!(draw(&s2, &off).tiles.is_empty() && !draw(&s2, &off).images.is_empty());
-}
-
-#[test]
 fn an_overlay_is_light_on_top_of_the_base_one_finest_tile_a_place_and_never_over_a_sharp_finer_survey(
 ) {
     let v = view(0.3);

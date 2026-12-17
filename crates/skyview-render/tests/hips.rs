@@ -1,7 +1,7 @@
 //! The all-sky tiles through the CPU raster (ADR 0016): the tiles cover the screen without a hole, the night theme is red only
 //! and the light theme is ink. (The geometry has its own tests in the core.)
 use skyview_core::*;
-use skyview_render::cpu::{CpuRenderer, ImageStore, RgbImage, TileStore};
+use skyview_render::cpu::{CpuRenderer, RgbImage, TileStore};
 
 fn scene(order_max: u8, ready_to: i32) -> Scene {
     let mut s = Scene::synthetic_imagery();
@@ -56,7 +56,7 @@ fn the_tiles_cover_the_screen_without_a_hole() {
                 )
             })
             .collect();
-        let img = r.render_with_tiles(&dl, &ImageStore::new(), &store);
+        let img = r.render_with_tiles(&dl, &store);
         let holes = img.rgba.chunks(4).filter(|p| p[0] != 200).count();
         if holes > 0 {
             let w = dl.w as usize;
@@ -95,7 +95,7 @@ fn the_night_theme_draws_tiles_in_red_only_and_the_light_theme_as_ink() {
             )
         })
         .collect();
-    let img = r.render_with_tiles(&dl, &ImageStore::new(), &store);
+    let img = r.render_with_tiles(&dl, &store);
     assert!(
         img.rgba.chunks(4).all(|p| p[1] == 0 && p[2] == 0),
         "green and blue stay 0"
@@ -118,7 +118,7 @@ fn the_night_theme_draws_tiles_in_red_only_and_the_light_theme_as_ink() {
             )
         })
         .collect();
-    let l = r.render_with_tiles(&dll, &ImageStore::new(), &store);
+    let l = r.render_with_tiles(&dll, &store);
     let bg = Theme::light().background;
     assert!(
         l.rgba.chunks(4).any(|p| (p[0] as i32) < bg[0] as i32 - 100),
@@ -204,7 +204,7 @@ fn the_edge_of_a_detailed_region_melts_into_the_coarse_picture() {
             .any(|t| t.key.1 >= 5 && t.feather.iter().any(|f| *f)),
         "the boundary tiles are feathered"
     );
-    let img = CpuRenderer::new().render_with_tiles(&dl, &ImageStore::new(), &store);
+    let img = CpuRenderer::new().render_with_tiles(&dl, &store);
     let (w, h) = (dl.w as usize, dl.h as usize);
     let px = |x: usize, y: usize| img.rgba[(y * w + x) * 4] as i32;
     // no hole anywhere (the background is 0)

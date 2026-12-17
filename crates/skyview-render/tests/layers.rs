@@ -3,7 +3,7 @@
 //! compared by their FNV-1a hash, kept in tests/golden/layers.txt (`UPDATE_GOLDEN=1` rewrites it): 24 layers x 2 pictures of
 //! stored-deflate PNGs would be megabytes of binary files, and the hash pins every byte just the same.
 use skyview_core::*;
-use skyview_render::cpu::{fnv1a, to_png, CpuRenderer, GrayImage, ImageStore};
+use skyview_render::cpu::{fnv1a, to_png, CpuRenderer};
 
 fn none() -> Layers {
     let mut l = Layers::default();
@@ -11,38 +11,6 @@ fn none() -> Layers {
         l.set(d.id, false);
     }
     l
-}
-/// A synthetic cutout made in code (no survey data): a gradient with a bright disc off centre and a grid, so a wrong orientation,
-/// scale or flip shows. `size` pixels square.
-pub fn synthetic_cutout(size: u32) -> GrayImage {
-    let mut data = Vec::with_capacity((size * size) as usize);
-    for y in 0..size {
-        for x in 0..size {
-            let (fx, fy) = (x as f64 / size as f64, y as f64 / size as f64);
-            let mut v = 40.0 + 80.0 * fx;
-            let d = ((fx - 0.65).powi(2) + (fy - 0.35).powi(2)).sqrt();
-            if d < 0.12 {
-                v = 250.0;
-            }
-            if x % (size / 8) == 0 || y % (size / 8) == 0 {
-                v = v.max(150.0);
-            }
-            data.push(v as u8);
-        }
-    }
-    GrayImage {
-        w: size,
-        h: size,
-        data,
-    }
-}
-pub fn store_for(scene: &Scene) -> ImageStore {
-    scene
-        .images
-        .iter()
-        .enumerate()
-        .map(|(i, im)| (i as u32, synthetic_cutout(im.wcs.width as u32)))
-        .collect()
 }
 fn hash(r: &CpuRenderer, scene: &Scene, layers: Layers, imagery: bool) -> u64 {
     let mut v = if imagery {
@@ -71,11 +39,7 @@ fn hash(r: &CpuRenderer, scene: &Scene, layers: Layers, imagery: bool) -> u64 {
             )
         })
         .collect();
-    fnv1a(&to_png(&r.render_with_tiles(
-        &dl,
-        &store_for(scene),
-        &tiles,
-    )))
+    fnv1a(&to_png(&r.render_with_tiles(&dl, &tiles)))
 }
 
 #[test]
@@ -108,7 +72,7 @@ fn each_layer_draws_and_disappears() {
     let base = hash(&r, &scene, none(), false);
     let mut lines = vec![format!("base {base:016x}")];
     for d in LAYER_DEFS {
-        let im = d.id == "imagery";
+        let im = false;
         let mut on = none();
         on.set(d.id, true);
         // a label, the compass and the selection ring are drawn on their parent layer

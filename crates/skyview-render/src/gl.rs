@@ -33,25 +33,6 @@ void main(){
   o = vec4(min(rgb, vec3(1.0)), s.a * u_adj.x);
 }";
 
-const VS_IMAGE: &str = "#version 300 es
-in vec2 p; in vec2 t; uniform vec2 u_size; out vec2 v_t;
-void main(){ gl_Position = vec4(p.x/u_size.x*2.0-1.0, 1.0-p.y/u_size.y*2.0, 0.0, 1.0); v_t = t; }";
-// a grey picture (the red channel): background subtracted (u_black), asinh stretch, contrast and brightness, the edge faded over
-// 15% of the width (cosine), colour = tint * value, added with the screen blend (premultiplied: ONE, ONE_MINUS_SRC_COLOR).
-// The same arithmetic as `imagery::shade` and `imagery::edge` in the core.
-const FS_IMAGE: &str = "#version 300 es
-precision mediump float; in vec2 v_t; uniform sampler2D u_tex; uniform vec3 u_tint; uniform vec3 u_adj; uniform float u_black; uniform float u_ink; out vec4 o;
-float ramp(float t){ float d = clamp(min(t, 1.0-t)/0.15, 0.0, 1.0); return 0.5 - 0.5*cos(3.14159265*d); }
-void main(){
-  float g = texture(u_tex, v_t).r;
-  float x = max((g-u_black)/max(1.0-u_black, 1e-6), 0.0);
-  float s = asinh(4.0*x)/asinh(4.0);
-  float v = clamp(s*u_adj.y + u_adj.z*min(1.0, 8.0*s), 0.0, 1.0) * ramp(v_t.x) * ramp(v_t.y) * u_adj.x;
-  o = u_ink > 0.5 ? vec4(vec3(v*0.85), 0.0) : vec4(u_tint*v, 1.0);
-}";
-
-// an all-sky tile (RGB): its own colours (dark themes), the luminance times the tint (the night theme: red only) or ink on the
-// paper (the light theme). The alpha fades a tile in over its parent.
 const VS_TILE: &str = "#version 300 es
 in vec2 p; in vec2 t; in float a; uniform vec2 u_size; out vec2 v_t; out float v_a;
 void main(){ gl_Position = vec4(p.x/u_size.x*2.0-1.0, 1.0-p.y/u_size.y*2.0, 0.0, 1.0); v_t = t; v_a = a; }";
@@ -105,16 +86,11 @@ pub struct GlRenderer {
     pp: WebGlProgram,
     lp: WebGlProgram,
     land: WebGlProgram,
-    ip: WebGlProgram,
     tp: WebGlProgram,
     /// the all-sky tiles the host has decoded and uploaded: (texture, bytes, the frame it was last drawn in)
     tiles: std::collections::HashMap<skyview_core::TileKey, (web_sys::WebGlTexture, usize, u64)>,
     tile_bytes: usize,
     frame: u64,
-    /// the cutouts the host has decoded and uploaded (by `Scene::images` index)
-    textures: std::collections::HashMap<u32, web_sys::WebGlTexture>,
-    /// the black level (0 to 1) of each cutout, measured by the host
-    blacks: std::collections::HashMap<u32, f32>,
     /// the panorama the host decoded and uploaded
     pano: Option<web_sys::WebGlTexture>,
     buf: web_sys::WebGlBuffer,
@@ -133,11 +109,10 @@ impl GlRenderer {
             .dyn_into()?;
         let ctx: CanvasRenderingContext2d =
             overlay.get_context("2d")?.ok_or("no 2d")?.dyn_into()?;
-        let (pp, lp, land, ip, tp) = (
+        let (pp, lp, land, tp) = (
             program(&gl, VS_POINTS, FS_POINTS)?,
             program(&gl, VS_LINES, FS_LINES)?,
             program(&gl, VS_LAND, FS_LAND)?,
-            program(&gl, VS_IMAGE, FS_IMAGE)?,
             program(&gl, VS_TILE, FS_TILE)?,
         );
         let buf = gl.create_buffer().ok_or("no buffer")?;
@@ -151,13 +126,10 @@ impl GlRenderer {
             pp,
             lp,
             land,
-            ip,
             tp,
             tiles: std::collections::HashMap::new(),
             tile_bytes: 0,
             frame: 0,
-            textures: std::collections::HashMap::new(),
-            blacks: std::collections::HashMap::new(),
             pano: None,
             buf,
             dpr: 1.0,
@@ -219,11 +191,6 @@ impl GlRenderer {
             gl.vertex_attrib_pointer_with_i32(l, size, GL::FLOAT, false, 32, off);
         }
         gl.draw_arrays(GL::TRIANGLES, 0, (ls.verts.len() / 8) as i32);
-    }
-    /// The host uploaded a decoded cutout as a texture (RGBA or R8, top row first, no flip).
-    pub fn set_texture(&mut self, index: u32, tex: web_sys::WebGlTexture, black: f32) {
-        self.textures.insert(index, tex);
-        self.blacks.insert(index, black.clamp(0.0, 0.95));
     }
     /// The host uploaded a decoded all-sky tile (RGBA, top row first, mipmapped): `w x h` pixels.
     pub fn set_tile(
@@ -378,9 +345,6 @@ impl GlRenderer {
         }
         gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
     }
-    pub fn has_texture(&self, index: u32) -> bool {
-        self.textures.contains_key(&index)
-    }
     pub fn set_font_family(&mut self, f: &str) {
         self.font_family = f.to_string();
     }
@@ -390,89 +354,6 @@ impl GlRenderer {
             .measure_text(text)
             .map(|m| m.width())
             .unwrap_or(0.6 * px * text.chars().count() as f64)
-    }
-
-    /// The cutouts, first (under the lines and the stars): each mesh cell is two triangles, the picture's own texture coordinates.
-    fn draw_images(&self, dl: &DrawList) {
-        if dl.images.is_empty() {
-            return;
-        }
-        let (gl, t) = (&self.gl, &dl.theme);
-        gl.use_program(Some(&self.ip));
-        gl.uniform2f(
-            gl.get_uniform_location(&self.ip, "u_size").as_ref(),
-            dl.w as f32,
-            dl.h as f32,
-        );
-        gl.uniform3f(
-            gl.get_uniform_location(&self.ip, "u_tint").as_ref(),
-            t.image_tint[0] as f32 / 255.0,
-            t.image_tint[1] as f32 / 255.0,
-            t.image_tint[2] as f32 / 255.0,
-        );
-        gl.uniform1i(gl.get_uniform_location(&self.ip, "u_tex").as_ref(), 0);
-        // the screen blend: the picture adds light, black adds nothing
-        gl.uniform1f(
-            gl.get_uniform_location(&self.ip, "u_ink").as_ref(),
-            if t.image_ink { 1.0 } else { 0.0 },
-        );
-        gl.blend_func(
-            if t.image_ink { GL::ZERO } else { GL::ONE },
-            GL::ONE_MINUS_SRC_COLOR,
-        );
-        let (lp, lt) = (
-            gl.get_attrib_location(&self.ip, "p") as u32,
-            gl.get_attrib_location(&self.ip, "t") as u32,
-        );
-        for d in &dl.images {
-            let Some(tex) = self.textures.get(&d.index) else {
-                continue;
-            };
-            let n = d.n as usize;
-            let mut v: Vec<f32> = Vec::with_capacity(n * n * 24);
-            for j in 0..n {
-                for i in 0..n {
-                    let at = |a: usize, b: usize| {
-                        let p = d.pts[b * (n + 1) + a];
-                        [
-                            p[0] as f32,
-                            p[1] as f32,
-                            a as f32 / n as f32,
-                            b as f32 / n as f32,
-                        ]
-                    };
-                    let (q0, q1, q2, q3) = (at(i, j), at(i + 1, j), at(i + 1, j + 1), at(i, j + 1));
-                    for q in [q0, q1, q2, q0, q2, q3] {
-                        v.extend(q);
-                    }
-                }
-            }
-            gl.active_texture(GL::TEXTURE0);
-            gl.bind_texture(GL::TEXTURE_2D, Some(tex));
-            gl.uniform1f(
-                gl.get_uniform_location(&self.ip, "u_black").as_ref(),
-                self.blacks.get(&d.index).copied().unwrap_or(0.0),
-            );
-            gl.uniform3f(
-                gl.get_uniform_location(&self.ip, "u_adj").as_ref(),
-                d.alpha as f32,
-                d.contrast as f32,
-                d.brightness as f32,
-            );
-            gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.buf));
-            gl.buffer_data_with_array_buffer_view(
-                GL::ARRAY_BUFFER,
-                &js_sys::Float32Array::from(v.as_slice()),
-                GL::STREAM_DRAW,
-            );
-            gl.enable_vertex_attrib_array(lp);
-            gl.vertex_attrib_pointer_with_i32(lp, 2, GL::FLOAT, false, 16, 0);
-            gl.enable_vertex_attrib_array(lt);
-            gl.vertex_attrib_pointer_with_i32(lt, 2, GL::FLOAT, false, 16, 8);
-            gl.draw_arrays(GL::TRIANGLES, 0, (n * n * 6) as i32);
-            gl.disable_vertex_attrib_array(lt);
-        }
-        gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
     }
 
     pub fn draw(&mut self, dl: &DrawList) {
@@ -495,7 +376,6 @@ impl GlRenderer {
                 c[2] as f32 / 255.0,
             ]
         };
-        self.draw_images(dl);
         gl.use_program(Some(&self.lp));
         gl.uniform2f(
             gl.get_uniform_location(&self.lp, "u_size").as_ref(),

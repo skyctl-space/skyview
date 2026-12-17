@@ -16,7 +16,7 @@ User objects and lists: `setUserObjects(list)`, `setList({ids, path, next})`, `s
 Types: `crates/skyview-wasm/js/sky-view.d.ts`.
 
 Landscape: property `landscape` (`{north_offset_deg, level_deg, tilt_deg, tilt_az_deg, opacity, brightness, pano}`, merged), `setLandscapeImage(bitmap, {vspanDeg})`, `clearLandscapeImage()`, event `sky-landscape`. See [layers](layers.md#landscape) and [landscapes](landscapes.md).
-Imagery: property `imagery` (`{opacity, brightness, contrast, framing_only}`, merged), read-only `images` (`{total, ready, drawn}`), `imageAt(x, y)`, event `sky-image` (a picture's texture is ready), attribute `no-images`. See [layers](layers.md#imagery).
+The pictures of the sky are the `allsky` layer's tiles (see [layers](layers.md#all-sky-imagery) and `addSurvey`); the old `imagery` layer of raw cutouts (property `imagery`, `images`, `imageAt`, event `sky-image`, attribute `no-images` for the cutouts) was removed. `no-images` still leaves the offline tile files out of the download.
 
 ## The wasm class `SkyView` (what the element calls)
 

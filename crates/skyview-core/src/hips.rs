@@ -166,13 +166,11 @@ fn extent(pts: &[[f64; 2]]) -> f64 {
     (x1 - x0).max(y1 - y0)
 }
 
-/// What to draw this frame, bottom first (a coarse ancestor, then the finer tiles over it), and whether the pictures are sharp
-/// enough at the middle of the screen that the cutouts of the imagery layer would only double them.
-pub fn build(scene: &Scene, view: &View) -> (Vec<TileDraw>, bool) {
+/// What to draw this frame, bottom first (a coarse ancestor, then the finer tiles over it, then the overlays).
+pub fn build(scene: &Scene, view: &View) -> Vec<TileDraw> {
     let mut out: Vec<TileDraw> = Vec::new();
-    let mut sharp = false;
     if !view.layers.allsky {
-        return (out, sharp);
+        return out;
     }
     let mut order_of: Vec<&Survey> = scene.surveys.iter().collect();
     order_of.sort_by_key(|s| s.overlay); // the pictures that replace first, the light that is added after them
@@ -252,7 +250,6 @@ pub fn build(scene: &Scene, view: &View) -> (Vec<TileDraw>, bool) {
                     continue;
                 };
                 if rank == 0 && key.1 as u32 == order && a >= 0.999 && ideal <= order as i32 {
-                    sharp = true;
                     fine_sharp = fine_sharp.max(s.order_max);
                 }
                 let oo = key.1 as u32;
@@ -289,7 +286,7 @@ pub fn build(scene: &Scene, view: &View) -> (Vec<TileDraw>, bool) {
         out.extend(layer);
     }
     out.truncate(MAX_DRAWN);
-    (out, sharp)
+    out
 }
 
 /// The tiles the host should load, most useful first: for each tile that is wanted, the coarsest of its chain that is not ready
