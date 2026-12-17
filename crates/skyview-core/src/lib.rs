@@ -569,7 +569,7 @@ pub struct BodyDraw {
 /// along the limb direction of `r * (1 - 2 * phase)` (positive: a crescent, the terminator bulges toward the lit side;
 /// negative: gibbous, it bulges into the dark side). Empty when the disc is whole (`phase` 0.999 or more) or dark.
 pub fn phase_lit_polygon(x: f64, y: f64, r: f64, phase: f64, limb_px: f64) -> Vec<[f64; 2]> {
-    if !(phase < 0.999) || !(phase > 0.001) {
+    if !phase.is_finite() || phase >= 0.999 || phase <= 0.001 {
         return Vec::new();
     }
     let (su, cu) = limb_px.sin_cos(); // unit vector u toward the bright limb: (cu, su); v = (-su, cu)
