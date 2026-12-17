@@ -191,6 +191,7 @@ test('framing: four layer ids hide the selection ring and everything of the moun
   expect(await page.evaluate(() => (document.querySelector('sky-view') as any).getAttribute('selected'))).not.toBeNull();
   await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { selection: true, mount_crosshair: true, fov: true }; });
   await expect.poll(async () => { const d = await drawn(page); return [d.selection !== null, d.crosshair !== null, d.fov.length > 0]; }).toEqual([true, true, true]);
+});
 
 test('milky_way is deprecated and is allsky under another name: both read and write the same', async ({ page }) => {
   await start(page);
