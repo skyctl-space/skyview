@@ -1,6 +1,6 @@
 //! CPU raster backend: the golden-image path. tiny-skia draws the shapes (anti-aliased, f32, no SIMD), fontdue draws the text
 //! from the one pinned font file with integer-rounded glyph positions. Same DrawList in, same bytes out.
-use skyview_core::{DrawList, MarkKind, Theme};
+use skyview_core::{phase_lit_polygon, DrawList, MarkKind, Theme};
 use std::collections::HashMap;
 use tiny_skia::{Color, FillRule, Paint, PathBuilder, Pixmap, Stroke, Transform};
 
@@ -435,29 +435,34 @@ impl CpuRenderer {
         }
         self.landscape(&mut pm, dl, pano);
         for b in &dl.bodies {
+            let lit = match b.limb_px {
+                Some(l) => phase_lit_polygon(b.x, b.y, b.r, b.phase, l),
+                None => Vec::new(),
+            };
+            // the whole disc: the dim (earthshine) side when a phase is drawn, else the full body colour
             let mut pb = PathBuilder::new();
             pb.push_circle(b.x as f32, b.y as f32, b.r as f32);
             if let Some(p) = pb.finish() {
+                let a = if lit.is_empty() { 1.0 } else { 0.22 };
                 pm.fill_path(
                     &p,
-                    &paint(t.body, 1.0),
+                    &paint(t.body, a),
                     FillRule::Winding,
                     Transform::identity(),
                     None,
                 );
             }
-            if b.phase < 0.999 {
-                // the unlit part: a disc of the background colour shifted sideways (a crude phase, enough for the demo)
+            if let Some((first, rest)) = lit.split_first() {
                 let mut pb = PathBuilder::new();
-                pb.push_circle(
-                    (b.x + b.r * (1.0 - b.phase) * 1.6) as f32,
-                    b.y as f32,
-                    b.r as f32,
-                );
+                pb.move_to(first[0] as f32, first[1] as f32);
+                for q in rest {
+                    pb.line_to(q[0] as f32, q[1] as f32);
+                }
+                pb.close();
                 if let Some(p) = pb.finish() {
                     pm.fill_path(
                         &p,
-                        &paint(t.background, 0.85),
+                        &paint(t.body, 1.0),
                         FillRule::Winding,
                         Transform::identity(),
                         None,

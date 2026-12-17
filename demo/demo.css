@@ -129,3 +129,11 @@ html:has(body[data-theme="night"]) { background:#000; }
 input[type=number] { -moz-appearance:textfield; appearance:textfield; }
 input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer-spin-button { -webkit-appearance:none; appearance:none; margin:0; }
 input { caret-color:var(--accent); }
+/* a native slider is drawn by the browser from accent-color with tinted, anti-aliased greys and pinks (about 19,000 off-red pixels on the Field tab at night):
+   draw the track and the thumb from the theme tokens instead, so the night theme stays red only */
+input[type=range] { -webkit-appearance:none; appearance:none; background:transparent; accent-color:var(--accent); min-height:28px; cursor:pointer; }
+input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:var(--edge); }
+input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:var(--edge); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:22px; height:22px; margin-top:-9px; border-radius:50%; border:0; background:var(--accent); }
+input[type=range]::-moz-range-thumb { width:22px; height:22px; border-radius:50%; border:0; background:var(--accent); }
+input[type=range]:disabled { opacity:.45; cursor:default; }

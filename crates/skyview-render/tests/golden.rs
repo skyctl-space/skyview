@@ -39,7 +39,7 @@ fn framing() -> View {
     v
 }
 fn planetary(s: &mut Scene) -> View {
-    s.bodies = serde_json::from_str(r#"[{"id":1,"name":"Moon","kind":"moon","ra_deg":57.3,"dec_deg":17.2,"size_deg":0.52,"phase":0.4},{"id":2,"name":"Jupiter","kind":"planet","ra_deg":58.4,"dec_deg":17.5,"size_deg":0.0137},{"id":3,"name":"Saturn","kind":"planet","ra_deg":55.9,"dec_deg":16.6,"size_deg":0.0075}]"#).unwrap();
+    s.bodies = serde_json::from_str(r#"[{"id":1,"name":"Moon","kind":"moon","ra_deg":57.3,"dec_deg":17.2,"size_deg":0.52,"phase":0.4,"limb_deg":285.0},{"id":2,"name":"Jupiter","kind":"planet","ra_deg":58.4,"dec_deg":17.5,"size_deg":0.0137},{"id":3,"name":"Saturn","kind":"planet","ra_deg":55.9,"dec_deg":16.6,"size_deg":0.0075}]"#).unwrap();
     let mut v = View::new(320.0, 240.0);
     v.set_fov_deg(5.0);
     v.ra0 = 57.3f64.to_radians();

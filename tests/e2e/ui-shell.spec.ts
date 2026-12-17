@@ -52,21 +52,32 @@ test('a status line changing does not move the panel or the map', async ({ page 
   await expect(geo).toBeVisible();
 });
 
-test('night theme: every pixel of the page is red (G and B at most 2 of 255: GPU rounding of the map, nothing visible)', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await start(page);
-  await page.getByRole('tab', { name: 'Display' }).click();
-  await page.getByTestId('theme').selectOption('night');
-  await page.getByTestId('tab-lists').click();
-  await page.waitForTimeout(800);
-  const png = await page.screenshot();
-  const bad = await page.evaluate(async (b64) => {
-    const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
-    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
-    const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
-    const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0, first = '';
-    for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 2 || d[i + 2] > 2) { n++; if (!first) first = `${(i / 4) % c.width},${Math.floor(i / 4 / c.width)}: ${d[i]},${d[i + 1]},${d[i + 2]}`; }
-    return { n, first };
-  }, png.toString('base64'));
-  expect(bad, `first off-red pixel ${bad.first}`).toMatchObject({ n: 0 });
-});
+// every tab of the demo, at the three widths: the panel's own controls (a native slider, number field, select, checkbox) are where a grey or white pixel hides
+const TABS = ['object', 'lists', 'field', 'mount', 'site', 'display'];
+for (const [w, h] of [[320, 568], [390, 844], [1280, 800]] as const) {
+  for (const tab of TABS) {
+    test(`night theme ${w}x${h}, ${tab} tab: every pixel of the page is red (G and B at most 2 of 255: GPU rounding of the map, nothing visible)`, async ({ page }) => {
+      await page.setViewportSize({ width: w, height: h });
+      await start(page);
+      await page.getByRole('tab', { name: 'Display' }).click();
+      await page.getByTestId('theme').selectOption('night');
+      if ((await page.locator(`#tab-${tab}`).getAttribute('aria-selected')) !== 'true') await page.locator(`#tab-${tab}`).click();
+      await expect(page.locator(`#panel-${tab}`)).toBeVisible();
+      await page.waitForTimeout(800);
+      const png = await page.screenshot();
+      const bad = await page.evaluate(async (b64) => {
+        const img = new Image(); img.src = 'data:image/png;base64,' + b64; await img.decode();
+        const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+        const g = c.getContext('2d', { willReadFrequently: true })!; g.drawImage(img, 0, 0);
+        const d = g.getImageData(0, 0, c.width, c.height).data; let n = 0, first = '', x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+        for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 2 || d[i + 2] > 2) {
+          const x = (i / 4) % c.width, y = Math.floor(i / 4 / c.width); n++;
+          if (!first) first = `${x},${y}: ${d[i]},${d[i + 1]},${d[i + 2]}`;
+          x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+        }
+        return { n, first, box: n ? [x0, y0, x1, y1] : null };
+      }, png.toString('base64'));
+      expect(bad, `off-red pixels: first at ${bad.first}, inside ${JSON.stringify(bad.box)}`).toMatchObject({ n: 0 });
+    });
+  }
+}

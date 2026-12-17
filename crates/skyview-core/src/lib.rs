@@ -558,6 +558,43 @@ pub struct BodyDraw {
     pub y: f64,
     pub r: f64,
     pub phase: f64,
+    /// Screen direction of the bright limb, in radians (`atan2(dy, dx)`, y down), taken from the body's `limb_deg` through
+    /// the view's own projection, so it stays right when the view rotates, in horizon mode and on a mirrored view.
+    /// `None` when the host gave no `limb_deg` (the disc is then drawn whole, without a phase).
+    pub limb_px: Option<f64>,
+}
+
+/// The lit part of a disc of radius `r` at (`x`, `y`) as a closed polygon: the half disc facing `limb_px` (the screen
+/// angle of the bright limb) closed by the terminator, an ellipse with the same long axis `r` and a semi-minor axis
+/// along the limb direction of `r * (1 - 2 * phase)` (positive: a crescent, the terminator bulges toward the lit side;
+/// negative: gibbous, it bulges into the dark side). Empty when the disc is whole (`phase` 0.999 or more) or dark.
+pub fn phase_lit_polygon(x: f64, y: f64, r: f64, phase: f64, limb_px: f64) -> Vec<[f64; 2]> {
+    if !phase.is_finite() || phase >= 0.999 || phase <= 0.001 {
+        return Vec::new();
+    }
+    let (su, cu) = limb_px.sin_cos(); // unit vector u toward the bright limb: (cu, su); v = (-su, cu)
+    let k = 1.0 - 2.0 * phase;
+    let n = 48;
+    let mut pts = Vec::with_capacity(2 * n + 2);
+    let put = |pts: &mut Vec<[f64; 2]>, a: f64, scale: f64| {
+        let (u, v) = (r * scale * a.cos(), r * a.sin());
+        pts.push([x + u * cu - v * su, y + u * su + v * cu]);
+    };
+    for i in 0..=n {
+        put(
+            &mut pts,
+            -std::f64::consts::FRAC_PI_2 + std::f64::consts::PI * i as f64 / n as f64,
+            1.0,
+        );
+    }
+    for i in 0..=n {
+        put(
+            &mut pts,
+            std::f64::consts::FRAC_PI_2 - std::f64::consts::PI * i as f64 / n as f64,
+            k,
+        );
+    }
+    pts
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -811,6 +848,15 @@ pub fn build_draw_list(
             if let Some((x, y, k)) = view.project_sc(ra, dec.sin(), dec.cos()) {
                 if x >= -20.0 && y >= -20.0 && x <= view.w + 20.0 && y <= view.h + 20.0 {
                     let r = (b.size_deg.to_radians() / 2.0 * view.scale * k).max(3.5 * dens);
+                    // the bright limb's screen direction: a step of 0.01 rad from the body toward the position angle
+                    let limb_px = b.limb_deg.and_then(|pa| {
+                        let (pa, eps) = (pa.to_radians(), 0.01f64);
+                        let d2 = (dec + eps * pa.cos()).clamp(-1.55, 1.55);
+                        let r2 = ra + eps * pa.sin() / dec.cos().max(0.05);
+                        let (x2, y2, _) = view.project_sc(r2, d2.sin(), d2.cos())?;
+                        let (dx, dy) = (x2 - x, y2 - y);
+                        (dx.hypot(dy) > 1e-9).then(|| dy.atan2(dx))
+                    });
                     dl.bodies.push(BodyDraw {
                         id: BODY_ID_BASE + b.id,
                         name: b.name.clone(),
@@ -819,6 +865,7 @@ pub fn build_draw_list(
                         y: q(y),
                         r: q(r),
                         phase: b.phase,
+                        limb_px,
                     });
                 }
             }
