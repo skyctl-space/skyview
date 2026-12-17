@@ -10,6 +10,10 @@ skyview itself is MIT (see `LICENSE`). It bundles one font and links these Rust 
 
 `demo/landscapes/dikhololo_night.webp` and `demo/landscapes/moonless_golf.webp` are cropped, faded and re-encoded from the Poly Haven HDRIs "Dikhololo Night" and "Moonless Golf" by Greg Zaal (polyhaven.com), CC0 1.0. They are only in the demo, not in the component or the data pack. Source, hashes and the licence text quoted from the source are in `tools/landscapes/sources.json` and `demo/landscapes/LICENSE-DATA-landscapes-PolyHaven.txt`.
 
+## Test data: the SGP4 verification set
+
+`crates/skyview-core/tests/data/sgp4-verification.txt` holds 22 rows of numbers (test case inputs and the expected positions and velocities) selected from the verification set published with Vallado, Crawford, Hujsak and Kelso, "Revisiting Spacetrack Report #3", AIAA 2006-6753 (celestrak.org/publications/AIAA/2006-6753/), which the authors published so that others can check their implementations. Only the numbers are used, no source code. It is a test file, not in the component or the package.
+
 ## Rust crates (runtime)
 
 | Licence | Crates |
