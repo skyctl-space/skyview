@@ -9,7 +9,25 @@ pub struct LayerDef {
     pub group: &'static str,
     /// true when the layer draws nothing yet (it needs data or a feature that is not in the pack/component yet)
     pub later: bool,
+    /// kept for hosts that already use the id (ADR 0010: never removed); it does what the layer named in its doc does
+    pub deprecated: bool,
     pub doc: &'static str,
+}
+
+/// The ids kept for old hosts (ADR 0010: never removed); each does what the layer named in its doc does.
+const fn is_deprecated(id: &str) -> bool {
+    let (a, b) = (id.as_bytes(), "milky_way".as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 macro_rules! layers {
@@ -20,7 +38,7 @@ macro_rules! layers {
             fn default() -> Self { Layers { $($f: $def,)* } }
         }
         /// Every layer, in display order.
-        pub const LAYER_DEFS: &[LayerDef] = &[ $( LayerDef { id: stringify!($f), default: $def, group: $group, later: $later, doc: $doc }, )* ];
+        pub const LAYER_DEFS: &[LayerDef] = &[ $( LayerDef { id: stringify!($f), default: $def, group: $group, later: $later, deprecated: is_deprecated(stringify!($f)), doc: $doc }, )* ];
         impl Layers {
             pub fn get(&self, id: &str) -> Option<bool> {
                 match id { $(stringify!($f) => Some(self.$f),)* _ => None }
@@ -43,7 +61,7 @@ layers! {
     planets: true, "sky", false, "the Sun, Moon and planets given by the host, and their names";
     satellites: false, "sky", true, "artificial satellites (later)";
     comets: false, "sky", true, "comets (later)";
-    milky_way: false, "sky", true, "the Milky Way background (later)";
+    milky_way: true, "sky", false, "DEPRECATED, the same switch as allsky: the Milky Way is part of the all-sky picture (kept for hosts that use the id)";
     meridian: false, "lines", false, "the local meridian (needs the site: lat and sidereal time)";
     equator: false, "lines", false, "the celestial equator";
     ecliptic: false, "lines", false, "the ecliptic";
@@ -79,6 +97,12 @@ const ALIASES: &[(&str, &[&str])] = &[
 impl Layers {
     /// Set one layer. Returns false (and changes nothing) for an unknown id.
     pub fn set(&mut self, id: &str, v: bool) -> bool {
+        // `milky_way` is deprecated and is `allsky` under another name: the two always read the same (ADR 0010: the id stays)
+        if id == "milky_way" || id == "allsky" {
+            self.milky_way = v;
+            self.allsky = v;
+            return true;
+        }
         if self.set_exact(id, v) {
             return true;
         }

@@ -369,7 +369,7 @@ function buildLayerUI() {
   box.replaceChildren(...Object.entries(GROUPS).map(([g, title]) => {
     const f = document.createElement('div'); f.className = 'group'; f.setAttribute('role', 'group'); f.setAttribute('aria-label', title); f.dataset.group = g;
     const h = document.createElement('h3'); h.textContent = title; f.append(h);
-    for (const d of defs.filter((x) => x.group === g)) {
+    for (const d of defs.filter((x) => x.group === g && !x.deprecated)) {
       const l = document.createElement('label'), c = document.createElement('input'), t = document.createElement('span');
       l.className = 'sw'; l.dataset.later = String(d.later); c.type = 'checkbox'; c.dataset.layer = d.id; c.disabled = d.later; c.setAttribute('aria-label', LABELS[d.id] ?? d.id);
       t.textContent = LABELS[d.id] ?? d.id; l.append(c, t);
