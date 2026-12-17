@@ -816,3 +816,18 @@ pub fn coord_format(kind: &str, deg: f64, decimals: u32) -> String {
         _ => format_degrees(deg, decimals),
     }
 }
+
+/// The Sun, Moon and planets for a time (milliseconds since 1970, UTC) as the JSON `set_bodies` reads, J2000 right ascension and declination. A
+/// latitude that is not a finite number means no observer (geocentric); with an observer the Moon is topocentric. See `skyview_core::ephemeris`.
+#[wasm_bindgen]
+pub fn eph_bodies(ms: f64, lat_deg: f64, lon_deg: f64) -> String {
+    let place = (lat_deg.is_finite() && lon_deg.is_finite())
+        .then_some(skyview_core::ephemeris::Place { lat_deg, lon_deg });
+    skyview_core::ephemeris::bodies_json(ms, place)
+}
+
+/// The apparent local sidereal time in degrees at a time (milliseconds since 1970, UTC) for an east longitude in degrees.
+#[wasm_bindgen]
+pub fn eph_lst(ms: f64, lon_deg: f64) -> f64 {
+    skyview_core::ephemeris::lst_deg(ms, lon_deg)
+}

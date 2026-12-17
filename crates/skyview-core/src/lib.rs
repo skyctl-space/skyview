@@ -2,18 +2,20 @@
 //! themes, producing a `DrawList` that any backend (CPU raster, WebGL2) draws without knowing any astronomy.
 use packfmt::objects::ObjectRec;
 use packfmt::SkyData;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::f64::consts::PI;
 use std::fmt::Write as _;
 
 pub mod coords;
+pub mod ephemeris;
 pub mod gesture;
 pub mod healpix;
 pub mod hips;
 pub mod landscape;
 pub mod layers;
 pub mod limits;
+pub mod lunar;
 pub mod pack;
 pub mod packfmt;
 pub mod search;
@@ -38,7 +40,7 @@ pub struct ConLabel {
     pub dec: f64,
 }
 
-#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
 pub struct Body {
     pub id: u32,
     pub name: String,
@@ -51,6 +53,9 @@ pub struct Body {
     /// lit fraction 0..1 (the Moon)
     #[serde(default = "one")]
     pub phase: f64,
+    /// position angle of the bright limb in degrees from north through east (the Moon and the planets; the host may leave it out)
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limb_deg: Option<f64>,
 }
 fn one() -> f64 {
     1.0
@@ -193,6 +198,7 @@ impl Scene {
             dec_deg: cd + 2.0,
             size_deg: 0.5,
             phase: 1.0,
+            limb_deg: None,
         }];
         s.lat = lat;
         s.lst = lst;

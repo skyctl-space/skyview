@@ -19,7 +19,7 @@ export interface SkySearchHit { id: number; kind: 'star' | 'object' | 'constella
 /** names are in the pack's order (primary id first); type_code is the pack's object type (docs/pack-format.md) */
 export interface SkyInfo { id: number; kind: 'star' | 'object' | 'constellation'; names: string[]; mag?: number | null; class?: number; type_code?: number; major_arcmin?: number | null; minor_arcmin?: number | null; pa_deg?: number | null; constellation?: string | null; ra_deg: number; dec_deg: number }
 export interface SkyPackInfo { notice: string; pack_version: string; generated: string; synthetic: boolean; stars: number; objects: number; constellations: number; sources: { id: string; name: string; spdx: string; attribution: string; url: string; non_commercial: boolean }[]; files: { path: string; role: string; bytes: number; spdx: string; synthetic: boolean }[] }
-export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | 'sun'; ra_deg: number; dec_deg: number; size_deg: number; phase?: number }
+export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | 'sun'; ra_deg: number; dec_deg: number; size_deg: number; phase?: number; limb_deg?: number }
 /** tap and long press: `id` is a star id, or 1_000_000 + body id, or null for empty sky (ra/dec are then the sky point under the finger) */
 /** What a tap or long press found: the object under the finger, or the empty sky point (then `id` and `host_id` are null). */
 export interface SkyPick { host_id: string | null; id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
@@ -27,6 +27,12 @@ export interface SkyViewChange { ra_deg: number; dec_deg: number; fov_deg: numbe
 /** `sky-survey-state`: a host survey's source failed (`unavailable`, with the reason) or works again (`ok`). Fired once per change, not per tile. */
 export interface SkySurveyState { survey: number; state: 'unavailable' | 'ok'; message?: string }
 export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
+/** `sky-time`: the time the sky is drawn for (`time_ms`, `iso`, `jd` are null after `clearTime`), whether it follows the clock, and the local sidereal time when a place is set */
+export interface SkyTimeChange { time_ms: number | null; iso: string | null; jd: number | null; live: boolean; lst_deg: number | null }
+export type SkyTimeInput = Date | number | string;
+export interface SkyPlace { lat_deg: number; lon_deg: number }
+/** the events the time API adds (a separate declaration, merged into the map above) */
+export interface SkyViewEventMap { 'sky-time': CustomEvent<SkyTimeChange> }
 export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
 export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
 export class SkyViewElement extends HTMLElement {
@@ -36,11 +42,31 @@ export class SkyViewElement extends HTMLElement {
   /** parse a typed coordinate: 'ra' (hours or degrees, 0 to 360), 'dec' (-90 to 90, the sign of a zero is kept) or 'deg' */
   static parseCoord(kind: 'ra' | 'ra_deg' | 'ra_hours' | 'dec' | 'deg', text: string): { ok: true; deg: number; negative_zero: boolean } | { ok: false; error: string; message: string };
   static formatCoord(kind: 'ra' | 'dec' | 'deg', deg: number, decimals?: number): string;
+  /** the Sun, Moon and planets the component computes for a time (J2000; the Moon topocentric with a place); after `coordsReady()` */
+  static bodiesAt(time: SkyTimeInput, place?: SkyPlace | null): SkyBody[];
+  /** the apparent local sidereal time in degrees; after `coordsReady()` */
+  static siderealDeg(time: SkyTimeInput, lonEastDeg: number): number;
   readonly ready: Promise<SkyViewElement>;
   /** a built-in name, a theme object, or set the attribute theme="css" to read --sky-* custom properties */
   theme: string | SkyTheme;
   refreshCssTheme(): void;
-  bodies: SkyBody[];
+  /** The Sun, Moon and planets drawn: assign a list for your own (it replaces the computed ones); assign null to let the component compute them from the time (and the place) once a time is set. */
+  bodies: SkyBody[] | null;
+  /** The time the sky is drawn for, or null when none is set. Assigning a Date, milliseconds or an ISO string is `setTime` (null is `clearTime`); use `setTime` from TypeScript. */
+  time: Date | null;
+  /** true while following the clock; assigning true is `now()`, false stops. Attribute `live`. */
+  live: boolean;
+  /** The observer for the sidereal time and the topocentric Moon: `{lat_deg, lon_deg}` (east +), or null. Attribute `place="lat,lon"`. */
+  place: SkyPlace | null;
+  setPlace(latDeg: number | null, lonDeg?: number): void;
+  /** Draw the sky for a time; stops live mode; fires `sky-time`. Throws a RangeError for a bad time. */
+  setTime(time: SkyTimeInput): void;
+  /** Move the time by seconds (from the time set, or the clock when none); stops live mode. */
+  stepTime(seconds: number): void;
+  /** Follow the clock (renewed every second) until the next setTime, stepTime or clearTime. */
+  now(): void;
+  /** Forget the time: back to the host's bodies and `setSite`. */
+  clearTime(): void;
   setView(raDeg: number, decDeg: number, fovDeg: number): void;
   /** 'horizon': the zenith is up, the ground stays level, a drag turns the azimuth and changes the altitude (held between -10 and 89.99 degrees); 'sky' (default): the chart, north up. The same place stays in view. Needs setSite. */
   viewMode: 'horizon' | 'sky';

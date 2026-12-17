@@ -1,6 +1,6 @@
 // <sky-view>: the framework-agnostic web wrapper around the wasm SkyView. State in through attributes and properties,
 // events out as DOM CustomEvents, an accessible list of labelled objects in the shadow DOM, theme from JSON or CSS custom properties.
-import init, { SkyView, coord_parse, coord_format } from './skyview_wasm.js';
+import init, { SkyView, coord_parse, coord_format, eph_bodies, eph_lst } from './skyview_wasm.js';
 
 const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint', user_object: '--sky-user-object', list_marker: '--sky-list-marker', list_next: '--sky-list-next', list_path: '--sky-list-path', pick: '--sky-pick' };
 const TEMPLATE = document.createElement('template');
@@ -17,10 +17,17 @@ button { font: inherit; }
 let wasmReady = null;
 const hex = (c) => { const m = /^#([0-9a-f]{6})$/i.exec(c) || null; if (m) return c; const r = /rgba?\((\d+)[ ,]+(\d+)[ ,]+(\d+)/.exec(c); return r ? '#' + [r[1], r[2], r[3]].map((v) => (+v).toString(16).padStart(2, '0')).join('') : null; };
 
+/** a time given as a Date, a number of milliseconds since 1970 or an ISO string, in milliseconds; a bad one throws */
+function toMs(t) {
+  const ms = t instanceof Date ? t.getTime() : typeof t === 'number' ? t : typeof t === 'string' ? Date.parse(t) : NaN;
+  if (!Number.isFinite(ms)) throw new RangeError('time must be a Date, a number of milliseconds or an ISO date string');
+  return ms;
+}
+
 export class SkyViewElement extends HTMLElement {
   static wasmUrl = new URL('./skyview_wasm_bg.wasm', import.meta.url);
   static fontUrl = new URL('./DejaVuSansMono.ttf', import.meta.url);
-  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'mount-draggable', 'cardinals'];
+  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'mount-draggable', 'cardinals', 'time', 'live', 'place'];
 
   /** the data-source interface: (path) => Promise<ArrayBuffer | Uint8Array>; the default fetches next to `pack-base`. The component never talks to the internet by itself. */
   dataSource = null;
@@ -34,6 +41,11 @@ export class SkyViewElement extends HTMLElement {
   static coordsReady() { wasmReady ??= init({ module_or_path: SkyViewElement.wasmUrl }); return wasmReady; }
   static parseCoord(kind, text) { return JSON.parse(coord_parse(kind, String(text))); }
   static formatCoord(kind, deg, decimals = 1) { return coord_format(kind, deg, decimals); }
+
+  /** The Sun, Moon and planets the component computes (`await SkyViewElement.coordsReady()` first): `bodiesAt(time, {lat_deg, lon_deg}?)` gives `[{id, name, kind, ra_deg, dec_deg, size_deg, phase, limb_deg?}]` (J2000; the Moon is topocentric when a place is given). `time` is a Date, a number of milliseconds or an ISO string. Accuracy: docs/ephemeris.md. */
+  static bodiesAt(time, place = null) { const p = place && Number.isFinite(place.lat_deg) && Number.isFinite(place.lon_deg) ? place : null; return JSON.parse(eph_bodies(toMs(time), p ? p.lat_deg : NaN, p ? p.lon_deg : 0)); }
+  /** The apparent local sidereal time in degrees for a time and an east longitude in degrees (`coordsReady()` first). */
+  static siderealDeg(time, lonEastDeg) { return eph_lst(toMs(time), +lonEastDeg); }
 
   /** resolves when the wasm is running; tests and hosts await it */
   ready = new Promise((r) => { this._ready = r; });
@@ -65,9 +77,12 @@ export class SkyViewElement extends HTMLElement {
     this.addEventListener('pointerup', up); this.addEventListener('pointercancel', (e) => { this.#sv.pointer_cancel(); });
     this.addEventListener('wheel', (e) => { e.preventDefault(); this.#sv.wheel(e.deltaY, ...o(e)); }, { passive: false });
     for (const a of SkyViewElement.observedAttributes) if (this.hasAttribute(a)) this.attributeChangedCallback(a, null, this.getAttribute(a));
-    if (this.#bodies.length) { try { this.#sv.set_bodies(JSON.stringify(this.#bodies)); } catch (e) { this.#bodies = []; console.warn('<sky-view> bodies dropped:', e?.message ?? e); } }
+    if (this.#hostBodies) { try { this.#sv.set_bodies(JSON.stringify(this.#bodies)); } catch (e) { this.#bodies = []; this.#hostBodies = false; console.warn('<sky-view> bodies dropped:', e?.message ?? e); } }
     this.#applyTheme();
     if (this.#site) { try { this.#sv.set_site(...this.#site); } catch (e) { this.#site = null; console.warn('<sky-view> setSite dropped:', e?.message ?? e); } }
+    this.#recompute();
+    if (this.#timeMs !== null) this.#emitTime();
+    if (this.#live) this.#startLive();
     if (this.#viewMode) this.#sv.set_view_mode(this.#viewMode);
     // what was handed in before the element was connected could not be checked then: a bad one is dropped with a warning, it never
     // stops the rest (and `ready` still resolves)
@@ -92,7 +107,7 @@ export class SkyViewElement extends HTMLElement {
     this.#raf = requestAnimationFrame(loop);
     this._ready(this);
   }
-  disconnectedCallback() { cancelAnimationFrame(this.#raf); }
+  disconnectedCallback() { cancelAnimationFrame(this.#raf); clearInterval(this.#liveTimer); this.#liveTimer = 0; }
 
   #resize() { const r = this.getBoundingClientRect(); if (this.#sv && r.width > 0) this.#sv.resize(Math.round(r.width), Math.round(r.height), Math.min(window.devicePixelRatio || 1, 3)); }
   #onEvent(d) {
@@ -193,6 +208,9 @@ export class SkyViewElement extends HTMLElement {
     const sv = this.#sv; const n = (s) => s.split(',').map(Number);
     if (name === 'theme') { this.#cssTheme = false; if (v === 'css') { this.#cssTheme = true; this.#theme = 'default'; } else this.#theme = v?.trim().startsWith('{') ? JSON.parse(v) : v; this.#applyTheme(); }
     else if (name === 'density') this.#applyTheme();
+    else if (name === 'time') { if (v === null || v === '') this.clearTime(); else { try { this.setTime(v); } catch (e) { this.dispatchEvent(new CustomEvent('sky-error', { detail: { message: String(e.message) } })); } } }
+    else if (name === 'live') { if (v !== null) this.now(); else this.#setLive(false); }
+    else if (name === 'place') { if (v) { const [la, lo] = n(v); this.setPlace(la, lo); } else this.setPlace(null); }
     if (!sv) return;
     // a number attribute that is not a number (mount="1,") is an error from the component and changes nothing: warn, never throw
     const warn = (f) => { try { f(); } catch (e) { console.warn(`<sky-view> ${name}="${v}":`, e?.message ?? e); } };
@@ -287,7 +305,53 @@ export class SkyViewElement extends HTMLElement {
   hostPosition(hid) { return this.#sv ? JSON.parse(this.#sv.host_position(hid)) : null; }
   precess(raDeg, decDeg, toDate = true) { return this.#sv ? JSON.parse(this.#sv.precess(raDeg, decDeg, toDate)) : null; }
   setViewAltAz(altDeg, azDeg, fovDeg) { this.#sv.set_view_altaz(altDeg, azDeg, fovDeg); }
-  setSite(latDeg, lstDeg) { if (!Number.isFinite(latDeg) || !Number.isFinite(lstDeg)) throw new RangeError('setSite: numbers must be finite'); this.#sv?.set_site(latDeg, lstDeg); this.#site = [latDeg, lstDeg]; }
+  setSite(latDeg, lstDeg) { if (!Number.isFinite(latDeg) || !Number.isFinite(lstDeg)) throw new RangeError('setSite: numbers must be finite'); this.#sv?.set_site(latDeg, lstDeg); this.#place = null; this.#site = [latDeg, lstDeg]; }
+
+  // ---- time (docs/api.md, ADR 0018): the component keeps a time only when the host sets one (or asks for the clock) ----
+  #timeMs = null; #live = false; #liveTimer = 0; #place = null; #hostBodies = false; #computed = [];
+  /** The time the sky is drawn for, a Date, or null when none was set (then nothing is computed from a time). Assigning a Date, milliseconds or an ISO string is `setTime`; null is `clearTime`. */
+  get time() { return this.#timeMs === null ? null : new Date(this.#timeMs); }
+  set time(v) { if (v === null || v === undefined) this.clearTime(); else this.setTime(v); }
+  /** true while the sky follows the clock (after `now()`); `setTime`, `stepTime` and `clearTime` stop it. Assigning is `now()` or stop. */
+  get live() { return this.#live; }
+  set live(on) { if (on) this.now(); else this.#setLive(false); }
+  /** Draw the sky for a time (a Date, milliseconds or an ISO string; a bad value throws a RangeError). Stops live mode. Fires `sky-time`. */
+  setTime(t) { const ms = toMs(t); this.#setLive(false); this.#setTimeMs(ms); }
+  /** Move the time by a number of seconds (negative goes back), from the time set or, when none, from the clock. Stops live mode. Fires `sky-time`. */
+  stepTime(seconds) { const s = Number(seconds); if (!Number.isFinite(s)) throw new RangeError('stepTime takes a number of seconds'); const base = this.#timeMs ?? Date.now(); this.#setLive(false); this.#setTimeMs(base + s * 1000); }
+  /** Follow the clock: the time is the device's clock now and is renewed every second until `setTime`, `stepTime` or `clearTime`. Fires `sky-time`. */
+  now() { this.#setLive(true); this.#setTimeMs(Date.now()); }
+  /** Forget the time: the bodies are the host's again (none if it gave none); the sidereal time stays where it was. Fires `sky-time` with `time_ms: null`. */
+  clearTime() { this.#setLive(false); this.#timeMs = null; this.#recompute(); this.#emitTime(); }
+  /** The observer, so that the sidereal time (and so the horizon) follows the time: `{lat_deg, lon_deg}` (east positive) or null. Takes effect with a time; `setSite(lat, lst)` replaces it. */
+  get place() { return this.#place ? { lat_deg: this.#place[0], lon_deg: this.#place[1] } : null; }
+  set place(p) { if (!p) this.setPlace(null); else this.setPlace(p.lat_deg, p.lon_deg); }
+  setPlace(latDeg, lonDeg) {
+    if (latDeg === null || latDeg === undefined) { this.#place = null; return; }
+    if (![latDeg, lonDeg].every(Number.isFinite) || Math.abs(latDeg) > 90) throw new RangeError('setPlace takes a latitude (-90 to 90) and an east longitude in degrees');
+    this.#place = [+latDeg, +lonDeg]; this.#recompute();
+  }
+  #setTimeMs(ms) { this.#timeMs = ms; this.#recompute(); this.#emitTime(); }
+  #setLive(on) {
+    this.#live = on; clearInterval(this.#liveTimer); this.#liveTimer = 0;
+    if (on) this.#startLive();
+  }
+  #startLive() { clearInterval(this.#liveTimer); this.#liveTimer = setInterval(() => this.#setTimeMs(Date.now()), 1000); }
+  /** the sidereal time, the horizon, the of-date epoch and (unless the host gave its own) the bodies, for the time and the place */
+  #recompute() {
+    const sv = this.#sv, ms = this.#timeMs;
+    if (!sv) return;
+    if (ms === null) { if (!this.#hostBodies && this.#computed.length) { this.#computed = []; sv.set_bodies('[]'); } return; }
+    sv.set_epoch_jd(ms / 86400000 + 2440587.5);
+    const p = this.#place;
+    if (p) { const lst = eph_lst(ms, p[1]); this.#site = [p[0], lst]; sv.set_site(p[0], lst); }
+    if (!this.#hostBodies) { const json = eph_bodies(ms, p ? p[0] : NaN, p ? p[1] : 0); this.#computed = JSON.parse(json); sv.set_bodies(json); }
+  }
+  #emitTime() {
+    const ms = this.#timeMs;
+    const detail = ms === null ? { time_ms: null, iso: null, jd: null, live: false, lst_deg: null } : { time_ms: ms, iso: new Date(ms).toISOString(), jd: ms / 86400000 + 2440587.5, live: this.#live, lst_deg: this.#place && this.#sv ? eph_lst(ms, this.#place[1]) : null };
+    this.dispatchEvent(new CustomEvent('sky-time', { detail }));
+  }
   #setViewFromAttrs() { const g = (a, d) => (this.hasAttribute(a) ? +this.getAttribute(a) : d); this.#sv.set_view(g('ra', 60), g('dec', 20), g('fov', 60)); }
 
   // properties (typed in sky-view.d.ts)
@@ -295,7 +359,9 @@ export class SkyViewElement extends HTMLElement {
   set theme(t) { this.#cssTheme = false; this.#theme = t; this.#applyTheme(); }
   /** re-read the --sky-* custom properties (call after the host's own theme class changed) */
   refreshCssTheme() { this.#cssTheme = true; this.#applyTheme(); }
-  set bodies(b) { this.#sv?.set_bodies(JSON.stringify(b)); this.#bodies = b; }
+  /** The Sun, Moon and planets drawn. Assigning a list is the host's own (it replaces the computed ones, even an empty list); assigning null gives them back to the component, which computes them once a time is set. */
+  get bodies() { return this.#hostBodies ? this.#bodies : this.#computed; }
+  set bodies(b) { if (b === null || b === undefined) { this.#hostBodies = false; this.#bodies = []; this.#computed = []; this.#sv?.set_bodies('[]'); this.#recompute(); return; } this.#sv?.set_bodies(JSON.stringify(b)); this.#hostBodies = true; this.#bodies = b; }
   setView(ra, dec, fov) { this.#sv.set_view(ra, dec, fov); }
   get fovDeg() { return this.#sv.fov_deg(); }
   /** what is drawn, parsed (the state export) */
