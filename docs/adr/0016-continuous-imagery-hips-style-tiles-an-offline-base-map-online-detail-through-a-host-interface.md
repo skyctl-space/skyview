@@ -37,3 +37,24 @@ The cutouts of ADR 0011 are 250 small pictures: each one is a bounded rectangle,
 **Licence mixing (owner decision of 2026-12-16).** Separate tile files, DSS-only content in `tiles-sky-2`, composition at draw time (decisions 5 and 8).
 
 **Removal of the raw-cutout layer (2026-12-16).** The `imagery` layer, its pack file in the viewer, the cutout GL and CPU programs and the wasm and JS picture API are removed; the tiles replace them everywhere. Decision 8 stands as written. The packer's plate reader and the pack format's `SVIM` parser stay (the tile maker uses the plates' WCS; old packs still load).
+
+## Addendum (2026-12-17, the owner's decision): a DSS2 colour pack made from the CDS master; the demo asks no other server
+
+This **replaces** the "Not bundled" bullet of decision 6 and the whole of decision 7.
+
+**Decision.** skyview builds a separate, non-commercial colour pack from the CDS master (`alasky.cds.unistra.fr/DSS/DSSColor`, never from a mirror or another project's copy), converting each tile to WebP as it arrives (`skyview-packer fetch-colour`). The demo draws these tiles from its own server and no longer fetches from the CDS: the CDS tile source and its switch are removed. Where the folder is absent the data pack's Gaia tiles are drawn. The component's `addSurvey` stays as it is, for hosts that want a source of their own. No tile is committed to the repository.
+
+**Why.** Switching from the Gaia base to the CDS colours while zooming was a visible jump. One picture, offline, avoids it and asks nobody for anything while the page is used.
+
+**The terms, as read on 2026-12-17** (a reading, not legal advice):
+- The survey's `properties`: `hips_status = public master clonableOnce`, `hips_license = ODbL-1.0`, `hips_copyright = CNRS/Unistra`, `obs_copyright = Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS`.
+- IVOA HiPS 1.0: "clonableOnce" implies that the copy is allowed, but only from the "master" site. So the copy is made from the master, and is itself marked `unclonable`.
+- https://cds.unistra.fr/legals/ (last updated 7 January 2026): "All Users must comply with the User licence specific to each Dataset." Data sets are cited with their DOI (10.26093/cds/aladin/ht9n-7r) and the CDS service. Nothing there forbids a copy.
+- STScI (https://archive.stsci.edu/dss/copyright.html): the DSS data "may be used freely for all scientific, educational, and non-profit purposes", CC BY-NC-SA 4.0, "forbids the for-profit use of this data"; colour images "retain the data rights of all the original plates".
+
+**Conditions we hold to.** A separate folder with its own licence text, manifest and credit; non-commercial; share-alike (CC BY-NC-SA 4.0 for the images, ODbL-1.0 as the CDS states for its survey; where the two differ we keep both); marked not to be cloned; the code stays MIT.
+
+**What is left open.** The two licences are not reconciled by either publisher, and `clonableOnce` was written with whole-survey mirrors in mind. The question to the CDS (`docs/cds-question-draft.md`) is still worth sending. If the CDS or STScI objects, the folder is removed (and the variable `PUBLISH_DSS_COLOUR` unset) and the demo falls back to Gaia.
+
+**Contents.** HiPS orders 0 to 3 for the whole sky (512 pixel tiles, 51 arcsec a pixel), orders 4 and 5 (13 arcsec a pixel) only around the framing targets of `detail-regions.json`, WebP quality 85. The CDS survey's own tiles of each order are used, so nothing is resampled. Sizes in [data-sources.md](../data-sources.md). Publication (the demo and a release archive) needs the repository variable `PUBLISH_DSS_COLOUR = 1`.
+

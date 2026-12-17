@@ -58,3 +58,5 @@ git push origin v0.1.0
 ```
 
 Open the run in the Actions tab, wait for `build`, then approve `publish`. Afterwards: `gh release view v0.1.0`, download the three files and run the verification above, and record the sha256 of `skyview-artifact.json` where the host pins it (SkyCtl: its vendor manifest). A tag that fails (not on `main`, a test fails) creates nothing: fix, and cut the next patch number; never move or reuse a tag.
+
+With the repository variable `PUBLISH_DSS_COLOUR` set to `1`, the release also carries `skyview-colour-X.Y.Z.tgz` (the DSS2 colour tiles, a separate non-commercial pack, ADR 0016 addendum) and the demo serves them. Without the variable neither does.

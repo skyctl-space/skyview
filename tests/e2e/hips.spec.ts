@@ -90,11 +90,29 @@ test('the all-sky layer is a layer like the others: off draws no tiles, and the 
   await expect.poll(() => page.evaluate(() => (document.querySelector('sky-view') as any).tileStats?.drawn)).toBe(0);
 });
 
-test('the CDS switch is in the layers sheet, off in an automated browser, and the credit stays visible', async ({ page }) => {
+test('without the colour pack the demo keeps the Gaia tiles and asks no other server', async ({ page }) => {
+  const outside: string[] = [];
+  page.on('request', (r) => { if (!r.url().startsWith('http://127.0.0.1:18412/') && !/^(blob|data):/.test(r.url())) outside.push(r.url()); });
+  await page.route('**/colour/manifest.json', (r) => r.fulfill({ status: 404, body: '' }));
   await start(page);
-  await expect(page.getByTestId('advanced-cds')).not.toBeChecked();
-  await expect(page.getByTestId('advanced-note')).toContainText('the CDS sees those requests');
-  await expect(page.getByTestId('credits-cds')).toContainText('Colored & Healpixed by CDS');
+  await expect(page.getByTestId('advanced-cds')).toHaveCount(0);
+  await expect(page.getByTestId('credits-colour')).toBeHidden();
+  await expect.poll(() => page.evaluate(() => (document.querySelector('sky-view') as any).tileStats?.ready ?? 0), { timeout: 30_000 }).toBeGreaterThan(8);
+  expect(outside).toEqual([]);
+});
+
+test('with the colour pack the demo draws its tiles, does not download the Gaia tiles, and shows the credit', async ({ page }) => {
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(r.url()));
+  await page.route('**/colour/manifest.json', (r) => r.fulfill({ json: { format: 'skyview-colour-tiles', tile_w: 16, order_min: 0, base_order: 3, order_max: 5, above_base: { 4: [], 5: [] } } }));
+  await page.route('**/colour/Norder*/**', (r) => r.fulfill({ status: 200, contentType: 'image/png', body: png(16, [80, 60, 40]) }));
+  await start(page);
+  await expect.poll(() => page.evaluate(() => (document.querySelector('sky-view') as any).tileStats?.ready ?? 0), { timeout: 30_000 }).toBeGreaterThan(8);
+  expect(asked.some((u) => u.includes('/colour/Norder'))).toBe(true);
+  expect(asked.some((u) => /tiles-sky-\d\.svt/.test(u))).toBe(false);
+  await page.getByTestId('credits-open').click();
+  await expect(page.getByTestId('credits-colour')).toContainText('Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS');
+  await expect(page.getByTestId('legal')).toContainText('non-commercial');
 });
 
 test('the pack has no raw cutouts any more: the DSS detail is overlay tiles, and the footer carries the DSS credit', async ({ page }) => {

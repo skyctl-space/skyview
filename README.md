@@ -10,7 +10,7 @@ A demo app (`demo/`: search, tap to select, layer switches, field-of-view rectan
 
 ## Data licences
 
-The skyview code is MIT. The sky data packs carry their own licences, listed per file in the pack manifest, and you must follow them. The star data (ESA Hipparcos and Tycho-2) is CC BY-NC 3.0 IGO, credit "ESA". The deep-sky objects are OpenNGC (CC BY-SA 4.0), the star names are the IAU's (CC BY), the constellation figures are d3-celestial (BSD-3-Clause). Details: [docs/data-sources.md](docs/data-sources.md), [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). This is not legal advice.
+The skyview code is MIT. The sky data packs carry their own licences, listed per file in the pack manifest, and you must follow them. The star data (ESA Hipparcos and Tycho-2) is CC BY-NC 3.0 IGO, credit "ESA". The deep-sky objects are OpenNGC (CC BY-SA 4.0), the star names are the IAU's (CC BY), the constellation figures are d3-celestial (BSD-3-Clause). Details: [docs/data-sources.md](docs/data-sources.md), [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). The optional DSS2 colour tiles are a separate, non-commercial pack (STScI images CC BY-NC-SA 4.0, the CDS HiPS ODbL-1.0): "Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS", survey P/DSS2/color (CDS/Aladin, doi:10.26093/cds/aladin/ht9n-7r). This is not legal advice.
 
 ## How it is built
 

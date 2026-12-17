@@ -51,6 +51,13 @@ jobs:
           target/release/skyview-packer build --cache .cache/skyview-pack --cutouts .cache/skyview-dss --out pack-b --allow-non-commercial --no-images --tiles > /dev/null
           diff -r pack-a pack-b
           node scripts/check-licences.mjs --pack pack-a
+      # the DSS2 colour pack, a separate non-commercial archive, only while the repository variable PUBLISH_DSS_COLOUR is 1
+      - if: vars.PUBLISH_DSS_COLOUR == '1'
+        name: the DSS2 colour pack (from the CDS master)
+        run: |
+          v="${{ steps.v.outputs.v }}"
+          target/release/skyview-packer fetch-colour --cache .cache/skyview-pack --out "skyview-colour-$v"
+          mkdir -p out && tar czf "out/skyview-colour-$v.tgz" "skyview-colour-$v"
       - name: the archives and the artifact manifest
         run: |
           v="${{ steps.v.outputs.v }}"
@@ -61,7 +68,7 @@ jobs:
           tar czf "out/skyview-$v.tgz" "skyview-$v"
           tar czf "out/skyview-pack-$v.tgz" "skyview-pack-$v"
           node scripts/check-licences.mjs --tarball "out/skyview-$v.tgz"
-          (cd out && sha256sum "skyview-$v.tgz" "skyview-pack-$v.tgz" skyview-artifact.json > SHA256SUMS && cat SHA256SUMS)
+          (cd out && sha256sum skyview-*.tgz skyview-artifact.json > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: release-files, path: out, if-no-files-found: error, retention-days: 7 }
   publish:

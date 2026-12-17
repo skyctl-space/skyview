@@ -1,4 +1,4 @@
-//! skyview-packer fetch|fetch-images|fetch-hips|build, see docs/data-sources.md.
+//! skyview-packer fetch|fetch-images|fetch-hips|fetch-colour|build, see docs/data-sources.md.
 use serde_json::Value;
 use skyview_core::packfmt::sha256_hex;
 use skyview_packer::*;
@@ -326,6 +326,35 @@ fn run() -> Res<()> {
             println!("{total} tiles ok ({fetched} fetched)");
             Ok(())
         }
+        Some("fetch-colour") => {
+            // the DSS2 colour pack (colour.rs): from the CDS master only, one request at a time, at most 4 a second, each JPEG
+            // turned into WebP as it arrives and thrown away. Resumable: a tile that is there is not asked for again.
+            let out = PathBuf::from(arg(&a, "--out").ok_or("--out <folder>")?);
+            let record = a.iter().any(|x| x == "--record");
+            let dry = a.iter().any(|x| x == "--dry-run");
+            let base: u32 = arg(&a, "--base-order").map_or(Ok(colour::BASE_ORDER), |v| v.parse().map_err(|_| "bad --base-order".to_string()))?;
+            let detail: u32 = arg(&a, "--detail-order").map_or(Ok(colour::DETAIL_ORDER), |v| v.parse().map_err(|_| "bad --detail-order".to_string()))?;
+            let q: f32 = arg(&a, "--quality").map_or(Ok(colour::WEBP_QUALITY), |v| v.parse().map_err(|_| "bad --quality".to_string()))?;
+            let rp = arg(&a, "--regions").unwrap_or_else(|| "tools/pack/detail-regions.json".into());
+            let rdoc: Value = serde_json::from_slice(&std::fs::read(&rp).map_err(|e| format!("{rp}: {e}"))?).map_err(|e| e.to_string())?;
+            let circles: Vec<(f64, f64, f64)> = regions::parse(&rdoc, &framing_targets(&cache)?)?.iter().map(|r| (r.ra_deg, r.dec_deg, r.radius_deg)).collect();
+            let set = colour::tiles(base, detail, &circles);
+            for o in 0..=detail.max(base) {
+                println!("order {o}: {} tiles", set.iter().filter(|t| t.0 == o).count());
+            }
+            if dry {
+                return Ok(());
+            }
+            fetch_colour(&out, &set, &PathBuf::from(arg(&a, "--list").unwrap_or_else(|| "tools/pack/dss2-color-hips.json".into())), arg(&a, "--jpeg-cache").map(PathBuf::from), q, record)?;
+            let bytes: u64 = set.iter().filter_map(|t| std::fs::metadata(out.join(colour::path(t.0, t.1, "webp"))).ok()).map(|m| m.len()).sum();
+            let write = |n: &str, b: &[u8]| std::fs::write(out.join(n), b).map_err(|e| format!("{n}: {e}"));
+            write("manifest.json", colour::manifest(&set, base, bytes, q).as_bytes())?;
+            write("properties", colour::properties(detail.max(base)).as_bytes())?;
+            let lic = sources_path.parent().unwrap_or(Path::new(".")).join("licenses").join(colour::LICENSE_FILE);
+            write(colour::LICENSE_FILE, &std::fs::read(&lic).map_err(|e| format!("{}: {e}", lic.display()))?)?;
+            println!("colour pack {}: {} tiles, {bytes} bytes of WebP", out.display(), set.len());
+            Ok(())
+        }
         Some("fetch-gaia") => {
             // ESA's Gaia all-sky colour image (one file, 193 MB), into <cache>/gaia/, checked against the pinned sha256
             let dir = cache.join("gaia");
@@ -426,11 +455,145 @@ fn run() -> Res<()> {
             }
             Ok(())
         }
-        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-hips [--record] [--order 3] [--pause-ms 1000] (the CDS DSS2 colour tiles; slow, polite) | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
+        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-hips [--record] [--order 3] [--pause-ms 1000] (the CDS DSS2 colour tiles; slow, polite) | fetch-colour --out DIR [--record] [--jpeg-cache DIR] [--dry-run] (the DSS2 colour pack, WebP) | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
     }
 }
 
 /// The framing targets (Messier, Caldwell, planetary nebulae) from the cached OpenNGC files.
+/// Fetch and convert the tiles that are not there yet. Every JPEG is checked against its pin in `list` (`--record` adds the new ones).
+fn fetch_colour(
+    out: &Path,
+    set: &std::collections::BTreeSet<(u32, u32)>,
+    list_path: &Path,
+    jpeg_cache: Option<PathBuf>,
+    q: f32,
+    record: bool,
+) -> Result<(), String> {
+    let mut list: Value = serde_json::from_slice(
+        &std::fs::read(list_path).map_err(|e| format!("{}: {e}", list_path.display()))?,
+    )
+    .map_err(|e| e.to_string())?;
+    let mut pins: std::collections::BTreeMap<(u32, u32), String> = list["tiles"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| {
+            Some((
+                (
+                    t["order"].as_u64().unwrap_or(3) as u32,
+                    t["npix"].as_u64()? as u32,
+                ),
+                t["sha256"].as_str()?.to_string(),
+            ))
+        })
+        .collect();
+    let tmp = out.join("tmp");
+    let todo: Vec<(u32, u32)> = set
+        .iter()
+        .copied()
+        .filter(|t| !out.join(colour::path(t.0, t.1, "webp")).exists())
+        .collect();
+    println!(
+        "{} tiles to fetch, {} there",
+        todo.len(),
+        set.len() - todo.len()
+    );
+    let save = |list: &mut Value,
+                pins: &std::collections::BTreeMap<(u32, u32), String>|
+     -> Result<(), String> {
+        list["tiles"] = pins
+            .iter()
+            .map(|(t, h)| serde_json::json!({"order": t.0, "npix": t.1, "sha256": h}))
+            .collect();
+        let mut t = serde_json::to_string_pretty(list).map_err(|e| e.to_string())?;
+        t.push('\n');
+        std::fs::write(list_path, t).map_err(|e| e.to_string())
+    };
+    let mut done = 0;
+    for chunk in todo.chunks(20) {
+        std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+        let mut jpegs: Vec<PathBuf> = Vec::new();
+        let mut curl = Command::new("curl");
+        curl.args([
+            "-fsS",
+            "--rate",
+            "4/s",
+            "--retry",
+            "5",
+            "--retry-all-errors",
+            "--retry-delay",
+            "20",
+            "--connect-timeout",
+            "30",
+            "--max-time",
+            "600",
+            "-A",
+            images::USER_AGENT,
+        ]);
+        let mut asked = 0;
+        for &(o, n) in chunk {
+            // an order-3 tile the evaluation cache of `fetch-hips` already has is not asked for again
+            if let Some(p) = jpeg_cache
+                .as_ref()
+                .filter(|_| o == 3)
+                .map(|d| d.join(format!("Npix{n}.jpg")))
+                .filter(|p| p.exists())
+            {
+                jpegs.push(p);
+                continue;
+            }
+            let p = tmp.join(format!("o{o}-{n}.jpg"));
+            curl.arg("-o").arg(&p).arg(format!(
+                "{}/{}",
+                colour::SURVEY_URL,
+                colour::path(o, n, "jpg")
+            ));
+            jpegs.push(p);
+            asked += 1;
+        }
+        if asked > 0 && !curl.status().map_err(|e| e.to_string())?.success() {
+            return Err(
+                "a download from the CDS failed (run again: what is done stays done)".into(),
+            );
+        }
+        for (&(o, n), p) in chunk.iter().zip(&jpegs) {
+            let b = std::fs::read(p).map_err(|e| format!("{}: {e}", p.display()))?;
+            let got = sha256_hex(&b);
+            match pins.get(&(o, n)) {
+                Some(h) if *h != got => {
+                    return Err(format!(
+                        "order {o} Npix{n}: sha256 {got} differs from the list ({h})"
+                    ))
+                }
+                None if !record => {
+                    return Err(format!(
+                        "order {o} Npix{n}: not in the list; use --record for a new set"
+                    ))
+                }
+                _ => {}
+            }
+            pins.insert((o, n), got);
+            let webp = out.join(colour::path(o, n, "webp"));
+            std::fs::create_dir_all(webp.parent().unwrap_or(out)).map_err(|e| e.to_string())?;
+            let part = webp.with_extension("part");
+            std::fs::write(&part, colour::convert(&b, q)?).map_err(|e| e.to_string())?;
+            std::fs::rename(&part, &webp).map_err(|e| e.to_string())?;
+            if p.starts_with(&tmp) {
+                let _ = std::fs::remove_file(p);
+            }
+        }
+        done += chunk.len();
+        if record {
+            save(&mut list, &pins)?;
+        }
+        if done % 200 == 0 {
+            println!("{done}/{}", todo.len());
+        }
+    }
+    let _ = std::fs::remove_dir_all(&tmp);
+    Ok(())
+}
+
 fn framing_targets(cache: &Path) -> Result<Vec<images::Target>, String> {
     let read = |n: &str| {
         std::fs::read_to_string(cache.join(n)).map_err(|e| format!("{n}: {e} (run fetch first)"))

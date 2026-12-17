@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="color-scheme" content="dark light">
-<!-- What this page may load: itself, the finer pictures from the CDS, nothing else (security review F17). The wasm needs
+<!-- What this page may load: itself, nothing else (security review F17). The wasm needs
      'wasm-unsafe-eval'; the component styles itself, so styles may be inline; a picture or a font may be a blob or data URL. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://alasky.cds.unistra.fr; connect-src 'self' https://alasky.cds.unistra.fr; font-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data: blob:; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>skyview demo</title>
 <link rel="icon" type="image/svg+xml" href="brand/favicon.svg">
 <link rel="stylesheet" href="demo.css">
 </head>
 <body data-theme="dark">
-<sky-view id="sky" theme="default" ra="83.8" dec="-5.4" fov="30" mount="83.8,-5.4" mount-draggable fov-rect="1.6,1.2,0" list-label="Objects on the map" pack-base="pack/"></sky-view>
+<sky-view id="sky" theme="default" ra="83.8" dec="-5.4" fov="30" mount="83.8,-5.4" mount-draggable fov-rect="1.6,1.2,0" list-label="Objects on the map"></sky-view>
 
 <header class="top">
   <div class="searchrow">
@@ -190,11 +190,6 @@
         <input type="range" id="ls-opacity" min="0" max="1" step="0.05" value="1" data-testid="landscape-opacity"></label>
     </div>
     <p class="muted" id="ls-note" data-testid="landscape-note" role="status"></p>
-  <div class="advanced" data-testid="advanced-controls">
-    <h3>Online pictures</h3>
-    <label class="sw"><input type="checkbox" id="a-cds" data-testid="advanced-cds"> Fetch finer pictures from the CDS when online</label>
-    <p class="muted" id="a-note" data-testid="advanced-note">On by default. This page asks the CDS in Strasbourg (alasky.cds.unistra.fr) for sky tiles as you zoom in, and the CDS sees those requests (the tiles are kept in this browser, up to about 60 MB). The offline picture in the page always works without it. The choice is kept on this device only.</p>
-  </div>
   <p class="muted" id="l-note">Layers marked later need data that the pack does not have yet.</p>
 </section>
 
@@ -211,7 +206,7 @@
   <p id="cr-notice" data-testid="credits-notice"></p>
   <ul id="cr-sources" data-testid="credits-sources"></ul>
   <p class="muted" id="cr-files"></p>
-  <p id="cr-cds" data-testid="credits-cds">Image: DSS2 colour, STScI/CDS (CDS HiPS), ODbL-1.0, when the online pictures are on: Digitized Sky Survey - STScI/NASA, Colored &amp; Healpixed by CDS. The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S. Government grant NAG W-2166. See the <a href="https://alasky.cds.unistra.fr/DSS/DSSColor/properties" target="_blank" rel="noopener noreferrer">survey's properties</a> for the full acknowledgement.</p>
+  <p id="cr-colour" data-testid="credits-colour" hidden>Sky picture: DSS2 colour, from the CDS survey P/DSS2/color (CDS/Aladin, <a href="https://doi.org/10.26093/cds/aladin/ht9n-7r" target="_blank" rel="noopener noreferrer">doi:10.26093/cds/aladin/ht9n-7r</a>): Digitized Sky Survey - STScI/NASA, Colored &amp; Healpixed by CDS. Non-commercial use only (STScI images: CC BY-NC-SA 4.0; CDS HiPS: ODbL-1.0); re-encoded as WebP by skyview; do not copy these tiles again, take your own copy from the CDS. The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S. Government grant NAG W-2166. <a href="colour/LICENSE-DATA-sky-DSS2-colour.txt" target="_blank" rel="noopener noreferrer">Licence and full acknowledgement</a>.</p>
   <h3>Landscapes (the demo only)</h3>
   <ul id="cr-landscapes" data-testid="credits-landscapes"></ul>
   <p class="muted">The skyview code is MIT-licensed (see <a href="LICENSE">LICENSE</a> and <a href="THIRD_PARTY_LICENSES.md">THIRD_PARTY_LICENSES.md</a>). This is not legal advice.</p>

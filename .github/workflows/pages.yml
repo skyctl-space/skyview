@@ -28,7 +28,12 @@ jobs:
         with: { path: .cache/skyview-pack, key: "skyview-downloads-${{ hashFiles('tools/pack/sources.json') }}" }
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: .cache/skyview-dss, key: "skyview-dss-${{ hashFiles('tools/pack/dss2-red-cutouts.json') }}" }
+      # the DSS2 colour tiles (a separate, non-commercial pack): published ONLY while the repository variable PUBLISH_DSS_COLOUR is 1
+      - if: vars.PUBLISH_DSS_COLOUR == '1'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with: { path: .cache/skyview-colour, key: "skyview-colour-${{ hashFiles('tools/pack/dss2-color-hips.json') }}" }
       - name: build the demo folder (examples/pkg is the release WebGL2 build; the test raster is built too but not published)
+        env: { SKYVIEW_COLOUR: "${{ vars.PUBLISH_DSS_COLOUR }}" }
         run: TEST=1 scripts/build-wasm.sh && scripts/assemble.sh && scripts/package-demo.sh demo-dist
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
