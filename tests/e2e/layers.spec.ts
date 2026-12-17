@@ -178,3 +178,15 @@ test('keyboard: the switches are reachable with Tab and toggle with Space', asyn
   await page.keyboard.press('Space');
   expect((await layers(page)).stars).toBe(true);
 });
+
+test('framing: four layer ids hide the selection ring and everything of the mount, in one assignment, and bring them back', async ({ page }) => {
+  await start(page);
+  await page.evaluate(() => { const s = document.querySelector('sky-view') as any; const h = s.search('M42', 1)[0]; s.setView(h.ra_deg, h.dec_deg, 3); s.setAttribute('selected', String(h.id)); s.layers = { fov_compass: true }; });
+  await expect.poll(async () => { const d = await drawn(page); return [d.selection !== null, d.crosshair !== null, d.fov.length > 0, d.compass !== undefined]; }).toEqual([true, true, true, true]);
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { selection: false, mount_crosshair: false, fov: false, fov_compass: false }; });
+  await expect.poll(async () => { const d = await drawn(page); return [d.selection, d.crosshair, d.fov.length, d.compass]; }).toEqual([null, null, 0, undefined]);
+  // the selection itself is untouched: only its ring is hidden
+  expect(await page.evaluate(() => (document.querySelector('sky-view') as any).getAttribute('selected'))).not.toBeNull();
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { selection: true, mount_crosshair: true, fov: true }; });
+  await expect.poll(async () => { const d = await drawn(page); return [d.selection !== null, d.crosshair !== null, d.fov.length > 0]; }).toEqual([true, true, true]);
+});
