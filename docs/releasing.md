@@ -1,6 +1,6 @@
 # Releasing skyview
 
-A release is a pushed tag `vX.Y.Z` on a commit of `main`. The tag is pushed by the owner (tags `v*` are protected by a ruleset); nothing in this repository pushes one.
+A release is a pushed tag `vX.Y.Z` on a commit of `main` (a tag with a `-`, such as `v0.1.0-beta.2`, is published as a GitHub pre-release). The tag is pushed by the owner (tags `v*` are protected by a ruleset); nothing in this repository pushes one.
 
 ## What a release contains
 

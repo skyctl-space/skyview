@@ -82,4 +82,7 @@ jobs:
       - name: attach to the GitHub release (the only place it goes)
         env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
         run: |
-          gh release create "$GITHUB_REF_NAME" out/skyview-*.tgz out/skyview-artifact.json out/SHA256SUMS --title "skyview ${GITHUB_REF_NAME#v}" --notes "The skyview code is MIT. The sky data packs carry their own licences, listed per file, and you must follow them; the star data is ESA CC BY-NC 3.0 IGO. See docs/data-sources.md. Verify: gh attestation verify <file> --repo ${{ github.repository }}" --generate-notes --verify-tag
+          # a tag with a "-" (v0.1.0-beta.2) is a pre-release, never the "latest" one
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" $pre out/skyview-*.tgz out/skyview-artifact.json out/SHA256SUMS --title "skyview ${GITHUB_REF_NAME#v}" --notes "The skyview code is MIT. The sky data packs carry their own licences, listed per file, and you must follow them; the star data is ESA CC BY-NC 3.0 IGO. See docs/data-sources.md. Verify: gh attestation verify <file> --repo ${{ github.repository }}" --generate-notes --verify-tag
