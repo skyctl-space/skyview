@@ -5,7 +5,7 @@ use skyview_core::{phase_lit_polygon, DrawList, MarkKind};
 use wasm_bindgen::prelude::*;
 use web_sys::{
     CanvasRenderingContext2d, HtmlCanvasElement, WebGl2RenderingContext as GL, WebGlProgram,
-    WebGlShader,
+    WebGlShader, WebGlUniformLocation,
 };
 
 const VS_POINTS: &str = "#version 300 es
@@ -85,6 +85,46 @@ fn rgb(c: [u8; 3]) -> String {
     format!("rgb({},{},{})", c[0], c[1], c[2])
 }
 
+struct TileLocations {
+    size: Option<WebGlUniformLocation>,
+    tint: Option<WebGlUniformLocation>,
+    tex: Option<WebGlUniformLocation>,
+    mode: Option<WebGlUniformLocation>,
+    paper: Option<WebGlUniformLocation>,
+    over: Option<WebGlUniformLocation>,
+    soft: Option<WebGlUniformLocation>,
+    alpha: Option<WebGlUniformLocation>,
+    gamma: Option<WebGlUniformLocation>,
+    gain: Option<WebGlUniformLocation>,
+    opacity: Option<WebGlUniformLocation>,
+    p: u32,
+    t: u32,
+    a: u32,
+}
+
+impl TileLocations {
+    fn new(gl: &GL, program: &WebGlProgram) -> TileLocations {
+        let u = |n: &str| gl.get_uniform_location(program, n);
+        let at = |n: &str| gl.get_attrib_location(program, n) as u32;
+        TileLocations {
+            size: u("u_size"),
+            tint: u("u_tint"),
+            tex: u("u_tex"),
+            mode: u("u_mode"),
+            paper: u("u_paper"),
+            over: u("u_over"),
+            soft: u("u_soft"),
+            alpha: u("u_alpha"),
+            gamma: u("u_gamma"),
+            gain: u("u_gain"),
+            opacity: u("u_opacity"),
+            p: at("p"),
+            t: at("t"),
+            a: at("a"),
+        }
+    }
+}
+
 pub struct GlRenderer {
     gl: GL,
     ctx: CanvasRenderingContext2d,
@@ -94,6 +134,9 @@ pub struct GlRenderer {
     lp: WebGlProgram,
     land: WebGlProgram,
     tp: WebGlProgram,
+    /// the tile program's locations, looked up once: in Safari each lookup crosses to the GPU process, and there were about three
+    /// per tile and frame
+    tile_loc: TileLocations,
     /// the all-sky tiles the host has decoded and uploaded: (texture, bytes, the frame it was last drawn in)
     tiles: std::collections::HashMap<skyview_core::TileKey, (web_sys::WebGlTexture, usize, u64)>,
     tile_bytes: usize,
@@ -123,6 +166,7 @@ impl GlRenderer {
             program(&gl, VS_TILE, FS_TILE)?,
         );
         let buf = gl.create_buffer().ok_or("no buffer")?;
+        let tile_loc = TileLocations::new(&gl, &tp);
         gl.enable(GL::BLEND);
         gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
         Ok(GlRenderer {
@@ -133,6 +177,7 @@ impl GlRenderer {
             pp,
             lp,
             land,
+            tile_loc,
             tp,
             tiles: std::collections::HashMap::new(),
             tile_bytes: 0,
@@ -257,20 +302,16 @@ impl GlRenderer {
         if dl.tiles.is_empty() {
             return;
         }
-        let (gl, t) = (&self.gl, &dl.theme);
+        let (gl, t, loc) = (&self.gl, &dl.theme, &self.tile_loc);
         gl.use_program(Some(&self.tp));
-        gl.uniform2f(
-            gl.get_uniform_location(&self.tp, "u_size").as_ref(),
-            dl.w as f32,
-            dl.h as f32,
-        );
+        gl.uniform2f(loc.size.as_ref(), dl.w as f32, dl.h as f32);
         gl.uniform3f(
-            gl.get_uniform_location(&self.tp, "u_tint").as_ref(),
+            loc.tint.as_ref(),
             t.image_tint[0] as f32 / 255.0,
             t.image_tint[1] as f32 / 255.0,
             t.image_tint[2] as f32 / 255.0,
         );
-        gl.uniform1i(gl.get_uniform_location(&self.tp, "u_tex").as_ref(), 0);
+        gl.uniform1i(loc.tex.as_ref(), 0);
         let mode = if t.image_ink {
             2.0
         } else if t.image_mono {
@@ -278,20 +319,16 @@ impl GlRenderer {
         } else {
             0.0
         };
-        gl.uniform1f(gl.get_uniform_location(&self.tp, "u_mode").as_ref(), mode);
+        gl.uniform1f(loc.mode.as_ref(), mode);
         gl.uniform3f(
-            gl.get_uniform_location(&self.tp, "u_paper").as_ref(),
+            loc.paper.as_ref(),
             t.background[0] as f32 / 255.0,
             t.background[1] as f32 / 255.0,
             t.background[2] as f32 / 255.0,
         );
         // the canvas keeps its alpha (it is opaque): only the colour is blended, replacing what is under by the tile's alpha
         gl.blend_func_separate(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA, GL::ZERO, GL::ONE);
-        let (lp, lt, la) = (
-            gl.get_attrib_location(&self.tp, "p") as u32,
-            gl.get_attrib_location(&self.tp, "t") as u32,
-            gl.get_attrib_location(&self.tp, "a") as u32,
-        );
+        let (lp, lt, la) = (loc.p, loc.t, loc.a);
         // a see-through survey is blended once a pixel: its tiles come finest first and the depth buffer keeps the parent out
         let mut once = None;
         for d in &dl.tiles {
@@ -333,10 +370,7 @@ impl GlRenderer {
             }
             gl.active_texture(GL::TEXTURE0);
             gl.bind_texture(GL::TEXTURE_2D, Some(&entry.0));
-            gl.uniform1f(
-                gl.get_uniform_location(&self.tp, "u_over").as_ref(),
-                if d.overlay { 1.0 } else { 0.0 },
-            );
+            gl.uniform1f(loc.over.as_ref(), if d.overlay { 1.0 } else { 0.0 });
             if d.overlay {
                 // screen (light) or multiply (ink); the canvas keeps its alpha
                 if t.image_ink {
@@ -349,23 +383,13 @@ impl GlRenderer {
             }
             // only the whole-sky base (survey 0) is softened: a host's own tiles and the DSS detail are real detail
             gl.uniform1f(
-                gl.get_uniform_location(&self.tp, "u_soft").as_ref(),
+                loc.soft.as_ref(),
                 if d.key.0 == 0 && !d.overlay { 1.0 } else { 0.0 },
             );
-            gl.uniform1f(
-                gl.get_uniform_location(&self.tp, "u_alpha").as_ref(),
-                d.alpha as f32,
-            );
-            for (name, value) in [
-                ("u_gamma", d.tone.gamma),
-                ("u_gain", d.tone.gain),
-                ("u_opacity", d.tone.opacity),
-            ] {
-                gl.uniform1f(
-                    gl.get_uniform_location(&self.tp, name).as_ref(),
-                    value as f32,
-                );
-            }
+            gl.uniform1f(loc.alpha.as_ref(), d.alpha as f32);
+            gl.uniform1f(loc.gamma.as_ref(), d.tone.gamma as f32);
+            gl.uniform1f(loc.gain.as_ref(), d.tone.gain as f32);
+            gl.uniform1f(loc.opacity.as_ref(), d.tone.opacity as f32);
             gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.buf));
             gl.buffer_data_with_array_buffer_view(
                 GL::ARRAY_BUFFER,

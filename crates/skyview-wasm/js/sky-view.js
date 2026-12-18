@@ -62,8 +62,11 @@ export class SkyViewElement extends HTMLElement {
     const ro = new ResizeObserver(() => this.#resize()); ro.observe(this);
     this.#resize();
     const o = (e) => { const r = this.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+    // the fingers (or the mouse button) on the map: while there are some, pointer events do the pinch
+    const held = new Set();
     this.addEventListener('pointerdown', (e) => {
       if (e.target !== this) return;
+      held.add(e.pointerId);
       this.setPointerCapture(e.pointerId);
       const [x, y] = o(e), c = this.hasAttribute('mount-draggable') ? this.getState().crosshair : null;
       if (c && Math.hypot(c[0] - x, c[1] - y) <= 28) { this.#dragMount = e.pointerId; return; }
@@ -73,8 +76,19 @@ export class SkyViewElement extends HTMLElement {
       if (this.#dragMount === e.pointerId) { const [ra, dec] = JSON.parse(this.#sv.unproject(...o(e))); this.#sv.set_mount(ra, dec); this.dispatchEvent(new CustomEvent('sky-mount', { detail: { ra_deg: ra, dec_deg: dec } })); return; }
       this.#sv.pointer_move(e.pointerId, ...o(e));
     });
-    const up = (e) => { if (this.#dragMount === e.pointerId) { this.#dragMount = -1; return; } this.#sv.pointer_up(e.pointerId, performance.now()); };
-    this.addEventListener('pointerup', up); this.addEventListener('pointercancel', (e) => { this.#sv.pointer_cancel(); });
+    const up = (e) => { held.delete(e.pointerId); if (this.#dragMount === e.pointerId) { this.#dragMount = -1; return; } this.#sv.pointer_up(e.pointerId, performance.now()); };
+    this.addEventListener('pointerup', up); this.addEventListener('pointercancel', (e) => { held.clear(); this.#sv.pointer_cancel(); });
+    // Safari on a Mac says a trackpad pinch with its own gesture events (other browsers send a wheel event with Ctrl): without
+    // this the pinch magnified the whole page instead of the sky. `scale` is the pinch since it began.
+    let pinched = 1;
+    this.addEventListener('gesturestart', (e) => { e.preventDefault(); pinched = e.scale || 1; });
+    this.addEventListener('gesturechange', (e) => {
+      e.preventDefault();
+      const by = e.scale / pinched; pinched = e.scale;
+      // the core zooms by exp(-delta * 0.0015) for a wheel: the delta that gives this factor
+      if (held.size === 0 && by > 0 && Number.isFinite(by)) this.#sv.wheel(-Math.log(by) / 0.0015, ...o(e));
+    });
+    this.addEventListener('gestureend', (e) => e.preventDefault());
     this.addEventListener('wheel', (e) => { e.preventDefault(); this.#sv.wheel(e.deltaY, ...o(e)); }, { passive: false });
     for (const a of SkyViewElement.observedAttributes) if (this.hasAttribute(a)) this.attributeChangedCallback(a, null, this.getAttribute(a));
     if (this.#hostBodies) { try { this.#sv.set_bodies(JSON.stringify(this.#bodies)); } catch (e) { this.#bodies = []; this.#hostBodies = false; console.warn('<sky-view> bodies dropped:', e?.message ?? e); } }

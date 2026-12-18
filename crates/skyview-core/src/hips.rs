@@ -6,7 +6,9 @@
 //! `missing`: coarse first, nearest the middle first, never more than the cap. A failed or slow tile never blocks a frame.
 use crate::healpix;
 use crate::{Scene, View};
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 /// (survey id, order, npix)
 pub type TileKey = (u8, u8, u32);
@@ -125,9 +127,6 @@ pub fn vertex_alpha(feather: &[bool; 4], n: u32, a: u32, b: u32) -> f64 {
     f.min(1.0)
 }
 
-fn xyz(ra: f64, dec: f64) -> [f64; 3] {
-    [dec.cos() * ra.cos(), dec.cos() * ra.sin(), dec.sin()]
-}
 /// The pixel across each edge of tile `p` (same order): the point just past the edge's middle, found on the sphere.
 fn neighbours(order: u32, p: u64) -> [u64; 4] {
     let mut out = [p; 4];
@@ -142,7 +141,7 @@ fn neighbours(order: u32, p: u64) -> [u64; 4] {
     {
         let (re, de) = healpix::pix_point(order, p, eu, ev);
         let (ri, di) = healpix::pix_point(order, p, eu + du, ev + dv);
-        let (e, n) = (xyz(re, de), xyz(ri, di));
+        let (e, n) = (crate::unit_vec(re, de), crate::unit_vec(ri, di));
         let o = [2.0 * e[0] - n[0], 2.0 * e[1] - n[1], 2.0 * e[2] - n[2]];
         let l = (o[0] * o[0] + o[1] * o[1] + o[2] * o[2]).sqrt();
         out[i] = healpix::ang2pix(
@@ -164,29 +163,80 @@ pub fn chosen_order(view: &View, s: &Survey) -> u32 {
     ideal_order(view, s.tile_w).clamp(s.order_min as i32, s.order_max as i32) as u32
 }
 
-/// The tiles of `order` on the screen, the nearest the middle first, at most `cap`.
-pub fn visible(view: &View, order: u32, cap: usize) -> Vec<u32> {
+/// (distance from the middle, pixel of the finest order) of a grid of screen points, row by row.
+type Samples = Rc<Vec<(f64, u64)>>;
+/// The unit vectors of a tile's mesh points.
+type Points = Rc<Vec<[f64; 3]>>;
+/// What a frame needs again and again: the screen samples of the last view, and the sky points of each tile's mesh and its
+/// neighbours, which never move on the sky.
+#[derive(Default)]
+struct Cache {
+    samples: Option<([u64; 7], Samples)>,
+    meshes: HashMap<(u32, u64, u32), Points>,
+    neighbours: HashMap<(u32, u64), [u64; 4]>,
+}
+thread_local!(static CACHE: RefCell<Cache> = RefCell::default());
+/// Most tiles whose sky points are kept (about 2 KiB each) before the cache starts again.
+const MESH_CACHE: usize = 2048;
+
+/// The screen, sampled once per view: a pixel of any coarser order is a shift of the finest one (the NESTED scheme).
+fn samples(view: &View) -> Samples {
+    let (lat, lst) = match view.frame {
+        crate::Frame::Equatorial => (f64::NAN, f64::NAN),
+        crate::Frame::Horizon { lat, lst } => (lat, lst),
+    };
+    let key = [view.ra0, view.dec0, view.scale, view.w, view.h, lat, lst].map(f64::to_bits);
+    if let Some(s) = CACHE.with(|c| {
+        let c = c.borrow();
+        c.samples
+            .as_ref()
+            .filter(|s| s.0 == key)
+            .map(|s| s.1.clone())
+    }) {
+        return s;
+    }
     let step = 20.0;
     let margin = 5;
     let (cx, cy) = (view.w / 2.0, view.h / 2.0);
-    let mut seen: HashSet<u32> = HashSet::new();
-    let mut found: Vec<(f64, u32)> = Vec::new();
+    let m = view.rotation();
     // a tile is at least ~80 pixels wide, so 100 pixels past every edge finds the tile whose corner only just comes in
     let (nx, ny) = (
         (view.w / step).ceil() as i32 + margin,
         (view.h / step).ceil() as i32 + margin,
     );
+    let mut out = Vec::with_capacity(((nx + margin + 1) * (ny + margin + 1)).max(0) as usize);
     for j in -margin..=ny {
         for i in -margin..=nx {
             let (x, y) = (i as f64 * step, j as f64 * step);
-            let (ra, dec) = view.unproject(x, y);
-            if !ra.is_finite() || !dec.is_finite() {
+            let v = view.unproject_vec(&m, x, y);
+            if !v.iter().all(|c| c.is_finite()) {
                 continue;
             }
-            let p = healpix::ang2pix(order, ra, dec) as u32;
-            if seen.insert(p) {
-                found.push(((x - cx).hypot(y - cy), p));
-            }
+            let p = healpix::zphi2pix(healpix::MAX_ORDER, v[2].clamp(-1.0, 1.0), v[1].atan2(v[0]));
+            let (dx, dy) = (x - cx, y - cy);
+            out.push(((dx * dx + dy * dy).sqrt(), p));
+        }
+    }
+    let out = Rc::new(out);
+    CACHE.with(|c| c.borrow_mut().samples = Some((key, out.clone())));
+    out
+}
+
+/// The tiles of `order` on the screen, the nearest the middle first, at most `cap`.
+pub fn visible(view: &View, order: u32, cap: usize) -> Vec<u32> {
+    let shift = 2 * (healpix::MAX_ORDER - order.min(healpix::MAX_ORDER));
+    let mut seen: HashSet<u32> = HashSet::new();
+    let mut found: Vec<(f64, u32)> = Vec::new();
+    let mut last = u64::MAX;
+    for &(d, fine) in samples(view).iter() {
+        let p = fine >> shift;
+        // neighbouring samples are mostly the same tile
+        if p == last {
+            continue;
+        }
+        last = p;
+        if seen.insert(p as u32) {
+            found.push((d, p as u32));
         }
     }
     found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
@@ -218,16 +268,35 @@ pub fn plan(view: &View, order: u32, order_min: u32) -> Vec<(usize, u32, u32)> {
 
 /// The mesh of a tile on the screen, or None when a point of it cannot be projected.
 pub fn mesh(view: &View, order: u32, p: u64, n: u32) -> Option<Vec<[f64; 2]>> {
-    let mut out = Vec::with_capacity(((n + 1) * (n + 1)) as usize);
-    for b in 0..=n {
-        for a in 0..=n {
-            let (ra, dec) = healpix::pix_point(order, p, a as f64 / n as f64, b as f64 / n as f64);
-            let (x, y) = view.project(ra, dec)?;
-            if !x.is_finite() || !y.is_finite() {
-                return None;
+    let cached = CACHE.with(|c| c.borrow().meshes.get(&(order, p, n)).cloned());
+    let points = cached.unwrap_or_else(|| {
+        let mut points = Vec::with_capacity(((n + 1) * (n + 1)) as usize);
+        for b in 0..=n {
+            for a in 0..=n {
+                let (ra, dec) =
+                    healpix::pix_point(order, p, a as f64 / n as f64, b as f64 / n as f64);
+                points.push(crate::unit_vec(ra, dec));
             }
-            out.push([x, y]);
         }
+        let points = Rc::new(points);
+        CACHE.with(|c| {
+            let mut c = c.borrow_mut();
+            if c.meshes.len() >= MESH_CACHE {
+                c.meshes.clear();
+                c.neighbours.clear();
+            }
+            c.meshes.insert((order, p, n), points.clone());
+        });
+        points
+    });
+    let m = view.rotation();
+    let mut out = Vec::with_capacity(points.len());
+    for v in points.iter() {
+        let (x, y) = view.project_vec(&m, v)?;
+        if !x.is_finite() || !y.is_finite() {
+            return None;
+        }
+        out.push([x, y]);
     }
     Some(out)
 }
@@ -261,7 +330,13 @@ fn push_tile(
 ) -> bool {
     let oo = key.1 as u32;
     let q = key.2 as u64;
-    let nb = neighbours(oo, q);
+    let nb = CACHE
+        .with(|c| c.borrow().neighbours.get(&(oo, q)).copied())
+        .unwrap_or_else(|| {
+            let nb = neighbours(oo, q);
+            CACHE.with(|c| c.borrow_mut().neighbours.insert((oo, q), nb));
+            nb
+        });
     let mut feather = [false; 4];
     for i in 0..4 {
         feather[i] = oo > s.order_min as u32
