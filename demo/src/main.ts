@@ -475,7 +475,7 @@ function skyLook() {
 // The sky picture: the DSS2 colour pack (a separate folder, `colour/`, with its own licence and manifest; ADR 0016 addendum) where it
 // is there, else the data pack's own Gaia tiles. Everything comes from this page's own server: no request goes anywhere else. The
 // component's host survey (`addSurvey`) asks for one tile file at a time, only for what the screen shows.
-interface ColourPack { format: string; tile_w: number; order_min: number; base_order: number; order_max: number; above_base: Record<string, number[]> }
+interface ColourPack { format: string; tile_w: number; order_min: number; base_order: number; order_max: number; above_base: Record<string, number[]>; pack_base?: string }
 function addColour(c: ColourPack) {
   const above = new Map(Object.entries(c.above_base).map(([o, l]) => [+o, new Set(l)]));
   sky.addSurvey({ id: 1, order_min: c.order_min, order_max: c.order_max, tile_w: c.tile_w }, async (order: number, npix: number) => {
@@ -494,7 +494,7 @@ async function loadSky() {
   await sky.ready;
   if (colour?.format === 'skyview-colour-tiles') { addColour(colour); }
   skyLook();
-  sky.setAttribute('pack-base', 'pack/');
+  sky.setAttribute('pack-base', colour?.pack_base ?? 'pack/');
 }
 // what earlier versions of this page kept for the online pictures
 try { localStorage.removeItem('skyview-demo-cds'); void window.caches?.delete('skyview-cds-tiles-v1'); } catch { /* nothing kept */ }

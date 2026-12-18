@@ -175,6 +175,8 @@ proptest! {
         let (lat, lst) = (lat.to_radians(), lst.to_radians());
         let mut v = horizon_view(az, alt, fov, lat, lst);
         let anchor = v.unproject(x, y);
+        // near the zenith no altitude and azimuth keep a sideways move under the finger (the zenith must stay up): not a promise
+        prop_assume!(skyview_core::landscape::eq_to_altaz(anchor.0, anchor.1, lat, lst).0 < 65f64.to_radians());
         v.drag_to(anchor, x + dx, y + dy);
         let p = v.project(anchor.0, anchor.1).unwrap();
         prop_assert!((p.0 - (x + dx)).hypot(p.1 - (y + dy)) < 2e-3, "{p:?} vs {}, {}", x + dx, y + dy);
