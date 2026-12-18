@@ -137,6 +137,9 @@ pub struct Scene {
     pub looks: HashMap<u8, SurveyLook>,
     pub lat: f64,
     pub lst: f64,
+    /// the host has given a site (`set_site`): the layers that need one (`meridian`, `cardinals`) draw nothing until then, so a default-on
+    /// layer never shows a place nobody chose. The fixtures (`synthetic*`) have one.
+    pub site_set: bool,
 }
 
 impl Scene {
@@ -175,6 +178,7 @@ impl Scene {
             looks: HashMap::new(),
             lat: 45f64.to_radians(),
             lst: 0.0,
+            site_set: false,
         }
     }
     /// A scene from a loaded pack: stars and their names, objects, constellation figures, boundaries and names.
@@ -198,7 +202,9 @@ impl Scene {
         sc
     }
     pub fn synthetic() -> Scene {
-        Scene::from_pack(&SyntheticPack::default())
+        let mut s = Scene::from_pack(&SyntheticPack::default());
+        s.site_set = true;
+        s
     }
     /// The synthetic scene with something for every layer to draw (made-up objects, a polyline, a boundary, a constellation name,
     /// a planet, a site): the fixture of the layer tests and goldens. The site is latitude 40 degrees, sidereal time 100 degrees.
@@ -1479,7 +1485,7 @@ pub fn build_draw_list(
             &mut dl.ecliptic,
         );
     }
-    if view.layers.meridian {
+    if view.layers.meridian && scene.site_set {
         for half in [0.0, PI] {
             polyline_break(
                 (-90..=90).step_by(3).map(|d| {
@@ -1552,7 +1558,7 @@ pub fn build_draw_list(
             y += step;
         }
     }
-    if view.layers.cardinals {
+    if view.layers.cardinals && scene.site_set {
         for (k, name) in view.cardinals.iter().enumerate() {
             let (r, d) = altaz_to_eq(0.0, (k as f64 * 90.0).to_radians(), site.0, site.1);
             if let Some((x, y)) = project(r, d) {

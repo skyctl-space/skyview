@@ -21,11 +21,11 @@ async function jupiter(page: Page, fov = 0.3, layers: Record<string, boolean> = 
 }
 const moons = (page: Page) => page.evaluate(() => ((document.querySelector('sky-view') as any).getState().planet_moons ?? []) as number[][]);
 
-test('the layer is off by default, then four moons stand around Jupiter, named, and none at a wide field', async ({ page }) => {
+test('the layer is on by default, off when switched off, then four moons stand around Jupiter, named, and none at a wide field', async ({ page }) => {
   const errors = await open(page);
-  expect(await page.evaluate(() => (document.querySelector('sky-view') as any).layers.planet_moons)).toBe(false);
-  expect(await page.evaluate(() => (document.querySelector('sky-view') as any).layerDefs.find((d: any) => d.id === 'planet_moons').default)).toBe(false);
-  await jupiter(page, 0.3, {});
+  expect(await page.evaluate(() => (document.querySelector('sky-view') as any).layers.planet_moons)).toBe(true);
+  expect(await page.evaluate(() => (document.querySelector('sky-view') as any).layerDefs.find((d: any) => d.id === 'planet_moons').default)).toBe(true);
+  await jupiter(page, 0.3, { planet_moons: false });
   expect(await moons(page)).toEqual([]);
   await jupiter(page, 0.3);
   await expect.poll(() => moons(page).then((m) => m.length)).toBe(4);

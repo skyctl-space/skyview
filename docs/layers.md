@@ -12,6 +12,8 @@ The attribute `layers='{"meridian":true}'` sets the layers from the defaults (an
 
 `mag_limit` is the one level in the state: a number is the faintest star drawn, `null` is automatic (it follows the zoom).
 
+`planet_moons`, `cardinals`, `meridian` and `ecliptic` are on by default (owner's decision, 2026-12-18). `cardinals` and `meridian` draw nothing until the host gives a site (`setSite`, or `setPlace` with a time), and `planet_moons` nothing without a time or at a field where the moons are inside the planet's disc; none of them draws an empty label.
+
 The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 
 ## The layers
@@ -28,17 +30,17 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 | `planets` | sky | on | the Sun, Moon and planets, with their names: the host's own list, or the ones the component computes when a time is set ([api](api.md#time-sidereal-time-and-the-bodies-adr-0018-accuracy-and-sources)) | `body` |
 | `satellites` | sky | off | the host's satellites ([OMM elements](api.md#satellites-and-comets-the-host-feeds-the-elements), SGP4) as small squares, only those above the horizon unless `showAllSatellites`; the ISS, Tiangong and Hubble are named; needs a time and a place ([satellites and comets](#satellites-and-comets)) | `satellite` |
 | `comets` | sky | off | the host's comets (orbital elements) as a small ring with a short tail pointing away from the Sun; needs a time | `comet` |
-| `planet_moons` | sky | off | the major moons of Mars (Phobos, Deimos), Jupiter (Io, Europa, Ganymede, Callisto), Saturn (Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus), Uranus (Miranda, Ariel, Umbriel, Titania, Oberon) and Neptune (Triton) at their true places around the planet as drawn, as dots by magnitude class, a ring while the planet's shadow covers a moon; needs a time and the `planets` layer; drawn only where a moon stands clear of the planet's disc (zoomed in), named when it is well clear; see [Planets' moons](#planets-moons) | `body` |
+| `planet_moons` | sky | on | the major moons of Mars (Phobos, Deimos), Jupiter (Io, Europa, Ganymede, Callisto), Saturn (Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus), Uranus (Miranda, Ariel, Umbriel, Titania, Oberon) and Neptune (Triton) at their true places around the planet as drawn, as dots by magnitude class, a ring while the planet's shadow covers a moon; needs a time and the `planets` layer; drawn only where a moon stands clear of the planet's disc (zoomed in), named when it is well clear; see [Planets' moons](#planets-moons) | `body` |
 | `milky_way` | sky | on | **Deprecated**: the same switch as `allsky` (the Milky Way is part of the all-sky picture). The id stays for hosts that use it ([ADR 0010](adr/0010-layer-ids-are-additive-only.md)); setting either sets both, and `layerDefs` marks it `deprecated` so a panel does not offer it twice | `allsky` |
-| `meridian` | lines | off | the local meridian; needs the site (`setSite`) | `meridian` |
+| `meridian` | lines | on | the local meridian; needs the site (`setSite`) | `meridian` |
 | `equator` | lines | off | the celestial equator | `equator` |
-| `ecliptic` | lines | off | the ecliptic | `ecliptic` |
+| `ecliptic` | lines | on | the ecliptic | `ecliptic` |
 | `grid_equatorial` | lines | off | the RA and Dec grid | `grid` |
 | `grid_altaz` | lines | off | altitude (30, 60) and azimuth (every 30) lines; needs the site | `altaz_grid` |
 | `horizon` | lines | on | the horizon line; needs the site | `horizon` |
 | `horizon_fill` | lines | off | the ground below the horizon, filled; needs the site | `ground` |
 | `landscape` | lines | off | the ground and skyline around the horizon: procedural by default (a gentle skyline and the ground colour, no picture), or an equirectangular panorama the host loads; controls: [landscape](#landscape) | `ground`, `landscape_tint` |
-| `cardinals` | lines | off | N, E, S, W on the horizon (the letters come from the `cardinals` attribute); needs the site | `cardinal` |
+| `cardinals` | lines | on | N, E, S, W on the horizon (the letters come from the `cardinals` attribute); needs the site | `cardinal` |
 | `fov` | overlays | on | the field-of-view rectangle around the mount | `fov` |
 | `fov_compass` | overlays | off | north and east arrows at the rectangle | `fov` |
 | `mount_crosshair` | overlays | on | the mount crosshair | `crosshair` |
@@ -67,7 +69,7 @@ Both layers are off by default and draw only what the host fed ([api](api.md#sat
 
 ## Planets' moons
 
-The layer `planet_moons` (off by default; parent `planets`) draws the major natural satellites of Mars (Phobos, Deimos), Jupiter (Io, Europa, Ganymede, Callisto), Saturn (Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus), Uranus (Miranda, Ariel, Umbriel, Titania, Oberon) and Neptune (Triton) at their true places around the planet ([ADR 0021](adr/0021-the-planets-moons-are-fitted-to-the-jpl-satellite-ephemerides-and-drawn-by-a-layer.md), numbers and sources: [ephemeris](ephemeris.md#planets-moons)). It needs a time (`setTime`, `now`) and the planet in the body list (the component's own or the host's: the moons follow the planet as drawn).
+The layer `planet_moons` (on by default since 2026-12-18; parent `planets`) draws the major natural satellites of Mars (Phobos, Deimos), Jupiter (Io, Europa, Ganymede, Callisto), Saturn (Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus), Uranus (Miranda, Ariel, Umbriel, Titania, Oberon) and Neptune (Triton) at their true places around the planet ([ADR 0021](adr/0021-the-planets-moons-are-fitted-to-the-jpl-satellite-ephemerides-and-drawn-by-a-layer.md), numbers and sources: [ephemeris](ephemeris.md#planets-moons)). It needs a time (`setTime`, `now`) and the planet in the body list (the component's own or the host's: the moons follow the planet as drawn).
 
 - **A moon is a dot** (theme colour `body`, with a halo in the sky colour so one in front of a disc shows), of three sizes by its mean opposition magnitude (4.6 to 6.5: 3.4 px, to 11: 2.6 px, fainter: 1.9 px, times the density). **A moon in the planet's shadow is a ring**, not a filled dot.
 - **Hiding.** A moon behind the globe is not drawn; one in front of it is. A planet is drawn at least 7 px wide (the picture of ADR 0018's bodies): a moon that falls inside that stand-in disc is not drawn, so at a wide field the layer is silent and the moons appear as the view zooms in (Jupiter's: from about a degree on a phone; the small systems of Mars and Neptune only at the narrowest fields).

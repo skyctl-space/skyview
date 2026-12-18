@@ -462,3 +462,29 @@ fn print_the_accuracy_table() {
         eprintln!("TBL {p} {m} in {a:.2} out {b:.2}");
     }
 }
+
+/// The four layers that are on by default (planet_moons, cardinals, meridian, ecliptic): the two that need a site draw nothing, and no
+/// empty label, until the host gives one; the moons need a time. Nothing panics with the defaults and nothing is set.
+#[test]
+fn the_default_layers_draw_nothing_for_a_site_or_a_time_that_is_not_there() {
+    let sc = Scene::from_pack(&SyntheticPack::default());
+    assert!(!sc.site_set);
+    let mut v = View::new(800.0, 600.0);
+    v.set_fov_deg(0.3);
+    assert!(v.layers.planet_moons && v.layers.cardinals && v.layers.meridian && v.layers.ecliptic);
+    let dl = build_draw_list(&sc, &v, &Theme::default(), &|s, px| {
+        0.6 * px * s.len() as f64
+    });
+    assert!(dl.cardinals.is_empty() && dl.meridian.is_empty());
+    assert!(dl.pmoons.is_empty());
+    assert!(dl.labels.iter().all(|l| !l.text.is_empty()));
+    // with a site the meridian and the letters come
+    let mut sc2 = Scene::synthetic();
+    sc2.site_set = true;
+    let mut w = View::new(800.0, 600.0);
+    w.set_fov_deg(120.0);
+    let dl2 = build_draw_list(&sc2, &w, &Theme::default(), &|s, px| {
+        0.6 * px * s.len() as f64
+    });
+    assert!(!dl2.meridian.is_empty());
+}

@@ -57,6 +57,11 @@ fn render(theme: &Theme, north: f64, pano: bool, mutate: impl Fn(&mut View)) -> 
     v.set_fov_deg(100.0);
     v.layers.landscape = true;
     v.layers.horizon = true;
+    // the goldens predate the four layers that are on by default since 2026-12-18: pin them off
+    v.layers.planet_moons = false;
+    v.layers.cardinals = false;
+    v.layers.meridian = false;
+    v.layers.ecliptic = false;
     v.landscape = LandscapeParams {
         north_offset_deg: north,
         ..Default::default()

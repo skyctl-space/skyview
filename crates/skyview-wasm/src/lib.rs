@@ -420,6 +420,7 @@ impl SkyView {
     /// Site for the horizon: latitude and local sidereal time, degrees.
     pub fn set_site(&mut self, lat_deg: f64, lst_deg: f64) -> Result<(), JsValue> {
         finite("set_site", &[lat_deg, lst_deg])?;
+        self.scene.site_set = true;
         self.scene.lat = lat_deg.clamp(-90.0, 90.0).to_radians();
         self.scene.lst = lst_deg.to_radians().rem_euclid(std::f64::consts::TAU);
         self.view.set_site(self.scene.lat, self.scene.lst);
@@ -892,6 +893,11 @@ pub fn cpu_pixel_hash(theme: &str) -> String {
     let (r, s) = (CpuRenderer::new(), Scene::synthetic());
     let mut v = View::new(320.0, 240.0);
     v.set_fov_deg(70.0);
+    // the same pins as the native test (the hash predates the four layers that are on by default since 2026-12-18)
+    v.layers.planet_moons = false;
+    v.layers.cardinals = false;
+    v.layers.meridian = false;
+    v.layers.ecliptic = false;
     let dl = build_draw_list(&s, &v, &Theme::builtin(theme).unwrap(), &|t, px| {
         r.text_width(t, px)
     });

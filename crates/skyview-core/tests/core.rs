@@ -300,6 +300,11 @@ fn gestures_tap_long_press_drag_and_pinch() {
 fn the_draw_list_json_is_stable_and_conforms_to_the_golden() {
     let mut v = View::new(320.0, 240.0);
     v.set_fov_deg(70.0);
+    // the goldens predate the four layers that are on by default since 2026-12-18 (planet_moons, cardinals, meridian, ecliptic): pin them off
+    v.layers.planet_moons = false;
+    v.layers.cardinals = false;
+    v.layers.meridian = false;
+    v.layers.ecliptic = false;
     let json = build_draw_list(&scene(), &v, &Theme::default(), &tw).to_json();
     assert_eq!(
         json,
@@ -330,6 +335,11 @@ fn the_horizon_draw_list_json_conforms_to_its_golden() {
         lst: s.lst,
     });
     v.set_fov_deg(70.0);
+    // the goldens predate the four layers that are on by default since 2026-12-18 (planet_moons, cardinals, meridian, ecliptic): pin them off
+    v.layers.planet_moons = false;
+    v.layers.cardinals = false;
+    v.layers.meridian = false;
+    v.layers.ecliptic = false;
     let json = build_draw_list(&s, &v, &Theme::default(), &tw).to_json();
     let path = format!(
         "{}/tests/golden/drawlist_horizon_wide.json",
