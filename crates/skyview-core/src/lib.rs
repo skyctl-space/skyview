@@ -332,6 +332,9 @@ pub struct View {
     pub pick: Option<(f64, f64)>,
     /// the four cardinal letters (N, E, S, W) and the compass letters come from the host: the component holds no literal text of its own
     pub cardinals: [String; 4],
+    /// the host's words for "drawn enlarged", shown under the Moon's label while the `moon_large` layer draws it bigger than it is;
+    /// empty draws nothing (the component holds no literal text of its own)
+    pub moon_caption: String,
 }
 
 impl View {
@@ -354,6 +357,7 @@ impl View {
             list: ListState::default(),
             pick: None,
             cardinals: ["N".into(), "E".into(), "S".into(), "W".into()],
+            moon_caption: String::new(),
         };
         v.set_fov_deg(60.0);
         v
@@ -672,6 +676,14 @@ pub struct BodyDraw {
     pub north_px: f64,
     /// Saturn: the sine of the ring plane's tilt toward us (positive: we see the north face)
     pub ring: Option<f64>,
+    /// the `moon_large` layer draws this body (the Moon) bigger than its true apparent size, so that it can be read
+    pub enlarged: bool,
+}
+
+/// The radius, in pixels, of the Moon when the `moon_large` layer draws it at a readable size: a share of the shorter side of the
+/// view, never under 26 nor over 64 logical pixels (times the density). The true apparent size wins when it is larger (zoomed in).
+pub fn moon_large_radius(w: f64, h: f64, density: f64) -> f64 {
+    (0.085 * w.min(h)).clamp(26.0 * density, 64.0 * density)
 }
 
 /// The lit part of a disc of radius `r` at (`x`, `y`) as a closed polygon: the half disc facing `limb_px` (the screen
@@ -961,11 +973,17 @@ pub fn build_draw_list(
         for b in &scene.bodies {
             let (ra, dec) = (b.ra_deg.to_radians(), b.dec_deg.to_radians());
             if let Some((x, y, k)) = view.project_sc(ra, dec.sin(), dec.cos()) {
-                if x >= -20.0 && y >= -20.0 && x <= view.w + 20.0 && y <= view.h + 20.0 {
+                // `moon_large`: the Moon at a readable size at every zoom (the true size when that is larger)
+                let big = (view.layers.moon_large && b.kind == "moon")
+                    .then(|| moon_large_radius(view.w, view.h, dens));
+                let margin = 20.0f64.max(big.unwrap_or(0.0));
+                if x >= -margin && y >= -margin && x <= view.w + margin && y <= view.h + margin {
                     let picture = b.picture();
                     // the true apparent size, but never too small to see the picture
                     let min = if picture.is_some() { 7.0 } else { 3.5 };
-                    let r = (b.size_deg.to_radians() / 2.0 * view.scale * k).max(min * dens);
+                    let true_r = b.size_deg.to_radians() / 2.0 * view.scale * k;
+                    let r = true_r.max(min * dens).max(big.unwrap_or(0.0));
+                    let enlarged = big.is_some_and(|g| g > true_r.max(min * dens) * 1.05);
                     // the screen direction of a position angle: a step of 0.01 rad from the body toward it
                     let toward = |pa: f64| {
                         let eps = 0.01f64;
@@ -999,10 +1017,13 @@ pub fn build_draw_list(
                         image: picture,
                         north_px,
                         ring,
+                        enlarged,
                     });
                 }
             }
         }
+        // an enlarged Moon is drawn first, so that a planet that happens to be in front of it is not hidden by it
+        dl.bodies.sort_by_key(|b| !b.enlarged);
     }
     // deep-sky objects: an ellipse of the catalogued size (at least 3 px), brightest first, at most 600
     if view.layers.deep_sky_objects {
@@ -1257,9 +1278,53 @@ pub fn build_draw_list(
     // labels: bodies first, then the named stars brightest first; four places around the object, first free one wins
     {
         let mut placed: Vec<(f64, f64, f64, f64)> = Vec::new();
+        // the Moon of the `moon_large` layer has its own two lines, centred under the disc (or over it): the name with the lit
+        // share and the apparent size, then the host's caption that says it is drawn enlarged
+        if view.layers.moon_large {
+            for b in dl.bodies.iter().filter(|b| b.kind == "moon") {
+                let Some(m) = scene.bodies.iter().find(|m| BODY_ID_BASE + m.id == b.id) else {
+                    continue;
+                };
+                let line1 = format!(
+                    "{} {:.0}% \u{b7} {:.2}\u{b0}",
+                    m.name,
+                    (m.phase.clamp(0.0, 1.0) * 100.0).round(),
+                    m.size_deg
+                );
+                let mut lines = vec![line1];
+                if b.enlarged && !view.moon_caption.is_empty() {
+                    lines.push(view.moon_caption.clone());
+                }
+                let total = lines.len() as f64 * (font_px + 1.0);
+                let below = b.y + b.r + 3.0 + total <= view.h;
+                let mut cy = if below {
+                    b.y + b.r + 3.0
+                } else {
+                    b.y - b.r - 3.0 - total
+                };
+                for text in lines {
+                    let w = text_width(&text, font_px);
+                    let cx = (b.x - w / 2.0).clamp(0.0, (view.w - w).max(0.0)).round();
+                    let y = cy.round();
+                    if y >= 0.0 && y + font_px <= view.h {
+                        placed.push((cx, y, w, font_px));
+                        dl.labels.push(LabelDraw {
+                            id: b.id,
+                            text,
+                            x: cx,
+                            y,
+                            w,
+                            h: font_px,
+                        });
+                    }
+                    cy += font_px + 1.0;
+                }
+            }
+        }
         let mut cands: Vec<(u32, String, f64, f64, f64)> = dl
             .bodies
             .iter()
+            .filter(|b| !(view.layers.moon_large && b.kind == "moon"))
             .map(|b| (b.id, b.name.clone(), b.x, b.y, b.r))
             .collect();
         for u in &dl.user {
@@ -1733,12 +1798,14 @@ impl DrawList {
             }
             let _ = write!(
                 s,
-                "{{\"id\":{},\"name\":{},\"x\":{:.2},\"y\":{:.2},\"r\":{:.2}}}",
+                "{{\"id\":{},\"name\":{},\"x\":{:.2},\"y\":{:.2},\"r\":{:.2}{}}}",
                 b.id,
                 json_str(&b.name),
                 b.x,
                 b.y,
-                b.r
+                b.r,
+                // only when it is so: the export of a view without the `moon_large` layer is as it always was
+                if b.enlarged { ",\"enlarged\":true" } else { "" }
             );
         }
         s.push_str("],\"fov\":[");

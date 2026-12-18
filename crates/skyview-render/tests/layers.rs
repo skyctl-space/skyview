@@ -135,6 +135,22 @@ fn each_layer_draws_and_disappears() {
         let im = false;
         let mut on = none();
         on.set(d.id, true);
+        // the Moon's own layer needs a Moon (the fixture has only Jupiter, and the other layers' pictures stay as they were)
+        let moon = d.id == "moon_large";
+        if moon {
+            scene.bodies.push(Body {
+                id: 2,
+                name: "Moon".into(),
+                kind: "moon".into(),
+                ra_deg: ra.to_degrees() + 1.0,
+                dec_deg: dec.to_degrees() + 1.0,
+                size_deg: 0.52,
+                phase: 0.5,
+                limb_deg: Some(270.0),
+                image: None,
+            });
+            on.planets = true;
+        }
         // a label, the compass and the selection ring are drawn on their parent layer
         match d.id {
             "star_labels" => on.stars = true,
@@ -152,6 +168,7 @@ fn each_layer_draws_and_disappears() {
         parent.stars = off.stars;
         parent.deep_sky_objects = off.deep_sky_objects;
         parent.fov = off.fov;
+        parent.planets = off.planets;
         assert_eq!(
             h_off,
             hash(&r, &scene, parent, im),
@@ -168,6 +185,9 @@ fn each_layer_draws_and_disappears() {
             );
         }
         lines.push(format!("{} on {h_on:016x} off {h_off:016x}", d.id));
+        if moon {
+            scene.bodies.pop();
+        }
     }
     let text = lines.join("\n") + "\n";
     let path = format!("{}/tests/golden/layers.txt", env!("CARGO_MANIFEST_DIR"));

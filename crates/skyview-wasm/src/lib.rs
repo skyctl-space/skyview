@@ -166,6 +166,16 @@ impl SkyView {
         self.dirty = true;
         Ok(())
     }
+    /// The host's words for "drawn enlarged", under the Moon's label while the `moon_large` layer draws it bigger than it is (at most 40
+    /// characters; empty for none).
+    pub fn set_moon_caption(&mut self, text: &str) -> Result<(), JsValue> {
+        if text.chars().count() > 40 {
+            return Err(JsValue::from_str("moon caption: at most 40 characters"));
+        }
+        self.view.moon_caption = text.to_string();
+        self.dirty = true;
+        Ok(())
+    }
     pub fn set_bodies(&mut self, json: &str) -> Result<(), JsValue> {
         small_json("bodies", json)?;
         let bodies: Vec<Body> =

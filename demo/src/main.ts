@@ -374,7 +374,7 @@ $('s-geo').onclick = () => {
 // The component keeps no state outside the page: THIS demo remembers the choice in localStorage; the component never stores anything.
 const STORE = 'skyview-demo-layers';
 const GROUPS: Record<string, string> = { sky: 'Sky', lines: 'Lines', overlays: 'Overlays' };
-const LABELS: Record<string, string> = { landscape: 'Landscape', allsky: 'All-sky pictures', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
+const LABELS: Record<string, string> = { landscape: 'Landscape', allsky: 'All-sky pictures', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', moon_large: 'Big Moon', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
 let defs: SkyLayerDef[] = [];
 // The component's own defaults are a contract and stay as they are; THIS demo opens with a fuller sky: the ground, the local meridian and the RA/Dec grid on as well.
 const DEMO_ON = ['landscape', 'meridian', 'grid_equatorial'];
@@ -521,6 +521,13 @@ $<HTMLInputElement>('sat-file').onchange = (e) => { const el = e.target as HTMLI
 $<HTMLInputElement>('com-file').onchange = (e) => { const el = e.target as HTMLInputElement, f = el.files?.[0]; el.value = ''; if (f) void loadElements('com', f); };
 $<HTMLInputElement>('sat-all').onchange = () => { sky.showAllSatellites = $<HTMLInputElement>('sat-all').checked; };
 $('l-all').onclick = () => setLayers(Object.fromEntries(defs.filter((d) => !d.later).map((d) => [d.id, true])));
+// The Solar system view: the Sun, the Moon and the planets along the ecliptic, the Moon drawn large (a readable size, said on the picture),
+// the stars and the figures kept quiet. It centres on the Moon when the component has a time.
+$('l-solar').onclick = () => {
+  setLayers({ planets: true, moon_large: true, ecliptic: true, meridian: true, horizon: true, stars: true, star_labels: false, constellation_lines: false, constellation_names: false, deep_sky_objects: false, deep_sky_labels: false, grid_equatorial: false, landscape: false });
+  const m = sky.bodies?.find((b) => b.kind === 'moon');
+  if (m) sky.setView(m.ra_deg, m.dec_deg, 40);
+};
 $('l-defaults').onclick = () => setLayers({ ...demoDefaults(), mag_limit: null });
 $('l-mag-auto').onchange = () => setLayers({ mag_limit: $<HTMLInputElement>('l-mag-auto').checked ? null : num('l-mag') });
 $('l-mag').addEventListener('input', () => setLayers({ mag_limit: num('l-mag') }));

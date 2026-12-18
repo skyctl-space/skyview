@@ -59,6 +59,7 @@ layers! {
     deep_sky_objects: true, "sky", false, "deep-sky objects as ellipses at their size and position angle";
     deep_sky_labels: true, "sky", false, "names of deep-sky objects (Messier, bright or large ones)";
     planets: true, "sky", false, "the Sun, Moon and planets given by the host, and their names";
+    moon_large: false, "sky", false, "the Moon drawn at a readable size at every zoom (its true size when that is larger), with its lit share and apparent size, and the host's caption that says it is enlarged; needs planets (the Solar system view)";
     satellites: false, "sky", false, "satellites from the host's orbital elements (SGP4), above the horizon by default; needs a time and a place";
     comets: false, "sky", false, "comets from the host's orbital elements, with a magnitude estimate and a tail marker pointing away from the Sun; needs a time";
     milky_way: true, "sky", false, "DEPRECATED, the same switch as allsky: the Milky Way is part of the all-sky picture (kept for hosts that use the id)";

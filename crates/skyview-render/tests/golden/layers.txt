@@ -7,6 +7,7 @@ constellation_boundaries on 02d36825ab8df750 off ae8ad2d88c277e8a
 deep_sky_objects on f3039b3403e178f5 off ae8ad2d88c277e8a
 deep_sky_labels on 1417d4f22e9139f2 off f3039b3403e178f5
 planets on 20db32651507546d off ae8ad2d88c277e8a
+moon_large on 4b57348cbbcd2010 off b957543206ca6059
 satellites on 24bc4ce641af5e45 off ae8ad2d88c277e8a
 comets on 5ec51598d3fe08f5 off ae8ad2d88c277e8a
 milky_way on 88504032a7ffe1cd off ae8ad2d88c277e8a

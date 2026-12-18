@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="demo.css">
 </head>
 <body data-theme="dark">
-<sky-view id="sky" theme="default" ra="83.8" dec="-5.4" fov="30" mount="83.8,-5.4" mount-draggable fov-rect="1.6,1.2,0" list-label="Objects on the map"></sky-view>
+<sky-view id="sky" theme="default" ra="83.8" dec="-5.4" fov="30" mount="83.8,-5.4" mount-draggable fov-rect="1.6,1.2,0" list-label="Objects on the map" moon-caption="drawn enlarged"></sky-view>
 
 <header class="top">
   <div class="searchrow">
@@ -162,6 +162,7 @@
 <section class="panel" id="panel-layers" role="dialog" aria-label="Layers" hidden>
   <div class="row presets">
     <button id="l-all" type="button" data-testid="layers-all">All on</button>
+    <button id="l-solar" type="button" data-testid="layers-solar" title="The Sun, the Moon and the planets over the ecliptic, with the Moon drawn large">Solar system</button>
     <button id="l-defaults" type="button" data-testid="layers-defaults">Reset to defaults</button>
     <button id="l-close" type="button">Close</button>
   </div>

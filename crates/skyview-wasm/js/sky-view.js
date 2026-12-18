@@ -29,7 +29,7 @@ export class SkyViewElement extends HTMLElement {
   static fontUrl = new URL('./DejaVuSansMono.ttf', import.meta.url);
   /** the pictures of the Moon and the planets; without the file they are plain discs */
   static bodiesUrl = new URL('./bodies.webp', import.meta.url);
-  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'mount-draggable', 'cardinals', 'time', 'live', 'place'];
+  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'mount-draggable', 'cardinals', 'moon-caption', 'time', 'live', 'place'];
 
   /** the data-source interface: (path) => Promise<ArrayBuffer | Uint8Array>; the default fetches next to `pack-base`. The component never talks to the internet by itself. */
   dataSource = null;
@@ -277,6 +277,7 @@ export class SkyViewElement extends HTMLElement {
     const warn = (f) => { try { f(); } catch (e) { console.warn(`<sky-view> ${name}="${v}":`, e?.message ?? e); } };
     if (name === 'ra' || name === 'dec' || name === 'fov') warn(() => this.#setViewFromAttrs());
     else if (name === 'layers') sv.set_layers(v ?? '{}');
+    else if (name === 'moon-caption') warn(() => sv.set_moon_caption(v ?? ''));
     else if (name === 'cardinals' && v) sv.set_cardinals(v.trim().startsWith('[') ? v : JSON.stringify(v.split(',').map((x) => x.trim())));
     else if (name === 'fov-rect') warn(() => { const [w, h, r] = n(v); sv.set_fov_rect(w, h, r ?? 0); });
     else if (name === 'mount') { if (v) warn(() => { const [a, d] = n(v); sv.set_mount(a, d); }); else sv.clear_mount(); }
@@ -361,6 +362,9 @@ export class SkyViewElement extends HTMLElement {
   /** The host's comets (heliocentric orbital elements, docs/api.md): an array of objects, or its text. Replaces the previous ones. Throws on a bad input and keeps the old; returns `{accepted, skipped_hyperbolic}`. */
   setComets(list) { const text = typeof list === 'string' ? list : JSON.stringify(list); const r = this.#sv ? JSON.parse(this.#sv.set_comets(text)) : null; this.#comets = text; return r; }
   /** true: draw the satellites below the horizon too (default false: only those above it at the place). */
+  /** The host's words for "drawn enlarged", shown under the Moon's label while the `moon_large` layer draws it bigger than it is. */
+  get moonCaption() { return this.getAttribute('moon-caption') ?? ''; }
+  set moonCaption(t) { if (t) this.setAttribute('moon-caption', String(t)); else this.removeAttribute('moon-caption'); }
   get showAllSatellites() { return this.#showAllSats; }
   set showAllSatellites(on) { this.#showAllSats = !!on; this.#sv?.set_satellite_show_all(!!on); }
   /** The observation list: {ids: ['user:..', 'dso:M 31', ...], path?: boolean, next?: index}. */

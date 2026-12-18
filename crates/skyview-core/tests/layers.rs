@@ -202,7 +202,20 @@ fn with_moving(mut scene: Scene, v: &View) -> Scene {
 fn every_layer_draws_when_on_and_disappears_when_off() {
     let scene = Scene::synthetic_imagery();
     let scene = with_user_objects(scene, &Scene::synthetic_imagery().imagery_view());
-    let scene = with_moving(scene, &Scene::synthetic_imagery().imagery_view());
+    let mut scene = with_moving(scene, &Scene::synthetic_imagery().imagery_view());
+    // the Moon, for the `moon_large` layer (it enlarges the Moon, so the fixture's Jupiter is not enough)
+    let (cra, cdec) = Scene::synthetic_imagery().imagery_view().centre_eq();
+    scene.bodies.push(Body {
+        id: 2,
+        name: "Moon".into(),
+        kind: "moon".into(),
+        ra_deg: cra.to_degrees() + 1.0,
+        dec_deg: cdec.to_degrees() + 1.0,
+        size_deg: 0.52,
+        phase: 0.5,
+        limb_deg: Some(270.0),
+        image: None,
+    });
     for d in LAYER_DEFS {
         let im = false;
         let base = sig(&dl_of_view(&scene, none(), im));
@@ -213,6 +226,7 @@ fn every_layer_draws_when_on_and_disappears_when_off() {
             "star_labels" => l.stars = true,
             "deep_sky_labels" | "selection" => l.deep_sky_objects = true,
             "fov_compass" => l.fov = true,
+            "moon_large" => l.planets = true,
             _ => {}
         }
         let on = sig(&dl_of_view(&scene, l.clone(), im));
@@ -228,6 +242,7 @@ fn every_layer_draws_when_on_and_disappears_when_off() {
         parents_only.stars = off.stars;
         parents_only.deep_sky_objects = off.deep_sky_objects;
         parents_only.fov = off.fov;
+        parents_only.planets = off.planets;
         assert_eq!(
             sig(&dl_of_view(&scene, off, im)),
             sig(&dl_of_view(&scene, parents_only, im)),
