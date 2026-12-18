@@ -161,3 +161,9 @@ input[type=range]:disabled { opacity:.45; cursor:default; }
   /* the map keeps the full width and height above the bar: the floating panel sits on the sky, it does not cut it short */
   sky-view { bottom:calc(var(--bar) + var(--safe-b)) !important; }
 }
+/* on a narrow phone the date field gets the whole row (its text is wider in some engines), the Now button goes above it */
+.timebox .tfield input { padding-left:8px; padding-right:4px; }
+@media (max-width:420px) {
+  .timebox .nowrow { flex-direction:column; align-items:stretch; }
+  .timebox .nowbtn { width:100%; }
+}
