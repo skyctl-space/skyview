@@ -214,6 +214,21 @@ impl SkyView {
         self.refresh_moving();
         Ok(())
     }
+    /// The names the host shows for the planets' moons: a JSON object `{"io": "Io", "titan": "Titan"...}` by key (the keys are
+    /// `phobos deimos io europa ganymede callisto mimas enceladus tethys dione rhea titan iapetus miranda ariel umbriel titania oberon
+    /// triton`). A moon without an entry is shown by its English name; unknown keys are ignored; at most 40 characters each.
+    pub fn set_moon_names(&mut self, json: &str) -> Result<(), JsValue> {
+        small_json("moon names", json)?;
+        let v: std::collections::HashMap<String, String> =
+            serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        self.scene.moving.moon_names = v
+            .into_iter()
+            .filter(|(k, _)| skyview_core::moons::MOONS.iter().any(|m| m.key == k))
+            .map(|(k, n)| (k, skyview_core::moving::clean_moon_name(&n)))
+            .collect();
+        self.dirty = true;
+        Ok(())
+    }
     /// Draw the satellites below the horizon too (default: only those above it).
     pub fn set_satellite_show_all(&mut self, on: bool) {
         self.scene.moving.show_all_sats = on;
@@ -222,6 +237,7 @@ impl SkyView {
     fn refresh_moving(&mut self) {
         let l = &self.view.layers;
         self.scene.update_moving(l.satellites, l.comets);
+        self.scene.update_moons(l.planet_moons);
         self.dirty = true;
     }
     pub fn set_fov_rect(

@@ -9,6 +9,7 @@ deep_sky_labels on 1417d4f22e9139f2 off f3039b3403e178f5
 planets on 20db32651507546d off ae8ad2d88c277e8a
 satellites on 24bc4ce641af5e45 off ae8ad2d88c277e8a
 comets on 5ec51598d3fe08f5 off ae8ad2d88c277e8a
+planet_moons on 62754cff3a391d4f off 4d42f2da7028891f
 milky_way on 88504032a7ffe1cd off ae8ad2d88c277e8a
 meridian on 97b1a57cc6aba724 off ae8ad2d88c277e8a
 equator on e84080a9440a378e off ae8ad2d88c277e8a

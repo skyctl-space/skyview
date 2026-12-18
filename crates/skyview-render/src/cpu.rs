@@ -492,6 +492,45 @@ impl CpuRenderer {
                 .collect();
             Self::polyline(&mut pm, &pts, false, t.object, 0.9, 1.0 * d);
         }
+        // the planets' moons: a filled dot, a ring when the planet's shadow covers it; after the discs, so one in front of the planet shows
+        for m in &dl.pmoons {
+            // a halo in the sky colour, so a moon in front of the planet's disc is told from it
+            let mut hb = PathBuilder::new();
+            hb.push_circle(m.x as f32, m.y as f32, (m.r + 1.4 * d) as f32);
+            if let Some(h) = hb.finish() {
+                pm.fill_path(
+                    &h,
+                    &paint(t.background, 1.0),
+                    FillRule::Winding,
+                    Transform::identity(),
+                    None,
+                );
+            }
+            let mut pb = PathBuilder::new();
+            pb.push_circle(m.x as f32, m.y as f32, m.r as f32);
+            if let Some(p) = pb.finish() {
+                if m.eclipsed {
+                    pm.stroke_path(
+                        &p,
+                        &paint(t.body, 1.0),
+                        &Stroke {
+                            width: 1.2 * d as f32,
+                            ..Stroke::default()
+                        },
+                        Transform::identity(),
+                        None,
+                    );
+                } else {
+                    pm.fill_path(
+                        &p,
+                        &paint(t.body, 1.0),
+                        FillRule::Winding,
+                        Transform::identity(),
+                        None,
+                    );
+                }
+            }
+        }
         for m in &dl.marks {
             let (c, w) = match m.kind {
                 MarkKind::User => (t.user_object, 1.6),

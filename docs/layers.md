@@ -28,6 +28,7 @@ The ids are a contract: [ADR 0010](adr/0010-layer-ids-are-additive-only.md).
 | `planets` | sky | on | the Sun, Moon and planets, with their names: the host's own list, or the ones the component computes when a time is set ([api](api.md#time-sidereal-time-and-the-bodies-adr-0018-accuracy-and-sources)) | `body` |
 | `satellites` | sky | off | the host's satellites ([OMM elements](api.md#satellites-and-comets-the-host-feeds-the-elements), SGP4) as small squares, only those above the horizon unless `showAllSatellites`; the ISS, Tiangong and Hubble are named; needs a time and a place ([satellites and comets](#satellites-and-comets)) | `satellite` |
 | `comets` | sky | off | the host's comets (orbital elements) as a small ring with a short tail pointing away from the Sun; needs a time | `comet` |
+| `planet_moons` | sky | off | the major moons of Mars (Phobos, Deimos), Jupiter (Io, Europa, Ganymede, Callisto), Saturn (Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus), Uranus (Miranda, Ariel, Umbriel, Titania, Oberon) and Neptune (Triton) at their true places around the planet as drawn, as dots by magnitude class, a ring while the planet's shadow covers a moon; needs a time and the `planets` layer; drawn only where a moon stands clear of the planet's disc (zoomed in), named when it is well clear; see [Planets' moons](#planets-moons) | `body` |
 | `milky_way` | sky | on | **Deprecated**: the same switch as `allsky` (the Milky Way is part of the all-sky picture). The id stays for hosts that use it ([ADR 0010](adr/0010-layer-ids-are-additive-only.md)); setting either sets both, and `layerDefs` marks it `deprecated` so a panel does not offer it twice | `allsky` |
 | `meridian` | lines | off | the local meridian; needs the site (`setSite`) | `meridian` |
 | `equator` | lines | off | the celestial equator | `equator` |
@@ -63,6 +64,17 @@ Both layers are off by default and draw only what the host fed ([api](api.md#sat
 - **Colours** are in every theme: the default `#7fd8ff` and `#9dffb4`, high contrast cyan and green, light `#0b6a8f` and `#1b7a3a`, and the night theme strictly red (G = B = 0: 220,0,0 and 255,0,0; a test checks the tokens and every pixel of the rendered night image with both layers drawn).
 - **Taps and selection.** A satellite or comet marker is a hit target (a tap radius at least as large as the marker), selected like any object (`select` ring, `selectHostId('sat:25544')`), and answers `sky-tap` with `host_id` `sat:<NORAD>` or `comet:<designation>`. The marker answers while its layer is on and never changes what another layer answers.
 - **State export.** `getState().satellites` and `.comets` (absent when none is drawn) are lists of `[id, x, y]`; the marks have `kind` `satellite` or `comet`.
+
+## Planets' moons
+
+The layer `planet_moons` (off by default; parent `planets`) draws the major natural satellites of Mars (Phobos, Deimos), Jupiter (Io, Europa, Ganymede, Callisto), Saturn (Mimas, Enceladus, Tethys, Dione, Rhea, Titan, Iapetus), Uranus (Miranda, Ariel, Umbriel, Titania, Oberon) and Neptune (Triton) at their true places around the planet ([ADR 0021](adr/0021-the-planets-moons-are-fitted-to-the-jpl-satellite-ephemerides-and-drawn-by-a-layer.md), numbers and sources: [ephemeris](ephemeris.md#planets-moons)). It needs a time (`setTime`, `now`) and the planet in the body list (the component's own or the host's: the moons follow the planet as drawn).
+
+- **A moon is a dot** (theme colour `body`, with a halo in the sky colour so one in front of a disc shows), of three sizes by its mean opposition magnitude (4.6 to 6.5: 3.4 px, to 11: 2.6 px, fainter: 1.9 px, times the density). **A moon in the planet's shadow is a ring**, not a filled dot.
+- **Hiding.** A moon behind the globe is not drawn; one in front of it is. A planet is drawn at least 7 px wide (the picture of ADR 0018's bodies): a moon that falls inside that stand-in disc is not drawn, so at a wide field the layer is silent and the moons appear as the view zooms in (Jupiter's: from about a degree on a phone; the small systems of Mars and Neptune only at the narrowest fields).
+- **Labels** (the name, English unless the host sets `moonNames`) appear only for a moon that stands clear of the planet's disc by more than 18 px (times the density), where there is room (the usual label placement), and for the selected moon.
+- **Taps.** A moon is a hit target of this layer: the nearer of the planet and the moon wins, selection ring included; `sky-tap` carries `host_id` `moon:<key>` (`moon:io`, `moon:titan`...), `info(id)` has `kind: 'moon'`, the `planet`, the offset from it in arcseconds, `mag`, `eclipsed` and `behind_planet_side`. Searchable by name while the layer is on and a time is set.
+- **State export.** `getState().planet_moons` is `[id, x, y, r, eclipsed]` per dot (absent when none is drawn).
+- **Not drawn:** the shadow a moon casts on the globe, Saturn's rings in front of or behind a moon, a moon's own picture, orbit lines.
 
 ## Landscape
 

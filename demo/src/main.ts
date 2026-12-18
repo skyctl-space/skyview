@@ -66,7 +66,7 @@ function showTime(d: { time_ms: number | null; live: boolean; lst_deg: number | 
   renderAltitude();
 }
 sky.addEventListener('sky-time', (e) => showTime(e.detail));
-sky.addEventListener('sky-time', () => { const i = S.selected; if (i && (i.kind === 'satellite' || i.kind === 'comet' || i.kind === 'body')) { S.selected = sky.info(i.id); renderCard(); } });
+sky.addEventListener('sky-time', () => { const i = S.selected; if (i && (i.kind === 'satellite' || i.kind === 'comet' || i.kind === 'body' || i.kind === 'moon')) { S.selected = sky.info(i.id); renderCard(); } });
 // The sky is level (ADR 0020): a place or a time that arrives after the view was set keeps the altitude and azimuth, so the opening look
 // (the ra, dec and fov attributes, with the mount in the middle) is set again once the site is known.
 function keepOpeningView() { const g = (a: string, d: number) => (sky.hasAttribute(a) ? Number(sky.getAttribute(a)) : d); sky.setView(g('ra', 60), g('dec', 20), g('fov', 60)); }
@@ -94,7 +94,7 @@ function renderCard() {
   $('c-name').textContent = nameOf(i) || (i.kind === 'star' ? starDesignation(i.id) : 'Unnamed');
   $('c-sub').textContent = i.names.filter((n) => n !== nameOf(i)).slice(0, 4).join(' · ') || '';
   const add = (k: string, v: string) => { const dt = document.createElement('dt'), dd = document.createElement('dd'); dt.textContent = k; dd.textContent = v; facts.append(dt, dd); };
-  add('Kind', i.kind === 'object' ? TYPES[i.type_code ?? 0] ?? 'Other' : i.kind === 'star' ? 'Star' : i.kind === 'satellite' ? 'Satellite' : i.kind === 'comet' ? 'Comet' : i.kind === 'body' ? (i.body_kind === 'sun' ? 'Sun' : i.body_kind === 'moon' ? 'Moon' : 'Planet') : 'Constellation');
+  add('Kind', i.kind === 'object' ? TYPES[i.type_code ?? 0] ?? 'Other' : i.kind === 'star' ? 'Star' : i.kind === 'satellite' ? 'Satellite' : i.kind === 'comet' ? 'Comet' : i.kind === 'moon' ? 'Moon of a planet' : i.kind === 'body' ? (i.body_kind === 'sun' ? 'Sun' : i.body_kind === 'moon' ? 'Moon' : 'Planet') : 'Constellation');
   if (i.mag != null && i.mag < 90) add(i.kind === 'comet' ? 'Magnitude (estimate)' : 'Magnitude', i.mag.toFixed(1));
   if (i.kind === 'satellite' || i.kind === 'comet') {
     add('Elements epoch', `${i.epoch ?? ''}${i.age_days != null ? ` (${Math.abs(i.age_days).toFixed(1)} days ${i.age_days < 0 ? 'ahead' : 'old'})` : ''}`);
@@ -107,6 +107,12 @@ function renderCard() {
     if (i.visible_pass != null) add('Visible pass', i.visible_pass ? 'Yes: above the horizon, lit, and the sky is dark' : 'No');
   }
   if (i.kind === 'comet' && i.r_au != null) add('Distance from the Sun, Earth', `${i.r_au.toFixed(2)} AU, ${(i.delta_au ?? 0).toFixed(2)} AU`);
+  if (i.kind === 'moon' && i.separation_arcsec != null) {
+    add('Planet', (i.planet ?? '').replace(/^./, (c) => c.toUpperCase()));
+    add('From the planet', `${i.separation_arcsec.toFixed(1)}″ (${Math.abs(i.east_arcsec ?? 0).toFixed(1)}″ ${(i.east_arcsec ?? 0) < 0 ? 'west' : 'east'}, ${Math.abs(i.north_arcsec ?? 0).toFixed(1)}″ ${(i.north_arcsec ?? 0) < 0 ? 'south' : 'north'})`);
+    add('Side', i.behind_planet_side ? 'Beyond the planet' : 'Nearer to us than the planet');
+    if (i.eclipsed) add('In the planet\'s shadow', 'Yes (eclipsed)');
+  }
   if (i.major_arcmin) add('Size', i.minor_arcmin && i.minor_arcmin !== i.major_arcmin ? `${i.major_arcmin.toFixed(1)}′ × ${i.minor_arcmin.toFixed(1)}′` : `${i.major_arcmin.toFixed(1)}′`);
   if (i.pa_deg != null) add('Position angle', `${i.pa_deg}°`);
   if (i.constellation) add('Constellation', i.constellation);
@@ -374,7 +380,7 @@ $('s-geo').onclick = () => {
 // The component keeps no state outside the page: THIS demo remembers the choice in localStorage; the component never stores anything.
 const STORE = 'skyview-demo-layers';
 const GROUPS: Record<string, string> = { sky: 'Sky', lines: 'Lines', overlays: 'Overlays' };
-const LABELS: Record<string, string> = { landscape: 'Landscape', allsky: 'All-sky pictures', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
+const LABELS: Record<string, string> = { landscape: 'Landscape', allsky: 'All-sky pictures', stars: 'Stars', star_labels: 'Star names', constellation_lines: 'Figures', constellation_names: 'Figure names', constellation_boundaries: 'Boundaries', deep_sky_objects: 'Deep-sky objects', deep_sky_labels: 'Deep-sky names', planets: 'Planets', planet_moons: 'Planet moons', satellites: 'Satellites', comets: 'Comets', milky_way: 'Milky Way', meridian: 'Meridian', equator: 'Celestial equator', ecliptic: 'Ecliptic', grid_equatorial: 'RA/Dec grid', grid_altaz: 'Alt-az grid', horizon: 'Horizon', horizon_fill: 'Ground', cardinals: 'N E S W', fov: 'Field of view', fov_compass: 'Field compass', mount_crosshair: 'Mount crosshair', selection: 'Selection ring' };
 let defs: SkyLayerDef[] = [];
 // The component's own defaults are a contract and stay as they are; THIS demo opens with a fuller sky: the ground, the local meridian and the RA/Dec grid on as well.
 const DEMO_ON = ['landscape', 'meridian', 'grid_equatorial'];
@@ -522,6 +528,13 @@ $<HTMLInputElement>('com-file').onchange = (e) => { const el = e.target as HTMLI
 $<HTMLInputElement>('sat-all').onchange = () => { sky.showAllSatellites = $<HTMLInputElement>('sat-all').checked; };
 $('l-all').onclick = () => setLayers(Object.fromEntries(defs.filter((d) => !d.later).map((d) => [d.id, true])));
 $('l-defaults').onclick = () => setLayers({ ...demoDefaults(), mag_limit: null });
+// A preset: the sky quiet, Jupiter and its four big moons (Io, Europa, Ganymede, Callisto) in the middle at 0.35 degrees across, at the time shown
+$('l-jupiter').onclick = () => {
+  const off = Object.fromEntries(defs.filter((d) => !d.later && d.id !== 'milky_way').map((d) => [d.id, false]));
+  setLayers({ ...off, planets: true, planet_moons: true, selection: true, stars: true });
+  const j = (sky.bodies ?? []).find((b) => b.name === 'Jupiter');
+  if (j) sky.setView(j.ra_deg, j.dec_deg, 0.35);
+};
 $('l-mag-auto').onchange = () => setLayers({ mag_limit: $<HTMLInputElement>('l-mag-auto').checked ? null : num('l-mag') });
 $('l-mag').addEventListener('input', () => setLayers({ mag_limit: num('l-mag') }));
 const layersBtn = $('layers-open');

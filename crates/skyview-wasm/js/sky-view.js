@@ -37,7 +37,7 @@ export class SkyViewElement extends HTMLElement {
   packInfo = null;
   #bodyPictures = null; #bodyTint = '';
   #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null;
-  #pendingLayers = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
+  #pendingLayers = null; #moonNames = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
   /** Typed coordinates, the same maths as the component's: `await SkyViewElement.coordsReady()` once, then `parseCoord('ra' | 'ra_deg' | 'ra_hours' | 'dec' | 'deg', text)` gives (a bare number up to 24 for `'ra'` is `{ok: false, error: 'ambiguous_unit'}`: say `'ra_hours'` or `'ra_deg'`) `{ok, deg}` or `{ok: false, error, message}` and `formatCoord(kind, deg, decimals)` a string. */
@@ -101,6 +101,7 @@ export class SkyViewElement extends HTMLElement {
     if (this.#site) { try { this.#sv.set_site(...this.#site); } catch (e) { this.#site = null; console.warn('<sky-view> setSite dropped:', e?.message ?? e); } }
     if (this.#satellites) { try { this.#sv.set_satellites(this.#satellites); } catch (e) { this.#satellites = null; console.warn('<sky-view> setSatellites dropped:', e?.message ?? e); } }
     if (this.#comets) { try { this.#sv.set_comets(this.#comets); } catch (e) { this.#comets = null; console.warn('<sky-view> setComets dropped:', e?.message ?? e); } }
+    if (this.#moonNames) { try { this.#sv.set_moon_names(JSON.stringify(this.#moonNames)); } catch (e) { this.#moonNames = null; console.warn('<sky-view> moonNames dropped:', e?.message ?? e); } }
     if (this.#showAllSats) this.#sv.set_satellite_show_all(true);
     this.#recompute();
     if (this.#timeMs !== null) this.#emitTime();
@@ -360,6 +361,9 @@ export class SkyViewElement extends HTMLElement {
   setSatellites(list) { const text = typeof list === 'string' ? list : JSON.stringify(list); const r = this.#sv ? JSON.parse(this.#sv.set_satellites(text)) : null; this.#satellites = text; return r; } // remembered only after the component accepted it
   /** The host's comets (heliocentric orbital elements, docs/api.md): an array of objects, or its text. Replaces the previous ones. Throws on a bad input and keeps the old; returns `{accepted, skipped_hyperbolic}`. */
   setComets(list) { const text = typeof list === 'string' ? list : JSON.stringify(list); const r = this.#sv ? JSON.parse(this.#sv.set_comets(text)) : null; this.#comets = text; return r; }
+  /** The names shown for the planets' moons (layer `planet_moons`): an object by key, `{ io: 'Io', titan: 'Titan' }`; keys: phobos deimos io europa ganymede callisto mimas enceladus tethys dione rhea titan iapetus miranda ariel umbriel titania oberon triton. A moon without an entry is shown by its English name; `null` clears. The component has no text of its own for any other language. */
+  get moonNames() { return this.#moonNames; }
+  set moonNames(v) { const o = v && typeof v === 'object' ? v : null; this.#sv?.set_moon_names(JSON.stringify(o ?? {})); this.#moonNames = o; }
   /** true: draw the satellites below the horizon too (default false: only those above it at the place). */
   get showAllSatellites() { return this.#showAllSats; }
   set showAllSatellites(on) { this.#showAllSats = !!on; this.#sv?.set_satellite_show_all(!!on); }

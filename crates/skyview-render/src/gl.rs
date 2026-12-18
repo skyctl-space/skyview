@@ -671,6 +671,24 @@ impl GlRenderer {
             let _ = c.ellipse(o.x, o.y, o.rx, o.ry, o.rot, 0.0, std::f64::consts::TAU);
             c.stroke();
         }
+        // the planets' moons: a filled dot, a ring when the planet's shadow covers it
+        for m in &dl.pmoons {
+            // a halo in the sky colour, so a moon in front of the planet's disc is told from it
+            c.set_fill_style_str(&rgb(t.background));
+            c.begin_path();
+            let _ = c.arc(m.x, m.y, m.r + 1.4 * d, 0.0, std::f64::consts::TAU);
+            c.fill();
+            c.begin_path();
+            let _ = c.arc(m.x, m.y, m.r, 0.0, std::f64::consts::TAU);
+            if m.eclipsed {
+                c.set_stroke_style_str(&rgb(t.body));
+                c.set_line_width(1.2 * d);
+                c.stroke();
+            } else {
+                c.set_fill_style_str(&rgb(t.body));
+                c.fill();
+            }
+        }
         for m in &dl.marks {
             let (col, w) = match m.kind {
                 MarkKind::User => (t.user_object, 1.6),

@@ -17,6 +17,8 @@ pub mod landscape;
 pub mod layers;
 pub mod limits;
 pub mod lunar;
+pub mod moons;
+mod moons_data;
 pub mod moving;
 pub mod pack;
 pub mod packfmt;
@@ -27,7 +29,7 @@ pub mod theme;
 pub mod userobjects;
 pub use hips::{Survey, SurveyLook, TileDraw, TileKey, Tone};
 pub use layers::{LayerDef, Layers, LAYER_DEFS};
-pub use moving::{COMET_ID_BASE, SAT_ID_BASE};
+pub use moving::{COMET_ID_BASE, MOON_ID_BASE, SAT_ID_BASE};
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
 pub use theme::Theme;
 pub use userobjects::{ListState, UserObject, USER_ID_BASE};
@@ -85,7 +87,7 @@ const POLES: [(f64, f64); 8] = [
     (299.36, 43.46),
 ];
 impl Body {
-    fn picture(&self) -> Option<usize> {
+    pub(crate) fn picture(&self) -> Option<usize> {
         if self.kind == "sun" {
             return None;
         }
@@ -769,10 +771,22 @@ pub struct DrawList {
     pub user: Vec<UserDraw>,
     /// the satellites and comets that were drawn, for taps (their marks are in `marks`)
     pub moving: Vec<UserDraw>,
+    /// the planets' moons that were drawn (the layer `planet_moons`; their tap targets are in `moving`)
+    pub pmoons: Vec<MoonDraw>,
     /// outlines of the user objects, the observation list (markers, path, next target) and the pick preview, in drawing order
     pub marks: Vec<MarkDraw>,
     /// the all-sky tiles, bottom first, drawn before everything else
     pub tiles: Vec<TileDraw>,
+}
+
+/// One moon of a planet as a dot. `eclipsed` (in the planet's shadow) is drawn as a ring, not a filled dot.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MoonDraw {
+    pub id: u32,
+    pub x: f64,
+    pub y: f64,
+    pub r: f64,
+    pub eclipsed: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1185,6 +1199,59 @@ pub fn build_draw_list(
             }
         }
     }
+    // the planets' moons: each at its true place around the planet as drawn, hidden behind the globe, and where it would only crowd the
+    // stand-in disc of a far planet (the planet is drawn at least 7 px wide: a moon inside that is not drawn). A dot by magnitude class.
+    if view.layers.planet_moons && view.layers.planets {
+        for st in &scene.moving.moons {
+            let m = &moons::MOONS[st.def];
+            let Some(b) = scene.moon_planet(st.def) else {
+                continue;
+            };
+            let (pra, pdec) = (b.ra_deg.to_radians(), b.dec_deg.to_radians());
+            let Some((px, py, pk)) = view.project_sc(pra, pdec.sin(), pdec.cos()) else {
+                continue;
+            };
+            let true_r = b.size_deg.to_radians() / 2.0 * view.scale * pk;
+            let r_draw = true_r.max(7.0 * dens);
+            let (ra, dec) = tangent_to_sky((pra, pdec), st.xi, st.eta);
+            let Some((x, y, _)) = view.project_sc(ra, dec.sin(), dec.cos()) else {
+                continue;
+            };
+            if !on_screen(x, y) {
+                continue;
+            }
+            let dist = (x - px).hypot(y - py);
+            let behind = st.behind_km > 0.0;
+            if (behind && dist < r_draw) || (!behind && dist < r_draw && true_r < r_draw) {
+                continue;
+            }
+            let id = MOON_ID_BASE + st.def as u32;
+            let r = if m.mag <= 6.5 {
+                3.4
+            } else if m.mag <= 11.0 {
+                2.6
+            } else {
+                1.9
+            } * dens;
+            dl.pmoons.push(MoonDraw {
+                id,
+                x: q(x),
+                y: q(y),
+                r: q(r),
+                eclipsed: st.eclipsed,
+            });
+            dl.moving.push(UserDraw {
+                id,
+                x: q(x),
+                y: q(y),
+                r: q(r * 1.8),
+            });
+            // named only where the moon stands clear of the planet's disc, or when it is the selected one
+            if view.selected == Some(id) || dist >= r_draw + 18.0 * dens {
+                moving_cands.push((id, scene.moon_name(st.def), x, y, r * 1.8));
+            }
+        }
+    }
     // the list: (position on screen, the sky position) of each id that is known now, with its place in the list
     let mut listed: Vec<(usize, (f64, f64))> = Vec::new();
     if view.layers.observation_list {
@@ -1577,6 +1644,13 @@ pub fn hit_test(scene: &Scene, dl: &DrawList, x: f64, y: f64, radius_px: f64) ->
             best = Some((d, b.id, true));
         }
     }
+    // a moon of a planet wins over the planet when the tap is nearer to it (the moons are small and close to the disc)
+    for u in dl.moving.iter().filter(|u| u.id >= MOON_ID_BASE) {
+        let d = (u.x - x).hypot(u.y - y);
+        if d <= radius_px.max(u.r) && best.is_none_or(|p| d < p.0) {
+            best = Some((d, u.id, false));
+        }
+    }
     // the host's own objects come before a star or a catalogue object under the same marker: someone placed them on purpose
     if best.is_none() {
         for u in &dl.user {
@@ -1803,7 +1877,7 @@ impl DrawList {
         // the host's satellites and comets that were drawn: [id, x, y], only when there are some
         for (k, lo, hi) in [
             ("satellites", SAT_ID_BASE, COMET_ID_BASE),
-            ("comets", COMET_ID_BASE, u32::MAX),
+            ("comets", COMET_ID_BASE, MOON_ID_BASE),
         ] {
             let v: Vec<&UserDraw> = self
                 .moving
@@ -1820,6 +1894,24 @@ impl DrawList {
                 }
                 s.push(']');
             }
+        }
+        if !self.pmoons.is_empty() {
+            s.push_str(",\"planet_moons\":[");
+            for (i, m) in self.pmoons.iter().enumerate() {
+                if i > 0 {
+                    s.push(',');
+                }
+                let _ = write!(
+                    s,
+                    "[{},{:.2},{:.2},{:.2},{}]",
+                    m.id,
+                    m.x,
+                    m.y,
+                    m.r,
+                    u8::from(m.eclipsed)
+                );
+            }
+            s.push(']');
         }
         if !self.objects.is_empty() {
             s.push_str(",\"objects\":[");

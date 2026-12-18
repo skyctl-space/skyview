@@ -61,6 +61,7 @@ layers! {
     planets: true, "sky", false, "the Sun, Moon and planets given by the host, and their names";
     satellites: false, "sky", false, "satellites from the host's orbital elements (SGP4), above the horizon by default; needs a time and a place";
     comets: false, "sky", false, "comets from the host's orbital elements, with a magnitude estimate and a tail marker pointing away from the Sun; needs a time";
+    planet_moons: false, "sky", false, "the major moons of Mars, Jupiter, Saturn, Uranus and Neptune at their true places around the planet, drawn only where they separate from it (zoomed in); needs a time and the planets layer";
     milky_way: true, "sky", false, "DEPRECATED, the same switch as allsky: the Milky Way is part of the all-sky picture (kept for hosts that use the id)";
     meridian: false, "lines", false, "the local meridian (needs the site: lat and sidereal time)";
     equator: false, "lines", false, "the celestial equator";
