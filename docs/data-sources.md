@@ -86,6 +86,8 @@ The continuous background (ADR 0016) is made by `skyview-packer build-tiles` (an
 
 `skyview-packer fetch-colour --out <dir>` copies tiles of the CDS DSS2 colour HiPS (`P/DSS2/color`, doi:10.26093/cds/aladin/ht9n-7r) **from the CDS master** (`https://alasky.cds.unistra.fr/DSS/DSSColor`), one request at a time and at most 4 a second, with the User-Agent `skyview-packer (github.com/skyctl-space/skyview)` and no personal detail. Each JPEG is checked against `tools/pack/dss2-color-hips.json`, re-encoded as WebP (quality 85) and thrown away; a tile that is there is not asked for again. Licence: STScI images CC BY-NC-SA 4.0, the CDS HiPS states ODbL-1.0; non-commercial; `hips_status = public partial unclonable` in our copy; the text is `LICENSE-DATA-sky-DSS2-colour.txt` in the folder. Credit: "Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS". Decision and quoted terms: ADR 0016, addendum.
 
+**Builds do not ask the CDS.** The folder is kept as one archive on this repository's own pre-release (`dss2-colour-tiles-2026-12`), pinned by size and sha256 in `tools/pack/colour-tiles.json`; the demo and release builds fetch it with `scripts/fetch-colour-tiles.sh`. Only when the tile list changes: `scripts/update-colour-tiles.sh <new tag>` (the one step that runs `fetch-colour`), then publish the archive with the command it prints.
+
 Folder: `manifest.json`, `properties`, the licence text, `Norder{k}/Dir{d}/Npix{n}.webp`. A host serves it as static files and gives the component a survey whose `source` reads them (`demo/src/main.ts`, `addColour`). The CDS notes that 11 blue plates, mainly in the galactic plane, are missing (red only there).
 
 Sizes (measured 2026-12-17; 3,563 tiles, 83.1 MB of WebP at quality 85):

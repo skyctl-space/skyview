@@ -14,8 +14,8 @@ cargo build --release -p skyview-packer
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch --cache "$CACHE"
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch-images --cache "$CACHE" --cutouts "$CUTOUTS"
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch-gaia --cache "$CACHE"
-# the colour tiles come from the CDS master, one request at a time (slow the first time; kept, converted to WebP, in the cache)
-if [ "${SKYVIEW_COLOUR:-}" = 1 ]; then "$CARGO_TARGET_DIR/release/skyview-packer" fetch-colour --cache "$CACHE" --out "$COLOUR"; fi
+# the colour tiles come from this repository's own release archive, checked by sha256 (no CDS request)
+if [ "${SKYVIEW_COLOUR:-}" = 1 ]; then scripts/fetch-colour-tiles.sh "$COLOUR"; fi
 rm -rf "$OUT"; mkdir -p "$OUT/pkg"
 "$CARGO_TARGET_DIR/release/skyview-packer" build --cache "$CACHE" --cutouts "$CUTOUTS" --out "$OUT/pack" --allow-non-commercial --no-images --tiles > /dev/null
 # hosts pin the files at <demo>/pack/ by sha256 (SkyCtl's package build downloads them): a deploy must not change them by accident.

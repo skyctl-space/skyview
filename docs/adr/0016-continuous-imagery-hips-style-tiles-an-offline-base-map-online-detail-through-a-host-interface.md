@@ -42,7 +42,7 @@ The cutouts of ADR 0011 are 250 small pictures: each one is a bounded rectangle,
 
 This **replaces** the "Not bundled" bullet of decision 6 and the whole of decision 7.
 
-**Decision.** skyview builds a separate, non-commercial colour pack from the CDS master (`alasky.cds.unistra.fr/DSS/DSSColor`, never from a mirror or another project's copy), converting each tile to WebP as it arrives (`skyview-packer fetch-colour`). The demo draws these tiles from its own server and no longer fetches from the CDS: the CDS tile source and its switch are removed. Where the folder is absent the data pack's Gaia tiles are drawn. The component's `addSurvey` stays as it is, for hosts that want a source of their own. No tile is committed to the repository.
+**Decision.** skyview builds a separate, non-commercial colour pack from the CDS master (`alasky.cds.unistra.fr/DSS/DSSColor`, never from a mirror or another project's copy), converting each tile to WebP as it arrives (`skyview-packer fetch-colour`). The demo draws these tiles from its own server and no longer fetches from the CDS: the CDS tile source and its switch are removed. Where the folder is absent the data pack's Gaia tiles are drawn. The component's `addSurvey` stays as it is, for hosts that want a source of their own. No tile is committed to the repository. (Owner, the same day: builds do not depend on the CDS; the tiles are copied from the master once and kept as one archive, licence inside, on a pre-release of this repository, pinned by sha256 in `tools/pack/colour-tiles.json`.)
 
 **Why.** Switching from the Gaia base to the CDS colours while zooming was a visible jump. One picture, offline, avoids it and asks nobody for anything while the page is used.
 
