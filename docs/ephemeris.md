@@ -40,6 +40,39 @@ Right ascension and declination are the **J2000 astrometric** place (the frame o
 
 The tolerances are loose on purpose where the reference is only a date to the day: they prove "right place, right side of the Sun", not arcseconds. A star chart pixel is about 3 arcminutes at a 30 degree field on a phone, so the series are well inside what can be seen. Outside 1800 to 2050 the planets slowly get worse (stated by the table's author); the Moon and the Sun stay good for centuries. For the arcsecond results an observatory needs, use SkyCtl's server (`crates/sky` with VSOP87 and the long ELP2000 series): the two agree to the tolerances above.
 
+## Planets' moons
+
+The layer `planet_moons` ([layers](layers.md#planets-moons), [ADR 0021](adr/0021-the-planets-moons-are-fitted-to-the-jpl-satellite-ephemerides-and-drawn-by-a-layer.md)); the code is `crates/skyview-core/src/moons.rs` and the generated `moons_data.rs` (pure Rust, no clock).
+
+### Sources (our own fit to NASA/JPL data; no book table and no program is copied)
+
+| What | Source |
+|---|---|
+| The moons' positions | the satellite ephemerides of NASA/JPL's Solar System Dynamics group as served by the Horizons system (ssd.jpl.nasa.gov): MAR099 (Phobos, Deimos: M. Brozovic, R. A. Jacobson, R. S. Park 2025), JUP365 (the Galilean moons: R. A. Jacobson 2021), SAT441 (the main Saturnian satellites: R. A. Jacobson 2022, AJ 164:199), URA111 (the Uranian satellites) and NEP097 (Triton), fetched on 2026-12-18. Credit: NASA/JPL. The page of the mean elements is not used: its period is given to four digits and the page says it is not for ephemeris computation. |
+| The theory | per moon a Kepler ellipse round the pole of the moon's own mean orbit plane: mean longitude `L0 + n t + c2 t^2 + c3 t^3`, eccentricity and inclination constant, the apsis and the node turning at constant rates, plus a few periodic terms in kilometres (radial, along the orbit, normal), chosen from combinations of the system's mean longitudes, the moon's own apsis and node and the planet's longitude round the Sun (Standish table 1). Fitted by least squares to geometric positions relative to the planet, 2000 to 2050, in stages from 30 periods to 50 years; a term is kept when it is larger than 0.2 arcsecond at the planet's closest approach and also improves an independent set of times. `tools/moons/fetch.py` and `fit.py` redo it; the output is `moons_data.rs`. |
+| The geometry | the planet's geocentric place with light time (the planet's own computation, ephemeris.rs), the moon taken at the planet's light time, the offset as the gnomonic coordinates at the planet's direction, the depth along the line of sight, the shadow as a cylinder of the planet's equatorial radius away from the Sun |
+| The magnitudes (the dot's size class only) | typical mean opposition V magnitudes, rounded to 0.1, from general reference tables (not checked one by one against a primary source: they only choose one of three dot sizes) |
+
+### Accuracy (stated; each line is a test)
+
+The error is the angle between our offset of the moon from its planet and the one from Horizons (the OBSERVER table, geocentric, astrometric), at seven fixed UTC times between 2000-03-05 and 2049-08-10 (`tests/data/moons-horizons.json`; the times are in the file). The planet's own place is not part of it (that is the table above, a few arcminutes). The test limits are slightly above the numbers.
+
+| Planet | Moons: worst error in 2000 to 2050, arcseconds | Outside the years (1995 and 2058), worst |
+|---|---|---|
+| Mars | Phobos 0.02, Deimos 0.05 | 0.01, 0.07 |
+| Jupiter | Io 0.14, Europa 0.26, Ganymede 0.47, Callisto 0.70 | 0.1 to 0.9 |
+| Saturn | Dione 0.14, Rhea 0.19, Tethys 0.20, Enceladus 0.25, Titan 0.47, Iapetus 1.0, **Mimas 2.1** | Tethys 1.6, Iapetus 1.9, **Mimas 12.6** (the 70 year libration of the Mimas-Tethys resonance is only partly in the terms), the others 0.1 to 0.4 |
+| Uranus | Ariel 0.03, Umbriel 0.03, Miranda 0.08, Titania 0.10, Oberon 0.13 | 0.01 to 0.35 |
+| Neptune | Triton 0.003 | 0.01 |
+
+On the fit's own independent set of 3,001 times between 2000 and 2050 the rms error is under 0.3 arcsecond at the planet's closest approach for every moon but Mimas (0.7) and Iapetus (0.35), and the largest single error is 3 arcseconds (Mimas), 1.9 (Iapetus), under 0.6 for the rest. A pixel of the view is 0.5 arcsecond at the narrowest field (0.2 degrees across 1,280 px) and 3 to 30 arcseconds at a wide one, so what the fit leaves is under a pixel for every moon but Mimas. For years outside 2000 to 2050 refit (the two tools take a window). The moons are not checked against an eyepiece or a photograph.
+
+| Other check | Tested against | Limit |
+|---|---|---|
+| Which side of the planet a moon is on | the difference of the moon's and the planet's distances in Horizons, for every row where it is more than 30,000 km | the sign, and the size within 6,000 km plus 2 percent |
+| The shadow | Io spends 3 to 12 percent of a month in the planet's shadow (published: about 2 hours of a 42 hour orbit) | share |
+| The planet in the drawn list | the offset of Io from the Jupiter of the body list equals its stated offset | 0.01 arcsecond |
+
 ## Satellites and comets
 
 The host feeds the elements ([api](api.md#satellites-and-comets-the-host-feeds-the-elements)); the code is `crates/skyview-core/src/sgp4.rs`, `satellites.rs`, `comets.rs` and `moving.rs` (pure Rust, no clock).

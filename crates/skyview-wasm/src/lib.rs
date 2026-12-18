@@ -214,6 +214,21 @@ impl SkyView {
         self.refresh_moving();
         Ok(())
     }
+    /// The names the host shows for the planets' moons: a JSON object `{"io": "Io", "titan": "Titan"...}` by key (the keys are
+    /// `phobos deimos io europa ganymede callisto mimas enceladus tethys dione rhea titan iapetus miranda ariel umbriel titania oberon
+    /// triton`). A moon without an entry is shown by its English name; unknown keys are ignored; at most 40 characters each.
+    pub fn set_moon_names(&mut self, json: &str) -> Result<(), JsValue> {
+        small_json("moon names", json)?;
+        let v: std::collections::HashMap<String, String> =
+            serde_json::from_str(json).map_err(|e| JsValue::from_str(&e.to_string()))?;
+        self.scene.moving.moon_names = v
+            .into_iter()
+            .filter(|(k, _)| skyview_core::moons::MOONS.iter().any(|m| m.key == k))
+            .map(|(k, n)| (k, skyview_core::moving::clean_moon_name(&n)))
+            .collect();
+        self.dirty = true;
+        Ok(())
+    }
     /// Draw the satellites below the horizon too (default: only those above it).
     pub fn set_satellite_show_all(&mut self, on: bool) {
         self.scene.moving.show_all_sats = on;
@@ -222,6 +237,7 @@ impl SkyView {
     fn refresh_moving(&mut self) {
         let l = &self.view.layers;
         self.scene.update_moving(l.satellites, l.comets);
+        self.scene.update_moons(l.planet_moons);
         self.dirty = true;
     }
     pub fn set_fov_rect(
@@ -404,6 +420,7 @@ impl SkyView {
     /// Site for the horizon: latitude and local sidereal time, degrees.
     pub fn set_site(&mut self, lat_deg: f64, lst_deg: f64) -> Result<(), JsValue> {
         finite("set_site", &[lat_deg, lst_deg])?;
+        self.scene.site_set = true;
         self.scene.lat = lat_deg.clamp(-90.0, 90.0).to_radians();
         self.scene.lst = lst_deg.to_radians().rem_euclid(std::f64::consts::TAU);
         self.view.set_site(self.scene.lat, self.scene.lst);
@@ -876,6 +893,11 @@ pub fn cpu_pixel_hash(theme: &str) -> String {
     let (r, s) = (CpuRenderer::new(), Scene::synthetic());
     let mut v = View::new(320.0, 240.0);
     v.set_fov_deg(70.0);
+    // the same pins as the native test (the hash predates the four layers that are on by default since 2026-12-18)
+    v.layers.planet_moons = false;
+    v.layers.cardinals = false;
+    v.layers.meridian = false;
+    v.layers.ecliptic = false;
     let dl = build_draw_list(&s, &v, &Theme::builtin(theme).unwrap(), &|t, px| {
         r.text_width(t, px)
     });

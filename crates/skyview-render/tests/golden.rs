@@ -4,6 +4,13 @@ use skyview_core::*;
 use skyview_render::cpu::{fnv1a, to_png, CpuRenderer, Image};
 
 fn dl(view: &View, theme: &Theme, scene: &Scene, r: &CpuRenderer) -> DrawList {
+    // the goldens predate the four layers that are on by default since 2026-12-18: pin them off
+    let mut view = view.clone();
+    view.layers.planet_moons = false;
+    view.layers.cardinals = false;
+    view.layers.meridian = false;
+    view.layers.ecliptic = false;
+    let view = &view;
     build_draw_list(scene, view, theme, &|s, px| r.text_width(s, px))
 }
 

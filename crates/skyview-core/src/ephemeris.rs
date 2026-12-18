@@ -22,8 +22,8 @@
 
 use crate::lunar;
 use crate::Body;
-const J2000: f64 = 2_451_545.0;
-const AU_KM: f64 = 149_597_870.7;
+pub(crate) const J2000: f64 = 2_451_545.0;
+pub(crate) const AU_KM: f64 = 149_597_870.7;
 const EARTH_RADIUS_KM: f64 = 6378.137;
 const MOON_K: f64 = 0.2725076;
 const SUN_RADIUS_KM: f64 = 695_700.0;
@@ -304,6 +304,35 @@ fn planet_vector(el: &Elements, jde: f64) -> (Vec3, f64, f64, f64) {
         tau = norm(g) * LIGHT_DAY_PER_AU;
     }
     (ecl_to_eq(g), norm(p), norm(g), r_earth)
+}
+
+/// Where planet `k` of `PLANETS` is and which way the Sun lies from it, for the satellites that circle it (`moons`): the geocentric equatorial J2000
+/// vector (AU, light time allowed for), the unit vector from the planet toward the Sun, the light time in days and the globe's equatorial radius (km).
+pub(crate) struct PlanetGeom {
+    pub geo: Vec3,
+    pub to_sun: Vec3,
+    pub tau_days: f64,
+    pub radius_km: f64,
+}
+pub(crate) fn planet_geom(k: usize, jde: f64) -> PlanetGeom {
+    let (_, el, radius_km) = PLANETS[k];
+    let t = centuries(jde);
+    let e = heliocentric(&EARTH, t);
+    let mut tau = 0.0;
+    let mut g = [0.0; 3];
+    let mut p = [0.0; 3];
+    for _ in 0..3 {
+        p = heliocentric(el, t - tau / 36525.0);
+        g = [p[0] - e[0], p[1] - e[1], p[2] - e[2]];
+        tau = norm(g) * LIGHT_DAY_PER_AU;
+    }
+    let n = norm(p);
+    PlanetGeom {
+        geo: ecl_to_eq(g),
+        to_sun: ecl_to_eq([-p[0] / n, -p[1] / n, -p[2] / n]),
+        tau_days: tau,
+        radius_km,
+    }
 }
 
 /// The position angle of the bright limb of a body (degrees, from north through east) for the body and the Sun (right ascension and declination in

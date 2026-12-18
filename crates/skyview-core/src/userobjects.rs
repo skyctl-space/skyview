@@ -231,7 +231,7 @@ impl Scene {
     }
     /// The numeric id of a host id (None when it is unknown now: an object of a pack that is not loaded, a deleted user object).
     pub fn resolve_host_id(&self, hid: &str) -> Option<u32> {
-        if hid.starts_with("sat:") || hid.starts_with("comet:") {
+        if hid.starts_with("sat:") || hid.starts_with("comet:") || hid.starts_with("moon:") {
             return self.resolve_moving_host_id(hid);
         }
         if let Some(rest) = hid.strip_prefix("user:") {

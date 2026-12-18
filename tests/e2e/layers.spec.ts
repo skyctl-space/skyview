@@ -23,7 +23,8 @@ async function openPanel(page: Page) {
 }
 /** a wide view, so lines that are far from Orion are in it; waits for the draw list to follow */
 async function wide(page: Page) {
-  await page.evaluate(() => (document.querySelector('sky-view') as any).setView(84, 0, 120));
+  // the meridian needs a site (it draws nothing until the host gives one: docs/layers.md)
+  await page.evaluate(() => { const el = document.querySelector('sky-view') as any; el.setSite(40, 100); el.setView(84, 0, 120); });
 }
 
 test('the catalogue: every layer has a stable id, a default and a group, and the state holds all of them', async ({ page }) => {
@@ -89,7 +90,9 @@ test('Lines group: equator, ecliptic, meridian, grids, horizon and ground draw w
   await openPanel(page);
   const pieces = async (k: string) => ((await drawn(page))[k] as number | undefined) ?? 0;
   for (const [id, key] of [['equator', 'equator_pieces'], ['ecliptic', 'ecliptic_pieces'], ['meridian', 'meridian_pieces'], ['grid_altaz', 'altaz_pieces'], ['grid_equatorial', 'grid_pieces']] as const) {
-    expect(await pieces(key), `${id} is off by default`).toBe(0);
+    // ecliptic and meridian are on by default (since 2026-12-18): switch them off first, so each is seen going from off to on
+    if (await sw(page, id).isChecked()) await sw(page, id).uncheck();
+    await expect.poll(() => pieces(key), { message: `${id} is off` }).toBe(0);
     await sw(page, id).check();
     expect((await layers(page))[id]).toBe(true);
     await expect.poll(() => pieces(key), { message: id }).toBeGreaterThan(0);

@@ -24,3 +24,4 @@ Decisions that shape skyview, in short [MADR](https://adr.github.io/madr/) form.
 | [0018](0018-time-and-bodies-the-host-sets-a-time-the-component-computes-the-sun-moon-and-planets.md) | Time and bodies: the host sets a time, the component computes the Sun, Moon and planets from published series | Accepted |
 | [0019](0019-satellites-and-comets-the-host-feeds-the-elements-the-component-propagates-them.md) | Satellites and comets: the host feeds the elements, the component propagates them (near-Earth SGP4, two-body comets) | Accepted |
 | [0020](0020-the-ground-is-always-level-and-bodies-are-searchable.md) | The ground is always level; the Sun, Moon and planets are searchable | Accepted |
+| [0021](0021-the-planets-moons-are-fitted-to-the-jpl-satellite-ephemerides-and-drawn-by-a-layer.md) | The planets' moons: theories fitted to the JPL satellite ephemerides (2000 to 2050), drawn by the layer `planet_moons` | Accepted |

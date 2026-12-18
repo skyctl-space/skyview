@@ -19,6 +19,9 @@ fn hash(r: &CpuRenderer, scene: &Scene, layers: Layers, imagery: bool) -> u64 {
         scene.fixture_view()
     };
     v.layers = layers;
+    hash_view(r, scene, v)
+}
+fn hash_view(r: &CpuRenderer, scene: &Scene, mut v: View) -> u64 {
     v.list = ListState {
         ids: vec!["user:t1".into(), "user:t2".into(), "user:t3".into()],
         path: true,
@@ -133,6 +136,35 @@ fn each_layer_draws_and_disappears() {
     let mut lines = vec![format!("base {base:016x}")];
     for d in LAYER_DEFS {
         let im = false;
+        if d.id == "planet_moons" {
+            // the moons separate from their planet only when zoomed in: a view 8 degrees wide on a Jupiter drawn 3 degrees across (a moon
+            // in front of the disc shows on it), the planets layer on in both pictures
+            let mut sc = Scene::synthetic_imagery();
+            sc.bodies[0].size_deg = 3.0;
+            sc.moving.time_ms = Some(1_797_000_000_000.0);
+            sc.update_moons(true);
+            let mut v = sc.fixture_view();
+            v.set_centre_eq(
+                sc.bodies[0].ra_deg.to_radians(),
+                sc.bodies[0].dec_deg.to_radians(),
+            );
+            v.set_fov_deg(8.0);
+            let mut on = none();
+            on.planets = true;
+            on.planet_moons = true;
+            let mut off = on.clone();
+            off.planet_moons = false;
+            v.layers = on;
+            let h_on = hash_view(&r, &sc, v.clone());
+            v.layers = off;
+            let h_off = hash_view(&r, &sc, v);
+            assert_ne!(
+                h_on, h_off,
+                "planet_moons: no pixel changed when it was switched on"
+            );
+            lines.push(format!("{} on {h_on:016x} off {h_off:016x}", d.id));
+            continue;
+        }
         let mut on = none();
         on.set(d.id, true);
         // a label, the compass and the selection ring are drawn on their parent layer

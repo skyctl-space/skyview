@@ -10,6 +10,8 @@ use serde_json::{json, Value};
 /// Numeric ids in the draw list, the selection and hit tests (above the user objects, which stop at `USER_ID_BASE` + 20,000).
 pub const SAT_ID_BASE: u32 = 5_000_000;
 pub const COMET_ID_BASE: u32 = 5_100_000;
+/// The planets' moons (the `planet_moons` layer): this plus the index in [`crate::moons::MOONS`].
+pub const MOON_ID_BASE: u32 = 5_200_000;
 /// Comets fainter than this (estimated) are labelled only when selected.
 pub const COMET_LABEL_MAG: f64 = 12.0;
 
@@ -34,6 +36,10 @@ pub struct Moving {
     pub place: Option<Place>,
     /// draw the satellites below the horizon too
     pub show_all_sats: bool,
+    /// where the planets' moons are at the time (empty while the layer is off or there is no time)
+    pub moons: Vec<crate::moons::MoonState>,
+    /// the host's names for the moons by key (`io`, `titan`...); a moon without one is shown by its English name
+    pub moon_names: std::collections::HashMap<String, String>,
 }
 
 fn iso(jd: f64) -> String {
@@ -56,6 +62,17 @@ fn iso(jd: f64) -> String {
         secs / 60 % 60,
         secs % 60
     )
+}
+
+/// A name the host gave a moon: control characters become spaces, at most 40 characters.
+pub fn clean_moon_name(s: &str) -> String {
+    s.chars()
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect::<String>()
+        .trim()
+        .chars()
+        .take(40)
+        .collect()
 }
 
 impl Scene {
@@ -97,6 +114,42 @@ impl Scene {
         }
     }
 
+    /// Where the planets' moons are for the component's time. Off or without a time: none, and nothing is kept.
+    pub fn update_moons(&mut self, want: bool) {
+        self.moving.moons = match (want, self.moving.time_ms) {
+            (true, Some(ms)) => crate::moons::moons_at_ms(ms),
+            _ => Vec::new(),
+        };
+    }
+    /// The name shown for a moon: the host's, else the English one.
+    pub fn moon_name(&self, def: usize) -> String {
+        let m = &crate::moons::MOONS[def];
+        self.moving
+            .moon_names
+            .get(m.key)
+            .cloned()
+            .unwrap_or_else(|| m.name.to_string())
+    }
+    /// The planet a moon circles, as drawn now (the host's own body list may replace the computed one).
+    pub fn moon_planet(&self, def: usize) -> Option<&crate::Body> {
+        let pic = crate::moons::planet_picture(crate::moons::MOONS[def].planet);
+        self.bodies.iter().find(|b| b.picture() == Some(pic))
+    }
+    /// J2000 (ra, dec) in degrees of a moon: the planet as drawn, shifted by the moon's offset.
+    pub fn moon_sky(&self, st: &crate::moons::MoonState) -> Option<(f64, f64)> {
+        let b = self.moon_planet(st.def)?;
+        let (ra, dec) = crate::tangent_to_sky(
+            (b.ra_deg.to_radians(), b.dec_deg.to_radians()),
+            st.xi,
+            st.eta,
+        );
+        Some((ra.to_degrees(), dec.to_degrees()))
+    }
+    fn moon_state(&self, id: u32) -> Option<&crate::moons::MoonState> {
+        let i = (id - MOON_ID_BASE) as usize;
+        self.moving.moons.iter().find(|m| m.def == i)
+    }
+
     /// Age in days of an element set at the component's time (negative: the time is before the epoch), and whether it is stale.
     fn age_days(&self, epoch_jd: f64) -> Option<(f64, bool)> {
         let jd = ephemeris::jd_from_ms(self.moving.time_ms?);
@@ -105,6 +158,19 @@ impl Scene {
     }
 
     pub(crate) fn moving_info(&self, id: u32) -> Option<Value> {
+        if id >= MOON_ID_BASE {
+            let st = self.moon_state(id)?;
+            let m = &crate::moons::MOONS[st.def];
+            let sky = self.moon_sky(st);
+            let planet_key = crate::BODY_IMAGES[crate::moons::planet_picture(m.planet)];
+            return Some(json!({
+                "id": id, "host_id": format!("moon:{}", m.key), "kind": "moon", "names": [self.moon_name(st.def)], "planet": planet_key,
+                "mag": m.mag, "ra_deg": sky.map(|s| s.0), "dec_deg": sky.map(|s| s.1),
+                "east_arcsec": st.xi.to_degrees() * 3600.0, "north_arcsec": st.eta.to_degrees() * 3600.0,
+                "separation_arcsec": st.xi.hypot(st.eta).to_degrees() * 3600.0,
+                "behind_planet_side": st.behind_km > 0.0, "eclipsed": st.eclipsed
+            }));
+        }
         if id >= COMET_ID_BASE {
             let e = self.moving.comets.get((id - COMET_ID_BASE) as usize)?;
             let (age, stale) = self
@@ -137,6 +203,9 @@ impl Scene {
 
     /// J2000 (ra, dec) in degrees of a moving object now, None when it is not placed.
     pub fn moving_position(&self, id: u32) -> Option<(f64, f64)> {
+        if id >= MOON_ID_BASE {
+            return self.moon_sky(self.moon_state(id)?);
+        }
         if id >= COMET_ID_BASE {
             let s = self
                 .moving
@@ -151,6 +220,12 @@ impl Scene {
     }
 
     pub(crate) fn moving_host_id(&self, id: u32) -> Option<String> {
+        if id >= MOON_ID_BASE {
+            return Some(format!(
+                "moon:{}",
+                crate::moons::MOONS.get((id - MOON_ID_BASE) as usize)?.key
+            ));
+        }
         if id >= COMET_ID_BASE {
             let e = self.moving.comets.get((id - COMET_ID_BASE) as usize)?;
             Some(format!("comet:{}", e.el.designation))
@@ -161,6 +236,11 @@ impl Scene {
     }
 
     pub(crate) fn resolve_moving_host_id(&self, hid: &str) -> Option<u32> {
+        if let Some(k) = hid.strip_prefix("moon:") {
+            let i = crate::moons::MOONS.iter().position(|m| m.key == k)?;
+            self.moving.moons.iter().find(|m| m.def == i)?;
+            return Some(MOON_ID_BASE + i as u32);
+        }
         if let Some(n) = hid.strip_prefix("sat:") {
             let n: u32 = n.parse().ok()?;
             return self
@@ -184,6 +264,29 @@ impl Scene {
         q: &str, /* the search key */
         mut push: impl FnMut(u8, SearchTarget),
     ) {
+        for st in &self.moving.moons {
+            let Some((ra, dec)) = self.moon_sky(st) else {
+                continue;
+            };
+            let m = &crate::moons::MOONS[st.def];
+            let shown = self.moon_name(st.def);
+            for n in [shown.as_str(), m.name, m.key] {
+                if let Some(sc) = crate::search::score(&crate::search::key(n), q) {
+                    push(
+                        sc,
+                        SearchTarget {
+                            id: MOON_ID_BASE + st.def as u32,
+                            kind: "moon",
+                            matched: n.to_string(),
+                            label: shown.clone(),
+                            ra_deg: ra,
+                            dec_deg: dec,
+                        },
+                    );
+                    break;
+                }
+            }
+        }
         for (i, e) in self.moving.sats.iter().enumerate() {
             let Some(l) = e.look else { continue };
             for n in [e.sat.name.as_str(), &e.sat.norad_id.to_string()] {

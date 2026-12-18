@@ -65,6 +65,7 @@ fn the_catalogue_is_complete_and_ids_are_snake_case_and_unique() {
         "planets",
         "satellites",
         "comets",
+        "planet_moons",
         "milky_way",
         "meridian",
         "equator",
@@ -204,6 +205,11 @@ fn every_layer_draws_when_on_and_disappears_when_off() {
     let scene = with_user_objects(scene, &Scene::synthetic_imagery().imagery_view());
     let scene = with_moving(scene, &Scene::synthetic_imagery().imagery_view());
     for d in LAYER_DEFS {
+        // the moons separate from their planet only when zoomed in far (a planet is drawn 7 px wide at least): their own test is in
+        // tests/moons.rs, where the view is 0.3 degrees wide
+        if d.id == "planet_moons" {
+            continue;
+        }
         let im = false;
         let base = sig(&dl_of_view(&scene, none(), im));
         let mut l = none();
@@ -246,12 +252,15 @@ fn kind_of(layer: &str) -> Option<&'static str> {
         "user_objects" => Some("user"),
         "satellites" => Some("satellite"),
         "comets" => Some("comet"),
+        "planet_moons" => Some("moon"),
         _ => None,
     }
 }
 fn kind_of_hit(h: &Hit) -> &'static str {
     if h.is_body {
         "body"
+    } else if h.id >= MOON_ID_BASE {
+        "moon"
     } else if h.id >= COMET_ID_BASE {
         "comet"
     } else if h.id >= SAT_ID_BASE {
@@ -270,7 +279,7 @@ proptest! {
     /// Toggling a layer never changes the answer of hit-testing when that answer belongs to another layer (the landscape is the
     /// one layer that does take taps: on the ground, `tests/landscape.rs`).
     #[test]
-    fn toggling_a_layer_never_changes_the_hit_of_the_others(mask in 0u32..(1 << 27), which in 0usize..27, px in 0.0f64..320.0, py in 0.0f64..240.0) {
+    fn toggling_a_layer_never_changes_the_hit_of_the_others(mask in 0u32..(1 << 28), which in 0usize..28, px in 0.0f64..320.0, py in 0.0f64..240.0) {
         let scene = Scene::synthetic_rich();
         let scene = with_user_objects(scene, &Scene::synthetic_rich().fixture_view());
         let scene = with_moving(scene, &Scene::synthetic_rich().fixture_view());
@@ -283,7 +292,7 @@ proptest! {
         // and the host's own objects, which sit on top of a star or object under the same marker on purpose (tests/userobjects.rs)
         prop_assume!(id != "user_objects");
         // the same for a satellite or comet marker the host asked to see (the deterministic test is in tests/moving.rs)
-        prop_assume!(id != "satellites" && id != "comets");
+        prop_assume!(id != "satellites" && id != "comets" && id != "planet_moons");
         prop_assume!(id != "landscape");
         l.set("landscape", false);
         let mut a = l.clone();

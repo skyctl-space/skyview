@@ -14,6 +14,8 @@ skyview itself is MIT (see `LICENSE`). It bundles one font and links these Rust 
 
 `crates/skyview-core/tests/data/sgp4-verification.txt` holds 22 rows of numbers (test case inputs and the expected positions and velocities) selected from the verification set published with Vallado, Crawford, Hujsak and Kelso, "Revisiting Spacetrack Report #3", AIAA 2006-6753 (celestrak.org/publications/AIAA/2006-6753/), which the authors published so that others can check their implementations. Only the numbers are used, no source code. It is a test file, not in the component or the package.
 
+`crates/skyview-core/tests/data/moons-horizons.json` holds numbers (apparent offsets of 19 planetary moons from their planet, at nine fixed UTC times) read from NASA/JPL Horizons (ssd.jpl.nasa.gov, observer tables for the satellite ephemerides JUP365, SAT441, MAR099, URA111 and NEP097); the fetch script is `tools/moons/fixtures.py`. No licence text comes with the service; only the numbers are used, as test expectations, and no private data. It is a test file, not in the component or the package. The satellite coefficients in `crates/skyview-core/src/moons_data.rs` are our own least-squares fit to the same ephemerides (`tools/moons/fit.py`, ADR 0021).
+
 ## Rust crates (runtime)
 
 | Licence | Crates |
