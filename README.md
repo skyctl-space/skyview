@@ -24,8 +24,9 @@ The skyview code is MIT. The sky data packs carry their own licences, listed per
 <sky-view theme="night" ra="83.8" dec="-5.4" fov="20" fov-rect="1.0,0.6,30" mount="83.8,-5.4"></sky-view>
 ```
 
-- State in: attributes `theme` (built-in name, JSON, or `css`), `ra`, `dec`, `fov`, `layers`, `fov-rect="w,h,rotation"`, `mount="ra,dec"`, `selected`, `pack`, `density`; properties `theme`, `bodies`, `setView()`, `refreshCssTheme()`.
+- State in: attributes `theme` (built-in name, JSON, or `css`), `ra`, `dec`, `fov`, `layers`, `fov-rect="w,h,rotation"`, `mount="ra,dec"`, `frame="ra,dec"`, `frame-draggable`, `selected`, `pack`, `density`; properties `theme`, `bodies`, `setView()`, `refreshCssTheme()`.
 - Events out: `sky-tap` and `sky-longpress` with `{ id, is_body, ra_deg, dec_deg, x, y, dist_px }` (`id` is `null` on empty sky and the sky point is still given, so a Go to an empty place works), and `sky-view` with `{ ra_deg, dec_deg, fov_deg }`.
+- The camera's frame: `showFrame()` draws or hides it, `setFrame(ra, dec)` places it, event `sky-frame` ([api](docs/api.md#the-cameras-frame-the-field-rectangle)). Time slider: `time`, `setTime()`, `now()`, event `sky-time` and the maths `scrubOffset` / `scrubPosition` ([api](docs/api.md#time-sidereal-time-and-the-bodies-adr-0018-accuracy-and-sources)).
 - Time: the element holds none until the host sets one (`setTime`, `stepTime`, `now()`, with `place` for the sidereal time); then it also computes the Sun, Moon and planets (accuracy: [docs/ephemeris.md](docs/ephemeris.md)), unless the host gives its own `bodies`. No threads, no `SharedArrayBuffer`: it works over plain HTTP.
 
 Details: [docs/api.md](docs/api.md). All documentation: [docs/README.md](docs/README.md); decisions: [docs/adr/](docs/adr/README.md).

@@ -35,9 +35,11 @@ export interface SkyTone { opacity?: number; gamma?: number; gain?: number }
 export interface SkySurveyLook extends SkyTone { far?: SkyTone; from?: number; to?: number }
 /** `sky-survey-state`: a host survey's source failed (`unavailable`, with the reason) or works again (`ok`). Fired once per change, not per tile. */
 export interface SkySurveyState { survey: number; state: 'unavailable' | 'ok'; message?: string }
-export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
+export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-frame': CustomEvent<SkyFrameChange>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 /** `sky-time`: the time the sky is drawn for (`time_ms`, `iso`, `jd` are null after `clearTime`), whether it follows the clock, and the local sidereal time when a place is set */
 export interface SkyTimeChange { time_ms: number | null; iso: string | null; jd: number | null; live: boolean; lst_deg: number | null }
+/** `sky-frame`: the camera's frame was shown, hidden, placed or dragged; `ra_deg` and `dec_deg` are where it sits (J2000), null with no mount and no place; `source` is 'api' (a call or attribute) or 'drag' (the person) */
+export interface SkyFrameChange { visible: boolean; ra_deg: number | null; dec_deg: number | null; source: 'api' | 'drag' }
 export type SkyTimeInput = Date | number | string;
 export interface SkyPlace { lat_deg: number; lon_deg: number }
 /** the events the time API adds (a separate declaration, merged into the map above) */
@@ -68,6 +70,19 @@ export class SkyViewElement extends HTMLElement {
   /** The observer for the sidereal time and the topocentric Moon: `{lat_deg, lon_deg}` (east +), or null. Attribute `place="lat,lon"`. */
   place: SkyPlace | null;
   setPlace(latDeg: number | null, lonDeg?: number): void;
+  /** The time slider's maths (after `coordsReady()`): the offset in seconds (negative is the past) for a track position -1..1, and the position for an offset. The track reaches 3 days each side of the time the host takes as the anchor; fine in the middle, coarse at the ends. */
+  static scrubOffset(pos: number): number;
+  static scrubPosition(offsetSeconds: number): number;
+  /** Where the camera's frame sits, `{ra_deg, dec_deg}`: its own place (set, or dragged) else the mount's, else null. Attribute `frame="ra,dec"` sets it. */
+  readonly frameCentre: { ra_deg: number; dec_deg: number } | null;
+  /** Whether the frame (the `fov-rect` rectangle, the `fov` layer) is drawn; assigning is `showFrame`. */
+  frameVisible: boolean;
+  /** Draw or hide the frame (no argument: toggle). With nothing to anchor it to, turning it on puts it in the middle of the view. Fires `sky-frame`. */
+  showFrame(on?: boolean): void;
+  /** Put the frame at a place on the sky (degrees, J2000) apart from the mount, and draw it. Throws a RangeError for a number that is not finite. Fires `sky-frame`. */
+  setFrame(raDeg: number, decDeg: number): void;
+  /** The frame follows the mount again. Fires `sky-frame`. */
+  clearFrame(): void;
   /** Draw the sky for a time; stops live mode; fires `sky-time`. Throws a RangeError for a bad time. */
   setTime(time: SkyTimeInput): void;
   /** Move the time by seconds (from the time set, or the clock when none); stops live mode. */

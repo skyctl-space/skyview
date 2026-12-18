@@ -556,3 +556,35 @@ fn bodies_get_their_picture_size_north_and_rings() {
     assert!(dl.bodies[1].ring.unwrap() < 0.0);
     assert!(dl.bodies[2].ring.is_none());
 }
+
+#[test]
+fn the_frame_can_sit_apart_from_the_mount_and_follows_it_otherwise() {
+    let s = Scene::synthetic_rich();
+    let mut v = s.fixture_view();
+    v.layers.fov = true;
+    v.layers.mount_crosshair = true;
+    let at_mount = build_draw_list(&s, &v, &Theme::default(), &tw);
+    assert!(!at_mount.fov.is_empty() && at_mount.crosshair.is_some());
+    let (m, ch) = (v.mount.unwrap(), at_mount.crosshair.unwrap());
+    v.frame_at = Some((m.0 + 0.02, m.1 + 0.02));
+    let apart = build_draw_list(&s, &v, &Theme::default(), &tw);
+    assert_eq!(
+        apart.crosshair,
+        Some(ch),
+        "the crosshair stays on the mount"
+    );
+    assert_ne!(
+        apart.fov, at_mount.fov,
+        "the rectangle moved with the frame"
+    );
+    v.frame_at = None;
+    assert_eq!(
+        build_draw_list(&s, &v, &Theme::default(), &tw).fov,
+        at_mount.fov,
+        "following the mount again"
+    );
+    v.layers.fov = false;
+    assert!(build_draw_list(&s, &v, &Theme::default(), &tw)
+        .fov
+        .is_empty());
+}

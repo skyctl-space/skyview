@@ -12,6 +12,8 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 | Language of the few letters | `cardinals="N,E,S,W"`, `list-label`: the component has no literal text | done |
 | Theme | tokens (`theme` or CSS custom properties with `theme="css"`); night is red only | done |
 | The mount | `mount="ra,dec"`, `fov-rect="w,h,rotation"`, `mount-draggable` | done |
+| The camera's frame (the map's Frame button) | `showFrame()`, `setFrame(ra, dec)`, `clearFrame()`, `frame-draggable`, event `sky-frame` | done |
+| The time slider and Now | `time`, `setTime()`, `now()`, event `sky-time`, `SkyViewElement.scrubOffset` / `scrubPosition` for the slider's track | done |
 | A landscape picture | a decoded bitmap through `setLandscapeImage`; never fetched by the component | done |
 | Which layers show | `layers` (ids are a contract, additive only, [layers](layers.md)) | done |
 | The view | always level (the ground stays level; `viewMode` is deprecated and ignored); `setView`, `setViewAltAz` | done |

@@ -23,6 +23,7 @@ pub mod moving;
 pub mod pack;
 pub mod packfmt;
 pub mod satellites;
+pub mod scrub;
 pub mod search;
 pub mod sgp4;
 pub mod theme;
@@ -334,6 +335,9 @@ pub struct View {
     pub landscape: landscape::LandscapeParams,
     /// the mount position (radians), None hides the crosshair and anchors the FOV rectangle to nothing
     pub mount: Option<(f64, f64)>,
+    /// where the camera's frame (the field rectangle) sits when the host or the person placed it somewhere other than the mount (radians);
+    /// None: the frame follows the mount. The crosshair always stays on the mount.
+    pub frame_at: Option<(f64, f64)>,
     pub selected: Option<u32>,
     /// the observation list the host is working through (ADR 0014)
     pub list: ListState,
@@ -359,6 +363,7 @@ impl View {
             layers: Layers::default(),
             landscape: landscape::LandscapeParams::default(),
             mount: Some((1.0, 0.3)),
+            frame_at: None,
             selected: None,
             list: ListState::default(),
             pick: None,
@@ -1434,7 +1439,7 @@ pub fn build_draw_list(
             h: font_px,
         });
     }
-    if let Some(m) = view.mount {
+    if let Some(m) = view.frame_at.or(view.mount) {
         if view.layers.fov {
             let c = view.fov_corners_sky(m);
             for s in 0..4 {
@@ -1453,10 +1458,10 @@ pub fn build_draw_list(
                 }
             }
         }
-        if view.layers.mount_crosshair {
-            if let Some((x, y)) = project(m.0, m.1) {
-                dl.crosshair = Some([q(x), q(y)]);
-            }
+    }
+    if let (Some(m), true) = (view.mount, view.layers.mount_crosshair) {
+        if let Some((x, y)) = project(m.0, m.1) {
+            dl.crosshair = Some([q(x), q(y)]);
         }
     }
     if view.layers.horizon {
@@ -1581,7 +1586,11 @@ pub fn build_draw_list(
             }
         }
     }
-    if let (Some(m), true, true) = (view.mount, view.layers.fov, view.layers.fov_compass) {
+    if let (Some(m), true, true) = (
+        view.frame_at.or(view.mount),
+        view.layers.fov,
+        view.layers.fov_compass,
+    ) {
         let c = view.fov_corners_sky(m);
         if let (Some(o), Some(p0), Some(pn), Some(pe)) = (
             project(c[0].0, c[0].1),
