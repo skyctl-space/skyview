@@ -483,14 +483,23 @@ impl CpuRenderer {
         }
         for o in &dl.objects {
             let (sr, cr) = o.rot.sin_cos();
-            let pts: Vec<[f64; 2]> = (0..=32)
+            // a dark nebula is outlined with a dashed line (same colour as the other objects, so the night theme stays one colour)
+            let dark = o.kind == skyview_core::packfmt::objects::kind::DARK_NEBULA;
+            let n = if dark { 48 } else { 32 };
+            let pts: Vec<[f64; 2]> = (0..=n)
                 .map(|k| {
-                    let a = k as f64 / 32.0 * std::f64::consts::TAU;
+                    let a = k as f64 / n as f64 * std::f64::consts::TAU;
                     let (ex, ey) = (o.rx * a.cos(), o.ry * a.sin());
                     [o.x + ex * cr - ey * sr, o.y + ex * sr + ey * cr]
                 })
                 .collect();
-            Self::polyline(&mut pm, &pts, false, t.object, 0.9, 1.0 * d);
+            if dark {
+                for k in (0..n).step_by(2) {
+                    Self::polyline(&mut pm, &pts[k..k + 2], false, t.object, 0.9, 1.0 * d);
+                }
+            } else {
+                Self::polyline(&mut pm, &pts, false, t.object, 0.9, 1.0 * d);
+            }
         }
         // the planets' moons: a filled dot, a ring when the planet's shadow covers it; after the discs, so one in front of the planet shows
         for m in &dl.pmoons {

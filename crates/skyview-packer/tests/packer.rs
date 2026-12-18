@@ -1,7 +1,7 @@
 //! The packer is tested with small generated inputs (nothing is downloaded): determinism, fail-closed licences, parsers, and
 //! that what it writes is read back by the core reader.
 use serde_json::{json, Value};
-use skyview_core::packfmt::PackReader;
+use skyview_core::packfmt::{objects::ObjectRec, PackReader};
 use skyview_packer::*;
 use std::collections::HashMap;
 
@@ -13,6 +13,8 @@ fn sources() -> Value {
         { "id": "iau-wgsn", "name": "w", "kind": "named-stars", "spdx": "CC-BY-4.0", "license": "CC BY", "license_url": "u", "attribution": "a", "terms_read": "x" },
         { "id": "d3-celestial", "name": "d", "kind": "lines", "spdx": "BSD-3-Clause", "license": "BSD", "license_url": "u", "attribution": "a", "license_file": "licenses/BSD.txt" },
         { "id": "openngc", "name": "o", "kind": "objects", "spdx": "CC-BY-SA-4.0", "license": "SA", "license_url": "u", "attribution": "a", "separate_file": true, "license_file": "licenses/SA.txt" },
+        { "id": "lynds-ldn", "name": "l", "kind": "objects", "spdx": "LicenseRef-Terms-Unconfirmed", "license": "unconfirmed", "license_url": "u", "attribution": "Lynds", "terms_read": "t", "separate_file": true, "license_file": "licenses/N.txt" },
+        { "id": "rcw", "name": "r", "kind": "objects", "spdx": "LicenseRef-Terms-Unconfirmed", "license": "unconfirmed", "license_url": "u", "attribution": "RCW", "separate_file": true, "license_file": "licenses/N.txt" },
         { "id": "real-cat", "name": "r", "kind": "stars", "spdx": "CC0-1.0", "license": "CC0", "license_url": "u", "attribution": "a" }
       ]
     })
@@ -53,6 +55,24 @@ IC0001;**;00:08:27.05;+27:43:03.6;Peg;;;;;;;;;;;;;;;;;;;;;;;;;;;x\n\
 NGC0001;Dup;00:07:15.84;+27:42:29.1;Peg;;;;;;;;;;;;;;;;;;;;;;;;;;;x\n\
 NGC9999;NonEx;;;Peg;;;;;;;;;;;;;;;;;;;;;;;;;;;x\n";
 
+// real lines of the CDS tables (a few facts, as the ReadMes lay them out)
+const LDN: &str = "\
+1622  5 52.0     2  0 204.53 -11.67    .122 6 107 1616  351
+1630  5 43.0   - 1  0 206.15 -15.08   5.980 4 104 1624  342  33
+   1 16 26.0   -16  0    .18 +21.82    .054 3  49    8  452
+     21 40.0    57 30  99.71 +03.69   0.000 0   0 1113  667
+";
+const RCW: &str = "  1  225.0  -00.6  07 08.  -11 57  150 150  m  NGC2327; HS111,113,114;G2,3     *
+ 38  268.0  -01.0  08 57.5 -47 16   40  40  m  G22,23,24                       R
+ 53  287.4  -00.6  10 43.0 -59 25  120 120  b  NGC3372; IC2599; G33             R
+";
+fn gz(b: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    let mut e = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    e.write_all(b).unwrap();
+    e.finish().unwrap()
+}
+
 fn build_with(star: Option<(String, String)>) -> Res<Vec<(String, Vec<u8>)>> {
     let files: HashMap<&str, Vec<u8>> = HashMap::from([
         ("IAU-CSN.txt", wgsn().into_bytes()),
@@ -65,6 +85,8 @@ fn build_with(star: Option<(String, String)>) -> Res<Vec<(String, Vec<u8>)>> {
             NGC.lines().next().unwrap().as_bytes().to_vec(),
         ),
         ("OpenNGC-CC-BY-SA-4.0.txt", b"sa".to_vec()),
+        ("VizieR-VII7A-ldn.dat", LDN.as_bytes().to_vec()),
+        ("VizieR-VII216-rcw.dat.gz", gz(RCW.as_bytes())),
         ("d3-LICENSE", b"bsd".to_vec()),
     ]);
     let doc = sources();
@@ -97,7 +119,11 @@ fn two_builds_give_the_same_bytes_and_the_reader_loads_them() {
     .unwrap();
     let sky = r.sky();
     assert!(sky.stars.len() > 3000, "synthetic plus named stars");
-    assert_eq!(sky.objects.len(), 3, "Dup and NonEx are dropped");
+    assert_eq!(
+        sky.objects.len(),
+        3 + 3 + 3,
+        "Dup and NonEx are dropped; 3 LDN (one has no number) and 3 RCW"
+    );
     assert_eq!(sky.constellations.len(), 90);
     assert_eq!(sky.names.len(), 120);
     let m = r.manifest().unwrap();
@@ -107,13 +133,141 @@ fn two_builds_give_the_same_bytes_and_the_reader_loads_them() {
         .iter()
         .filter(|f| f.role == "stars" && f.path != "stars-named.svs")
         .all(|f| f.synthetic));
-    let obj = m.files.iter().find(|f| f.role == "objects").unwrap();
+    let obj = m.files.iter().find(|f| f.path == "objects.svo").unwrap();
     assert_eq!(obj.spdx, "CC-BY-SA-4.0");
     assert_eq!(
         obj.sources,
         vec!["openngc"],
         "the share-alike file names only its own source"
     );
+}
+#[test]
+fn the_nebula_file_has_its_own_licence_and_sources() {
+    let map: HashMap<String, Vec<u8>> = build_with(None).unwrap().into_iter().collect();
+    let m = PackReader::load_with(
+        &|p| {
+            map.get(p)
+                .cloned()
+                .ok_or(skyview_core::packfmt::PackError::Invalid(p.into()))
+        },
+        true,
+    )
+    .unwrap()
+    .manifest()
+    .unwrap()
+    .clone();
+    let f = m
+        .files
+        .iter()
+        .find(|f| f.path == "objects-nebulae.svo")
+        .unwrap();
+    assert_eq!(
+        (f.role.as_str(), f.spdx.as_str()),
+        ("objects", "LicenseRef-Terms-Unconfirmed")
+    );
+    assert_eq!(f.sources, vec!["lynds-ldn", "rcw"]);
+    assert!(m
+        .files
+        .iter()
+        .any(|f| f.path == "licenses/N.txt" && f.role == "license"));
+}
+#[test]
+fn b1950_positions_move_to_j2000() {
+    // the origin of B1950 is at J2000 0.6407, +0.2784 degrees (the rotation's first column)
+    let (ra, dec) = b1950_to_j2000(0.0, 0.0);
+    assert!(
+        (ra - 0.6407).abs() < 0.001 && (dec - 0.2784).abs() < 0.001,
+        "{ra} {dec}"
+    );
+    // the Crab Nebula, B1950 05h31m30s +21d59' (rounded to the minute): J2000 05h34m32s +22d01', within that rounding
+    let (ra, dec) = b1950_to_j2000(82.875, 21.0 + 59.0 / 60.0);
+    assert!(
+        (ra / 15.0 - (5.0 + 34.0 / 60.0 + 32.0 / 3600.0)).abs() < 10.0 / 3600.0,
+        "{ra}"
+    );
+    assert!(
+        (dec - (22.0 + 52.0 / 3600.0)).abs() < 10.0 / 3600.0,
+        "{dec}"
+    );
+}
+#[test]
+fn lynds_dark_nebulae_read_area_opacity_and_barnard_numbers() {
+    let taken: std::collections::HashSet<String> = ["B 33".to_string()].into();
+    let o = parse_ldn(LDN, &taken).unwrap();
+    assert_eq!(o.len(), 3, "the record with no LDN number is left out");
+    let l = o.iter().find(|x| x.names[0] == "LDN 1622").unwrap();
+    assert_eq!((l.kind, l.opacity, l.mag), (9, Some(6), None));
+    // area 0.122 square degrees: a circle of 0.394 degrees across
+    assert!(
+        (l.major_arcmin.unwrap() - 23.6).abs() < 0.1
+            && l.major_arcmin == l.minor_arcmin
+            && l.pa_deg.is_none()
+    );
+    // B1950 05h52m +02d00' is about J2000 05h54.6m +02d00'
+    assert!(
+        (l.ra_deg / 15.0 - (5.0 + 54.6 / 60.0)).abs() < 0.02 && (l.dec_deg - 2.0).abs() < 0.1,
+        "{} {}",
+        l.ra_deg,
+        l.dec_deg
+    );
+    let h = o.iter().find(|x| x.names[0] == "LDN 1630").unwrap();
+    assert!(
+        !h.names.contains(&"B 33".to_string()),
+        "a name another object has is not repeated: B 33 stays the Horsehead"
+    );
+    assert!(parse_ldn(LDN, &Default::default())
+        .unwrap()
+        .iter()
+        .find(|x| x.names[0] == "LDN 1630")
+        .unwrap()
+        .names
+        .contains(&"B 33".to_string()));
+    let south = o.iter().find(|x| x.names[0] == "LDN 1").unwrap();
+    assert!(south.dec_deg < -15.0, "the declination sign is read");
+}
+#[test]
+fn rcw_regions_read_axes_and_cross_references() {
+    let o = parse_rcw(RCW).unwrap();
+    assert_eq!(o.len(), 3);
+    let r = o.iter().find(|x| x.names[0] == "RCW 38").unwrap();
+    assert_eq!(
+        (r.kind, r.major_arcmin, r.minor_arcmin, r.mag),
+        (7, Some(40.0), Some(40.0), None)
+    );
+    assert_eq!(r.names, vec!["RCW 38", "Gum 22", "Gum 23", "Gum 24"]);
+    // B1950 08h57.5m -47d16' is about J2000 08h59.0m -47d28'
+    assert!(
+        (r.ra_deg / 15.0 - (8.0 + 59.0 / 60.0)).abs() < 0.03 && (r.dec_deg + 47.45).abs() < 0.1,
+        "{} {}",
+        r.ra_deg,
+        r.dec_deg
+    );
+    let c = o.iter().find(|x| x.names[0] == "RCW 53").unwrap();
+    assert!(c.names.contains(&"NGC 3372".to_string()) && c.names.contains(&"IC 2599".to_string()));
+    assert!(
+        !c.names.iter().any(|n| n.starts_with("HS")),
+        "survey codes are dropped"
+    );
+}
+#[test]
+fn the_double_cluster_is_caldwell_14_on_all_three() {
+    let mk = |n: &str| ObjectRec {
+        ra_deg: 0.0,
+        dec_deg: 0.0,
+        mag: Some(4.0),
+        major_arcmin: None,
+        minor_arcmin: None,
+        pa_deg: None,
+        kind: 4,
+        constellation: None,
+        opacity: None,
+        names: vec![n.into()],
+    };
+    let mut v = vec![mk("NGC 869"), mk("NGC 884"), mk("C 14"), mk("NGC 224")];
+    add_caldwell_aliases(&mut v);
+    assert_eq!(v[0].names, vec!["NGC 869", "C 14"]);
+    assert_eq!(v[1].names, vec!["NGC 884", "C 14"]);
+    assert_eq!(v[3].names, vec!["NGC 224"]);
 }
 #[test]
 fn objects_get_their_ids_and_names() {

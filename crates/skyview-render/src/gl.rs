@@ -668,7 +668,22 @@ impl GlRenderer {
         c.set_line_width(d);
         for o in &dl.objects {
             c.begin_path();
-            let _ = c.ellipse(o.x, o.y, o.rx, o.ry, o.rot, 0.0, std::f64::consts::TAU);
+            if o.kind == skyview_core::packfmt::objects::kind::DARK_NEBULA {
+                // dashed: every other chord of a 48-sided ellipse (the same shape as the CPU backend draws)
+                let (sr, cr) = o.rot.sin_cos();
+                let pt = |k: usize| {
+                    let a = k as f64 / 48.0 * std::f64::consts::TAU;
+                    let (ex, ey) = (o.rx * a.cos(), o.ry * a.sin());
+                    (o.x + ex * cr - ey * sr, o.y + ex * sr + ey * cr)
+                };
+                for k in (0..48).step_by(2) {
+                    let (a, b) = (pt(k), pt(k + 1));
+                    c.move_to(a.0, a.1);
+                    c.line_to(b.0, b.1);
+                }
+            } else {
+                let _ = c.ellipse(o.x, o.y, o.rx, o.ry, o.rot, 0.0, std::f64::consts::TAU);
+            }
             c.stroke();
         }
         // the planets' moons: a filled dot, a ring when the planet's shadow covers it

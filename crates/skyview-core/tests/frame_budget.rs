@@ -21,6 +21,7 @@ fn a_list_of_5000_ids_draws_a_frame_in_budget() {
             pa_deg: Some(0.0),
             kind: 1,
             constellation: None,
+            opacity: None,
             names: vec![format!("NGC {}", 10_000 + k)],
         });
     }

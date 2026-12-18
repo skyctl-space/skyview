@@ -224,6 +224,7 @@ impl Scene {
                 pa_deg: Some(30.0 * k as f64),
                 kind: 1,
                 constellation: None,
+                opacity: None,
                 names: vec![format!("M {}", k + 1)],
             });
         }
@@ -1363,7 +1364,15 @@ pub fn build_draw_list(
                 let i = (o.id - DSO_ID_BASE) as usize;
                 let ob = &scene.objects[i];
                 let messier = ob.names.iter().any(|n| n.starts_with("M "));
-                if messier || ob.mag.is_some_and(|m| m <= lim - 0.5) || o.rx > 12.0 {
+                // an object with no magnitude (a dark cloud, an emission region) is labelled by its size alone, and a dark one only when it
+                // is large on the screen: there are about two thousand of them along the Milky Way
+                let big = o.rx
+                    > if ob.mag.is_none() && ob.kind == packfmt::objects::kind::DARK_NEBULA {
+                        20.0
+                    } else {
+                        12.0
+                    };
+                if messier || ob.mag.is_some_and(|m| m <= lim - 0.5) || big {
                     cands.push((o.id, scene.object_label(i), o.x, o.y, o.rx));
                 }
             }

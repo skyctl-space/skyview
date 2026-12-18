@@ -114,6 +114,7 @@ function renderCard() {
     if (i.eclipsed) add('In the planet\'s shadow', 'Yes (eclipsed)');
   }
   if (i.major_arcmin) add('Size', i.minor_arcmin && i.minor_arcmin !== i.major_arcmin ? `${i.major_arcmin.toFixed(1)}′ × ${i.minor_arcmin.toFixed(1)}′` : `${i.major_arcmin.toFixed(1)}′`);
+  if (i.opacity) add('Opacity', `${i.opacity} of 6`);
   if (i.pa_deg != null) add('Position angle', `${i.pa_deg}°`);
   if (i.constellation) add('Constellation', i.constellation);
   add('RA (J2000)', hms(i.ra_deg));

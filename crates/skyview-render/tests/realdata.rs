@@ -47,6 +47,11 @@ fn orion_from_the_real_pack() {
     v.ra0 = 83.8f64.to_radians();
     v.dec0 = (-2.0f64).to_radians();
     v.layers.constellation_boundaries = true;
+    // the golden predates the four layers that are on by default since 2026-12-18: pin them off (the hash is unchanged)
+    v.layers.planet_moons = false;
+    v.layers.cardinals = false;
+    v.layers.meridian = false;
+    v.layers.ecliptic = false;
     let r = CpuRenderer::new();
     let dl = build_draw_list(&scene, &v, &Theme::default(), &|s, px| r.text_width(s, px));
     assert!(!dl.objects.is_empty() && !dl.lines.is_empty() && !dl.boundaries.is_empty());

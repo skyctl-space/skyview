@@ -14,6 +14,8 @@ skyview itself is MIT (see `LICENSE`). It bundles one font and links these Rust 
 
 `crates/skyview-core/tests/data/sgp4-verification.txt` holds 22 rows of numbers (test case inputs and the expected positions and velocities) selected from the verification set published with Vallado, Crawford, Hujsak and Kelso, "Revisiting Spacetrack Report #3", AIAA 2006-6753 (celestrak.org/publications/AIAA/2006-6753/), which the authors published so that others can check their implementations. Only the numbers are used, no source code. It is a test file, not in the component or the package.
 
+`crates/skyview-core/tests/data/moons-horizons.json` holds numbers (apparent offsets of 19 planetary moons from their planet, at nine fixed UTC times) read from NASA/JPL Horizons (ssd.jpl.nasa.gov, observer tables for the satellite ephemerides JUP365, SAT441, MAR099, URA111 and NEP097); the fetch script is `tools/moons/fixtures.py`. No licence text comes with the service; only the numbers are used, as test expectations, and no private data. It is a test file, not in the component or the package. The satellite coefficients in `crates/skyview-core/src/moons_data.rs` are our own least-squares fit to the same ephemerides (`tools/moons/fit.py`, ADR 0021).
+
 ## Rust crates (runtime)
 
 | Licence | Crates |
@@ -40,7 +42,7 @@ React 18 and React DOM (MIT, used by the example), esbuild (MIT), TypeScript (Ap
 
 Not part of the code or of the release package. Each source, its licence as read, and the sources refused are in [docs/data-sources.md](docs/data-sources.md) and `tools/pack/sources.json`; `scripts/check-licences.mjs` fails the build if a source has no explicit licence on the allow-list. Share-alike data (OpenNGC, CC BY-SA 4.0) is a file of its own with its own licence text.
 
-**The code is MIT; the data packs are not.** Each data file keeps its own licence (listed per file in `manifest.json`): stars from ESA's Hipparcos and Tycho-2 catalogues are CC BY-NC 3.0 IGO, credit "ESA" (`LICENSE-DATA-stars-ESA.txt`); the sky pictures are cutouts of the Digitized Sky Survey (STScI), CC BY-NC-SA 4.0 (`LICENSE-DATA-images-DSS2.txt`); objects are OpenNGC, CC BY-SA 4.0; star names are the IAU's, CC BY; constellation figures are d3-celestial, BSD-3-Clause. [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). Not legal advice.
+**The code is MIT; the data packs are not.** Each data file keeps its own licence (listed per file in `manifest.json`): stars from ESA's Hipparcos and Tycho-2 catalogues are CC BY-NC 3.0 IGO, credit "ESA" (`LICENSE-DATA-stars-ESA.txt`); the sky pictures are cutouts of the Digitized Sky Survey (STScI), CC BY-NC-SA 4.0 (`LICENSE-DATA-images-DSS2.txt`); objects are OpenNGC, CC BY-SA 4.0; the dark nebulae and emission regions are Lynds (1962) and Rodgers, Campbell and Whiteoak (1960), tables from the CDS VizieR catalogues VII/7A and VII/216, **terms not confirmed** (the owner's decision of 2026-12-18, see `docs/data-sources.md`); star names are the IAU's, CC BY; constellation figures are d3-celestial, BSD-3-Clause. [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). Not legal advice.
 
 ## The DSS2 colour tiles (a separate, non-commercial pack)
 
