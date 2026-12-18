@@ -31,7 +31,7 @@ jobs:
       # the DSS2 colour tiles (a separate, non-commercial pack): published ONLY while the repository variable PUBLISH_DSS_COLOUR is 1
       - if: vars.PUBLISH_DSS_COLOUR == '1'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: { path: .cache/skyview-colour, key: "skyview-colour-${{ hashFiles('tools/pack/dss2-color-hips.json') }}" }
+        with: { path: .cache/skyview-colour-archive, key: "skyview-colour-${{ hashFiles('tools/pack/colour-tiles.json') }}" }
       - name: build the demo folder (examples/pkg is the release WebGL2 build; the test raster is built too but not published)
         env: { SKYVIEW_COLOUR: "${{ vars.PUBLISH_DSS_COLOUR }}" }
         run: TEST=1 scripts/build-wasm.sh && scripts/assemble.sh && scripts/package-demo.sh demo-dist

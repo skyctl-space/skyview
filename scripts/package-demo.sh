@@ -14,15 +14,24 @@ cargo build --release -p skyview-packer
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch --cache "$CACHE"
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch-images --cache "$CACHE" --cutouts "$CUTOUTS"
 "$CARGO_TARGET_DIR/release/skyview-packer" fetch-gaia --cache "$CACHE"
-# the colour tiles come from the CDS master, one request at a time (slow the first time; kept, converted to WebP, in the cache)
-if [ "${SKYVIEW_COLOUR:-}" = 1 ]; then "$CARGO_TARGET_DIR/release/skyview-packer" fetch-colour --cache "$CACHE" --out "$COLOUR"; fi
+# the colour tiles come from this repository's own release archive, checked by sha256 (no CDS request)
+if [ "${SKYVIEW_COLOUR:-}" = 1 ]; then scripts/fetch-colour-tiles.sh "$COLOUR"; fi
 rm -rf "$OUT"; mkdir -p "$OUT/pkg"
 "$CARGO_TARGET_DIR/release/skyview-packer" build --cache "$CACHE" --cutouts "$CUTOUTS" --out "$OUT/pack" --allow-non-commercial --no-images --tiles > /dev/null
+# hosts pin the files at <demo>/pack/ by sha256 (SkyCtl's package build downloads them): a deploy must not change them by accident.
+# A pack that is meant to change goes to a new path, or tools/pack/published-pack.sha256 is changed together with the hosts' pins.
+node -e 'const fs=require("fs"),h=require("crypto").createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"),w=fs.readFileSync("tools/pack/published-pack.sha256","utf8").trim();if(h!==w){console.error("pack/manifest.json is "+h+", the published pack is "+w);process.exit(1)}' "$OUT/pack/manifest.json"
 cp examples/pkg/skyview_wasm_bg.wasm examples/pkg/skyview_wasm.js examples/pkg/sky-view.js examples/pkg/DejaVuSansMono.ttf examples/pkg/DejaVu-LICENSE.txt "$OUT/pkg/"
 cp LICENSE THIRD_PARTY_LICENSES.md "$OUT/"
 cp demo/index.html demo/demo.css "$OUT/"
 # without the colour pack the page is told so by a small file, so it asks for nothing that is not there
-if [ "${SKYVIEW_COLOUR:-}" = 1 ]; then cp -R "$COLOUR" "$OUT/colour"; else mkdir -p "$OUT/colour"; echo '{"format":"none"}' > "$OUT/colour/manifest.json"; fi
+# With the colour tiles the page reads a second pack without the DSS2 red detail (the tiles are the detail), at a path of its own.
+if [ "${SKYVIEW_COLOUR:-}" = 1 ]; then
+  cp -R "$COLOUR" "$OUT/colour"
+  SUB="pack/$(node -p 'require(require("path").resolve(process.argv[1])).pack_version' "$OUT/pack/manifest.json")-nodetail"
+  "$CARGO_TARGET_DIR/release/skyview-packer" build --cache "$CACHE" --cutouts "$CUTOUTS" --out "$OUT/$SUB" --allow-non-commercial --no-images --tiles --no-detail > /dev/null
+  node -e 'const fs=require("fs"),f=process.argv[1],m=JSON.parse(fs.readFileSync(f));m.pack_base=process.argv[2]+"/";fs.writeFileSync(f,JSON.stringify(m))' "$OUT/colour/manifest.json" "$SUB"
+else mkdir -p "$OUT/colour"; echo '{"format":"none"}' > "$OUT/colour/manifest.json"; fi
 mkdir -p "$OUT/brand"; cp demo/brand/*.svg "$OUT/brand/"
 mkdir -p "$OUT/landscapes"
 cp demo/landscapes/*.webp demo/landscapes/LICENSE-DATA-landscapes-PolyHaven.txt tools/landscapes/sources.json "$OUT/landscapes/"

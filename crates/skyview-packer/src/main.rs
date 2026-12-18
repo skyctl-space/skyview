@@ -438,7 +438,8 @@ fn run() -> Res<()> {
             let quality: f32 = arg(&a, "--webp-quality").map_or(Ok(images::DEFAULT_QUALITY), |v| v.parse().map_err(|_| "bad --webp-quality".to_string()))?;
             let tiles: Option<Vec<TileOut>> = if real && a.iter().any(|x| x == "--tiles") {
                 let rdoc: Value = serde_json::from_slice(&std::fs::read("tools/pack/detail-regions.json").map_err(|e| format!("tools/pack/detail-regions.json: {e}"))?).map_err(|e| e.to_string())?;
-                let regs = regions::parse(&rdoc, &framing_targets(&cache)?)?;
+                // --no-detail: the Gaia base alone, without the DSS2 red detail tiles (the demo with the colour pack)
+                let regs = if a.iter().any(|x| x == "--no-detail") { Vec::new() } else { regions::parse(&rdoc, &framing_targets(&cache)?)? };
                 Some(tile_files(&doc, &cache, &cutouts, "gaia", regions::BASE_ORDER, regions::TILE_W, arg(&a, "--tile-quality").map_or(Ok(60.0), |v| v.parse().map_err(|_| "bad --tile-quality".to_string()))?, &regs, false)?)
             } else {
                 None
@@ -455,7 +456,7 @@ fn run() -> Res<()> {
             }
             Ok(())
         }
-        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-hips [--record] [--order 3] [--pause-ms 1000] (the CDS DSS2 colour tiles; slow, polite) | fetch-colour --out DIR [--record] [--jpeg-cache DIR] [--dry-run] (the DSS2 colour pack, WebP) | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
+        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-hips [--record] [--order 3] [--pause-ms 1000] (the CDS DSS2 colour tiles; slow, polite) | fetch-colour --out DIR [--record] [--jpeg-cache DIR] [--dry-run] (the DSS2 colour pack, WebP) | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--tiles [--no-detail]] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
     }
 }
 
@@ -677,7 +678,11 @@ fn tile_files(
     } else {
         let path = cache.join("gaia").join(GAIA_FILE);
         let g = gaia::Gaia::load(&path)?;
-        let cuts = cutouts_for_tiles(doc, cutouts, cache)?;
+        let cuts = if regs.is_empty() {
+            Vec::new()
+        } else {
+            cutouts_for_tiles(doc, cutouts, cache)?
+        };
         let n = cuts.len();
         let base = hips::build_with(
             &mut |p| Ok(gaia::tile(&g, base_order, p, w)),

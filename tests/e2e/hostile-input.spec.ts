@@ -30,6 +30,7 @@ test('no_setter_accepts_a_non_finite_number: each one throws and the state stays
       ['set_fov_rect', (v) => el.wasm.set_fov_rect(1, v, 0)], ['set_fov_rect', (v) => el.wasm.set_fov_rect(1, 1, v)],
       ['set_mount', (v) => el.wasm.set_mount(v, 0)], ['set_mount', (v) => el.wasm.set_mount(0, v)], ['set_site', (v) => el.wasm.set_site(v, 0)],
       ['set_site', (v) => el.wasm.set_site(0, v)], ['set_epoch_jd', (v) => el.wasm.set_epoch_jd(v)], ['resize', (v) => el.wasm.resize(v, 100, 1)],
+      ['setSurveyLook', (v) => el.setSurveyLook(1, { opacity: v })], ['set_survey_look', (v) => el.wasm.set_survey_look(1, 1, 1, v, 1, 1, 1, 60, 30)],
       ['setSite (element)', (v) => el.setSite(v, 0)], ['setView (element)', (v) => el.setView(v, 0, 10)],
     ];
     const accepted: string[] = [];
