@@ -261,10 +261,16 @@ impl CpuRenderer {
     fn tiles(&self, pm: &mut Pixmap, dl: &DrawList, tiles: &TileStore) {
         let (pw, ph) = (pm.width() as i64, pm.height() as i64);
         let t = &dl.theme;
+        let mut done = vec![false; (pw * ph) as usize];
+        let mut once = None;
         for d in &dl.tiles {
             let Some(g) = tiles.get(&d.key) else { continue };
             let n = d.n as usize;
-            let mut done = vec![false; (pw * ph) as usize];
+            // a see-through survey shares one "painted" map over all its tiles (one blend a pixel)
+            if !d.once || once != Some(d.key.0) {
+                done.fill(false);
+            }
+            once = d.once.then_some(d.key.0);
             for j in 0..n {
                 for i in 0..n {
                     let idx = |a: usize, b: usize| b * (n + 1) + a;
@@ -285,7 +291,7 @@ impl CpuRenderer {
                                 )
                             })
                             .collect();
-                        Self::tile_triangle(pm, &mut done, g, d.alpha, d.overlay, &v, t);
+                        Self::tile_triangle(pm, &mut done, g, d, &v, t);
                     }
                 }
             }
@@ -295,11 +301,11 @@ impl CpuRenderer {
         pm: &mut Pixmap,
         done: &mut [bool],
         g: &RgbImage,
-        alpha: f64,
-        overlay: bool,
+        d: &skyview_core::TileDraw,
         v: &[([f64; 2], (f64, f64), f64)],
         t: &Theme,
     ) {
+        let (alpha, overlay, tone) = (d.alpha * d.tone.opacity, d.overlay, d.tone);
         let (pw, ph) = (pm.width() as i64, pm.height() as i64);
         let (a, b, c) = (v[0].0, v[1].0, v[2].0);
         let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
@@ -324,7 +330,12 @@ impl CpuRenderer {
                 let s = w0 * v[0].1 .0 + w1 * v[1].1 .0 + w2 * v[2].1 .0;
                 let r = w0 * v[0].1 .1 + w1 * v[1].1 .1 + w2 * v[2].1 .1;
                 let alpha = alpha * (w0 * v[0].2 + w1 * v[1].2 + w2 * v[2].2);
-                let rgb = Self::sample_rgb(g, s, r);
+                let mut rgb = Self::sample_rgb(g, s, r);
+                if tone.gamma != 1.0 || tone.gain != 1.0 {
+                    for c in &mut rgb {
+                        *c = ((*c / 255.0).powf(tone.gamma) * tone.gain).min(1.0) * 255.0;
+                    }
+                }
                 let lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255.0;
                 let i = ((y * pw + x) * 4) as usize;
                 let data = pm.data_mut();

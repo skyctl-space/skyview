@@ -1,0 +1,42 @@
+SKYVIEW DSS2 COLOUR PACK: DATA LICENCE AND CREDIT
+=================================================
+
+This file belongs to the colour tile folder of skyview (Norder*/Dir*/Npix*.webp, manifest.json, properties). It is a SEPARATE pack.
+It is NOT part of the MIT licence of the skyview code. The code is MIT. These data are not.
+
+NON-COMMERCIAL USE ONLY. DO NOT CLONE THIS COPY AGAIN: take your own copy from the CDS master
+(https://alasky.cds.unistra.fr/DSS/DSSColor). This copy is marked "hips_status = public partial unclonable".
+
+CREDIT (keep it with the data, and show it where the data are shown)
+    Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS
+    Survey: CDS P/DSS2/color (CDS/Aladin), doi:10.26093/cds/aladin/ht9n-7r. Tiles re-encoded as lossy WebP by skyview.
+
+Licences
+  The Digitized Sky Survey images (STScI, and the plate holders): Creative Commons Attribution-NonCommercial-ShareAlike 4.0
+  International (CC BY-NC-SA 4.0), https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode
+  The CDS HiPS built from them (hips_copyright = CNRS/Unistra): the survey states "hips_license = ODbL-1.0",
+  https://opendatacommons.org/licenses/odbl/1-0/
+  This pack is passed on under both: non-commercial (CC BY-NC-SA 4.0), share-alike, with the credit above.
+
+CHANGES: a subset of the survey (the whole sky down to HiPS order 3; orders 4 and 5 only around the Messier and Caldwell objects
+and bright planetary nebulae). Each 512 x 512 JPEG tile was re-encoded as lossy WebP (quality 85); no pixel was resampled.
+
+WHERE THE TERMS WERE READ (2026-12-17; a note of what was read, not legal advice)
+  https://alasky.cds.unistra.fr/DSS/DSSColor/properties :
+      hips_status          = public master clonableOnce
+      hips_license         = ODbL-1.0
+      hips_copyright       = CNRS/Unistra
+      obs_copyright        = Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS
+      obs_copyright_url    = http://archive.stsci.edu/dss/copyright.html
+  IVOA HiPS 1.0 (REC 2017-05-19): "clonableOnce" implies that the copy is allowed, but only from the "master" site.
+  https://cds.unistra.fr/legals/ (last updated January 7, 2026): "All Users must comply with the User licence specific to each
+  Dataset." and "Reuse of the Datasets and contents made available on the CDS website must comply with the relevant licences"; the
+  data sets are cited with their DOI and the CDS service that supplied them.
+  https://archive.stsci.edu/dss/copyright.html (leads to https://archive.stsci.edu/publishing/data-use, section GSC & DSS):
+  "these data and derived products may be used freely for all scientific, educational, and non-profit purposes" ... "covered under
+  the Creative Commons Attribution-NonCommercial-ShareAlike license (CC BY-NC-SA 4.0); note that this license (among other
+  stipulations) forbids the for-profit use of this data." and, for the colour images: "These derived images retain the data rights
+  of all the original plates used to create them."
+
+ACKNOWLEDGEMENT (the survey's obs_ack, verbatim)
+The Digitized Sky Surveys were produced at the Space Telescope Science Institute under U.S. Government grant NAG W-2166. The images of these surveys are based on photographic data obtained using the Oschin Schmidt Telescope on Palomar Mountain and the UK Schmidt Telescope. The plates were processed into the present compressed digital form with the permission of these institutions. The National Geographic Society - Palomar Observatory Sky Atlas (POSS-I) was made by the California Institute of Technology with grants from the National Geographic Society. The Second Palomar Observatory Sky Survey (POSS-II) was made by the California Institute of Technology with funds from the National Science Foundation, the National Geographic Society, the Sloan Foundation, the Samuel Oschin Foundation, and the Eastman Kodak Corporation. The Oschin Schmidt Telescope is operated by the California Institute of Technology and Palomar Observatory. The UK Schmidt Telescope was operated by the Royal Observatory Edinburgh, with funding from the UK Science and Engineering Research Council (later the UK Particle Physics and Astronomy Research Council), until 1988 June, and thereafter by the Anglo-Australian Observatory. The blue plates of the southern Sky Atlas and its Equatorial Extension (together known as the SERC-J), as well as the Equatorial Red (ER), and the Second Epoch [red] Survey (SES) were all taken with the UK Schmidt. Supplemental funding for sky-survey work at the ST ScI is provided by the European Southern Observatory.

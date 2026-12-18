@@ -42,6 +42,10 @@ Not part of the code or of the release package. Each source, its licence as read
 
 **The code is MIT; the data packs are not.** Each data file keeps its own licence (listed per file in `manifest.json`): stars from ESA's Hipparcos and Tycho-2 catalogues are CC BY-NC 3.0 IGO, credit "ESA" (`LICENSE-DATA-stars-ESA.txt`); the sky pictures are cutouts of the Digitized Sky Survey (STScI), CC BY-NC-SA 4.0 (`LICENSE-DATA-images-DSS2.txt`); objects are OpenNGC, CC BY-SA 4.0; star names are the IAU's, CC BY; constellation figures are d3-celestial, BSD-3-Clause. [ADR 0009](docs/adr/0009-sky-data-keeps-its-own-licences.md). Not legal advice.
 
+## The DSS2 colour tiles (a separate, non-commercial pack)
+
+Not in the repository, the component package or the data pack. `skyview-packer fetch-colour` copies them from the CDS master (survey P/DSS2/color, doi:10.26093/cds/aladin/ht9n-7r) into a folder of their own. Credit: "Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS". STScI images: CC BY-NC-SA 4.0, non-commercial; the CDS HiPS states ODbL-1.0. The licence text with the full acknowledgement is `tools/pack/licenses/LICENSE-DATA-sky-DSS2-colour.txt` and travels with the tiles.
+
 ## The SkyCtl mark (`demo/brand/`)
 
 `demo/brand/skyctl-mark.svg` and `demo/brand/favicon.svg` are the SkyCtl project's own mark (the small-size variant of its telescope badge). They identify the project: the MIT licence of the code does not give a right to use the SkyCtl name or mark for another product.

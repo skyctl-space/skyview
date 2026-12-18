@@ -1,5 +1,6 @@
 //! The pack builder. Everything that decides the bytes is here and pure (inputs are byte slices), so the tests can build a pack
 //! from small fixtures and compare two runs. `main.rs` only fetches downloads into a cache folder and calls `build`.
+pub mod colour;
 pub mod gaia;
 pub mod hips;
 pub mod images;

@@ -464,43 +464,42 @@ async function loadLandscapes() {
     $('cr-landscapes').replaceChildren(...LS.list.map((l) => { const li = document.createElement('li'), a = document.createElement('a'); const h = httpsOnly(l.url); if (h) a.href = h; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = l.name; const t = document.createElement('a'); t.href = `landscapes/${l.license_file}`; t.target = '_blank'; t.rel = 'noopener noreferrer'; t.textContent = l.license_file; li.append(`${l.attribution} [${l.spdx}] `, a, ' ', t); return li; }));
   } catch { /* the demo works without them */ }
 }
-// finer pictures from the CDS, fetched by THIS page (the component never fetches): ON by default, with an off switch, remembered on this
-// device only. Direct from the CDS (alasky.cds.unistra.fr), politely: the browser names itself (no personal detail is sent: no referrer,
-// no credentials), at most 6 requests in flight (the element's cap) and one new request every 40 ms, only the tiles the screen shows,
-// no tile twice (a Cache API cache of at most 1500 tiles, about 60 MB), a coarser tile under a finer one while it loads. Automated test
-// browsers (navigator.webdriver) start with it off, so a test run never asks the CDS.
-const CDS_KEY = 'skyview-demo-cds', CDS_BASE = 'https://alasky.cds.unistra.fr/DSS/DSSColor', CDS_CACHE = 'skyview-cds-tiles-v1', CDS_MAX = 1500;
-let cdsGate = 0;
-async function cdsPoliteWait() {
-  const now = performance.now(), at = Math.max(now, cdsGate);
-  cdsGate = at + 40;
-  if (at > now) await new Promise((r) => setTimeout(r, at - now));
+// The sky picture, one look (ADR 0016, addendum): the pack's Gaia map at a wide field, its dim sky darkened so it is not grey, which
+// eases into the DSS2 colour tiles as the field narrows (between 40 and 15 degrees; their dim parts a little lifted on the way, so the
+// two are close in brightness where they cross). The Gaia map alone where the colour pack is absent.
+const FADE = { from: 40, to: 15 };
+function skyLook() {
+  sky.setSurveyLook(0, { gamma: 1.5, gain: 0.8, far: { gain: 1 }, from: 60, to: 25 });
+  sky.setSurveyLook(1, { far: { opacity: 0, gamma: 0.72 }, ...FADE });
 }
-async function cdsTile(order: number, npix: number): Promise<Blob | null> {
-  const url = `${CDS_BASE}/Norder${order}/Dir${Math.floor(npix / 10000) * 10000}/Npix${npix}.jpg`;
-  const cache = 'caches' in window ? await caches.open(CDS_CACHE).catch(() => null) : null;
-  const hit = await cache?.match(url);
-  if (hit) return hit.blob();
-  await cdsPoliteWait();
-  const r = await fetch(url, { referrerPolicy: 'no-referrer', credentials: 'omit' });
-  if (r.status === 404) return null;
-  if (!r.ok) throw new Error(`CDS ${r.status}`);
-  if (cache) {
-    await cache.put(url, r.clone()).catch(() => { /* a full disk: no cache, the tile still shows */ });
-    const keys = await cache.keys();
-    for (const k of keys.slice(0, Math.max(0, keys.length - CDS_MAX))) await cache.delete(k);
-  }
-  return r.blob();
+// The sky picture: the DSS2 colour pack (a separate folder, `colour/`, with its own licence and manifest; ADR 0016 addendum) where it
+// is there, else the data pack's own Gaia tiles. Everything comes from this page's own server: no request goes anywhere else. The
+// component's host survey (`addSurvey`) asks for one tile file at a time, only for what the screen shows.
+interface ColourPack { format: string; tile_w: number; order_min: number; base_order: number; order_max: number; above_base: Record<string, number[]>; pack_base?: string }
+function addColour(c: ColourPack) {
+  const above = new Map(Object.entries(c.above_base).map(([o, l]) => [+o, new Set(l)]));
+  sky.addSurvey({ id: 1, order_min: c.order_min, order_max: c.order_max, tile_w: c.tile_w }, async (order: number, npix: number) => {
+    if (order > c.base_order && !above.get(order)?.has(npix)) return null;   // the pack has no such tile: the coarser one stays
+    const r = await fetch(`colour/Norder${order}/Dir${Math.floor(npix / 10000) * 10000}/Npix${npix}.webp`);
+    if (r.status === 404) return null;
+    if (!r.ok) throw new Error(`colour tile: ${r.status}`);
+    return r.blob();
+  });
+  $('cr-colour').hidden = false;
+  document.body.dataset.sky = 'colour';
 }
-function applyCds() {
-  const on = $<HTMLInputElement>('a-cds').checked;
-  try { localStorage.setItem(CDS_KEY, on ? '1' : '0'); } catch { /* nothing to remember */ }
-  if (on) sky.addSurvey({ id: 1, order_min: 5, order_max: 9, tile_w: 512 }, cdsTile); else sky.removeSurvey(1);
-  $('cr-cds').hidden = false;
+async function loadSky() {
+  let colour: ColourPack | null = null;
+  try { const r = await fetch('colour/manifest.json'); if (r.ok) colour = await r.json() as ColourPack; } catch { /* no colour pack */ }
+  await sky.ready;
+  if (colour?.format === 'skyview-colour-tiles') { addColour(colour); }
+  skyLook();
+  sky.setAttribute('pack-base', colour?.pack_base ?? 'pack/');
 }
-try { const v = localStorage.getItem(CDS_KEY); $<HTMLInputElement>('a-cds').checked = v === null ? !navigator.webdriver : v === '1'; } catch { $<HTMLInputElement>('a-cds').checked = !navigator.webdriver; }
-$('a-cds').onchange = applyCds;
-sky.ready.then(() => { applyLists(); if ($<HTMLInputElement>('a-cds').checked) applyCds(); });
+// what earlier versions of this page kept for the online pictures
+try { localStorage.removeItem('skyview-demo-cds'); void window.caches?.delete('skyview-cds-tiles-v1'); } catch { /* nothing kept */ }
+void loadSky();
+sky.ready.then(() => { applyLists(); });
 // ---- satellites and comets: the person's own element files, read in the browser, kept in memory only (nothing is fetched here) ----
 const MV_MAX = { sat: 2 << 20, com: 1 << 20 };
 async function loadElements(kind: 'sat' | 'com', f: File) {
@@ -551,7 +550,8 @@ function httpsOnly(u: unknown): string { try { const x = new URL(String(u)); ret
 function renderCredits(p: SkyPackInfo) {
   const nc = p.sources.filter((x) => x.non_commercial);
   const parts = [nc.some((x) => x.id.startsWith('esa-')) && 'Star data: ESA, CC BY-NC 3.0 IGO', nc.some((x) => x.id.startsWith('dss2')) && 'Pictures: DSS2 red, CC BY-NC-SA 4.0'].filter(Boolean);
-  $('legal-text').textContent = nc.length ? `Code: MIT. ${parts.join('. ')}: non-commercial use; see Credits` : 'Code: MIT. Data: own licences per file; see Credits';
+  if (document.body.dataset.sky === 'colour') parts.push('Sky picture: Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS');
+  $('legal-text').textContent = nc.length || document.body.dataset.sky === 'colour' ? `Code: MIT. ${parts.join('. ')}: non-commercial use; see Credits` : 'Code: MIT. Data: own licences per file; see Credits';
   $('cr-notice').textContent = p.notice || 'The data files carry their own licences, listed below.';
   $('cr-sources').replaceChildren(...p.sources.map((x) => { const li = document.createElement('li'), a = document.createElement('a'); const h = httpsOnly(x.url); if (h) a.href = h; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = x.name; li.append(`${x.attribution} [${x.spdx}${x.non_commercial ? ', non-commercial' : ''}] `, a); return li; }));
   const lic = p.files.filter((f) => f.role === 'license');

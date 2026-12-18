@@ -25,7 +25,7 @@ pub mod search;
 pub mod sgp4;
 pub mod theme;
 pub mod userobjects;
-pub use hips::{Survey, TileDraw, TileKey};
+pub use hips::{Survey, SurveyLook, TileDraw, TileKey, Tone};
 pub use layers::{LayerDef, Layers, LAYER_DEFS};
 pub use moving::{COMET_ID_BASE, SAT_ID_BASE};
 pub use pack::{BinPack, Pack, StarRec, SyntheticPack};
@@ -97,6 +97,8 @@ pub struct Scene {
     pub tiles_ready: HashMap<TileKey, f32>,
     /// tiles the host found do not exist (a sparse survey: nothing finer is asked for or drawn under them)
     pub tiles_absent: std::collections::HashSet<TileKey>,
+    /// how a survey is shown, by survey id (none: as its pictures are)
+    pub looks: HashMap<u8, SurveyLook>,
     pub lat: f64,
     pub lst: f64,
 }
@@ -135,6 +137,7 @@ impl Scene {
             surveys: vec![],
             tiles_ready: HashMap::new(),
             tiles_absent: Default::default(),
+            looks: HashMap::new(),
             lat: 45f64.to_radians(),
             lst: 0.0,
         }

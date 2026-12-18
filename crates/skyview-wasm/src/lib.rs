@@ -324,6 +324,7 @@ impl SkyView {
             std::mem::take(&mut self.scene.tiles_absent),
         );
         let moving = std::mem::take(&mut self.scene.moving);
+        let looks = std::mem::take(&mut self.scene.looks);
         let (bodies, lat, lst) = (
             std::mem::take(&mut self.scene.bodies),
             self.scene.lat,
@@ -333,6 +334,7 @@ impl SkyView {
         self.scene.surveys = surveys;
         self.scene.tiles_ready = ready;
         self.scene.tiles_absent = absent;
+        self.scene.looks = looks;
         self.scene.bodies = bodies;
         self.scene.moving = moving;
         self.scene.lat = lat;
@@ -556,6 +558,51 @@ impl SkyView {
             .collect();
         format!("[{}]", parts.join(","))
     }
+    /// How a survey is shown (`SurveyLook`): `[opacity, gamma, gain]` at `from_deg` wide and wider, then at `to_deg` and narrower.
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_survey_look(
+        &mut self,
+        survey: u8,
+        far_opacity: f64,
+        far_gamma: f64,
+        far_gain: f64,
+        near_opacity: f64,
+        near_gamma: f64,
+        near_gain: f64,
+        from_deg: f64,
+        to_deg: f64,
+    ) -> Result<(), JsValue> {
+        finite(
+            "set_survey_look",
+            &[
+                far_opacity,
+                far_gamma,
+                far_gain,
+                near_opacity,
+                near_gamma,
+                near_gain,
+                from_deg,
+                to_deg,
+            ],
+        )?;
+        let tone = |o: f64, g: f64, k: f64| skyview_core::Tone {
+            opacity: o.clamp(0.0, 1.0),
+            gamma: g.clamp(0.2, 5.0),
+            gain: k.clamp(0.0, 4.0),
+        };
+        self.scene.looks.insert(
+            survey,
+            skyview_core::SurveyLook {
+                far: tone(far_opacity, far_gamma, far_gain),
+                near: tone(near_opacity, near_gamma, near_gain),
+                from_deg,
+                to_deg,
+            },
+        );
+        self.dirty = true;
+        Ok(())
+    }
+
     /// The host decoded a tile and uploaded it as a texture (RGBA, top row first, mipmapped), `w x h` pixels. It fades in.
     pub fn set_tile_texture(
         &mut self,

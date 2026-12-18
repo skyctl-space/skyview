@@ -1,0 +1,12 @@
+{
+  "tag": "dss2-colour-tiles-2026-12",
+  "file": "skyview-dss2-colour-tiles-2026-12.tar",
+  "url": "https://github.com/skyctl-space/skyview/releases/download/dss2-colour-tiles-2026-12/skyview-dss2-colour-tiles-2026-12.tar",
+  "bytes": 85852160,
+  "sha256": "da1bb694a07ca199fd17ec64e54effbb7de14acc6a49ff09070468f811814247",
+  "tiles": 3563,
+  "pins_sha256": "5270b177d7d28893906ffee3bc3bad58f15dfe6bdb61f975b4b2a110ddf862b4",
+  "spdx": "CC-BY-NC-SA-4.0",
+  "non_commercial": true,
+  "credit": "Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS"
+}

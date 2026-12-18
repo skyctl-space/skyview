@@ -37,7 +37,7 @@ const VS_TILE: &str = "#version 300 es
 in vec2 p; in vec2 t; in float a; uniform vec2 u_size; out vec2 v_t; out float v_a;
 void main(){ gl_Position = vec4(p.x/u_size.x*2.0-1.0, 1.0-p.y/u_size.y*2.0, 0.0, 1.0); v_t = t; v_a = a; }";
 const FS_TILE: &str = "#version 300 es
-precision mediump float; in vec2 v_t; in float v_a; uniform sampler2D u_tex; uniform vec3 u_tint; uniform float u_alpha; uniform float u_mode; uniform float u_over; uniform vec3 u_paper; uniform float u_soft; out vec4 o;
+precision mediump float; in vec2 v_t; in float v_a; uniform sampler2D u_tex; uniform vec3 u_tint; uniform float u_alpha; uniform float u_mode; uniform float u_over; uniform vec3 u_paper; uniform float u_soft; uniform float u_gamma; uniform float u_gain; uniform float u_opacity; out vec4 o;
 void main(){
   // the Gaia base is no finer than 81 arcsec a pixel: magnified past two screen pixels a texel its grain is shown as the blocks it is. Sample
   // a coarser mip there (a blur: no detail is made up); the DSS light that is added over it carries the real detail where there is any.
@@ -45,8 +45,10 @@ void main(){
   float mag = 1.0 / max(max(length(dFdx(v_t * ts)), length(dFdy(v_t * ts))), 1e-4);
   float soft = u_soft * clamp((log2(mag) - 1.0) * 0.75, 0.0, 1.5);
   vec3 c = (soft > 0.0 ? texture(u_tex, v_t, log2(mag) + soft) : texture(u_tex, v_t)).rgb;
+  c = min(pow(c, vec3(u_gamma)) * u_gain, 1.0);
   float l = dot(c, vec3(0.299, 0.587, 0.114));
-  float al = u_alpha * v_a;
+  float al = u_alpha * u_opacity * v_a;
+  if (al < 0.002) discard;
   if (u_over > 0.5) {
     // light added to what is under (premultiplied for ONE, ONE_MINUS_SRC_COLOR) or, on the light theme, ink multiplied over it
     o = u_mode > 1.5 ? vec4(vec3(1.0 - l*0.85*al), 1.0) : vec4(u_tint*l*al, 0.0);
@@ -290,7 +292,20 @@ impl GlRenderer {
             gl.get_attrib_location(&self.tp, "t") as u32,
             gl.get_attrib_location(&self.tp, "a") as u32,
         );
+        // a see-through survey is blended once a pixel: its tiles come finest first and the depth buffer keeps the parent out
+        let mut once = None;
         for d in &dl.tiles {
+            let survey = d.once.then_some(d.key.0);
+            if survey != once {
+                once = survey;
+                if once.is_some() {
+                    gl.enable(GL::DEPTH_TEST);
+                    gl.depth_func(GL::LESS);
+                    gl.clear(GL::DEPTH_BUFFER_BIT);
+                } else {
+                    gl.disable(GL::DEPTH_TEST);
+                }
+            }
             let Some(entry) = self.tiles.get_mut(&d.key) else {
                 continue;
             };
@@ -341,6 +356,16 @@ impl GlRenderer {
                 gl.get_uniform_location(&self.tp, "u_alpha").as_ref(),
                 d.alpha as f32,
             );
+            for (name, value) in [
+                ("u_gamma", d.tone.gamma),
+                ("u_gain", d.tone.gain),
+                ("u_opacity", d.tone.opacity),
+            ] {
+                gl.uniform1f(
+                    gl.get_uniform_location(&self.tp, name).as_ref(),
+                    value as f32,
+                );
+            }
             gl.bind_buffer(GL::ARRAY_BUFFER, Some(&self.buf));
             gl.buffer_data_with_array_buffer_view(
                 GL::ARRAY_BUFFER,
@@ -357,6 +382,7 @@ impl GlRenderer {
             gl.disable_vertex_attrib_array(lt);
             gl.disable_vertex_attrib_array(la);
         }
+        gl.disable(GL::DEPTH_TEST);
         gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
     }
     pub fn set_font_family(&mut self, f: &str) {

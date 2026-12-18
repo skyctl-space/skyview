@@ -1,4 +1,4 @@
-> **Sent by the owner on 2026-12-16, awaiting a reply.** The text below is what was asked.
+> **Still worth sending; no reply is recorded.** On 2026-12-17 the owner decided to build the colour pack on the published terms without waiting (ADR 0016, addendum). The question below (or a follow-up that says what is now built: the CDS tiles at their own 512 pixels, WebP, a partial copy marked unclonable, non-commercial) should still go to the CDS. An earlier note here said it was sent on 2026-12-16.
 
 # Draft: a question to the CDS (not sent)
 

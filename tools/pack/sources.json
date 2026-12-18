@@ -252,6 +252,21 @@
       ]
     },
     {
+      "id": "dss2-colour",
+      "name": "CDS DSS2 colour HiPS (P/DSS2/color), the separate colour pack",
+      "kind": "images",
+      "url": "https://alasky.cds.unistra.fr/DSS/DSSColor",
+      "spdx": "CC-BY-NC-SA-4.0",
+      "license": "Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International (the STScI images); the CDS HiPS states ODbL-1.0",
+      "license_url": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "license_file": "licenses/LICENSE-DATA-sky-DSS2-colour.txt",
+      "non_commercial": true,
+      "separate_file": true,
+      "attribution": "Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS",
+      "retrieved": "2026-12-17",
+      "terms_read": "https://alasky.cds.unistra.fr/DSS/DSSColor/properties: hips_status = public master clonableOnce, hips_license = ODbL-1.0; https://archive.stsci.edu/publishing/data-use: CC BY-NC-SA 4.0. Quotes in the licence file."
+    },
+    {
       "id": "dss2-red",
       "name": "Digitized Sky Survey 2, red (POSS-II F, UKSTU R): cutouts from the STScI service",
       "kind": "images",
