@@ -5,7 +5,7 @@
 //! header (16 bytes)  "SVOB" u16 version u16 flags | u32 count | u32 strings_len
 //! records            count x 28 bytes:
 //!                    u32 ra_q | u32 dec_q | i16 mag_milli | u16 major (0.1') | u16 minor (0.1') | u16 pa (deg, 0xFFFF unknown)
-//!                    | u8 type | u8 constellation (index into CONSTELLATIONS, 255 unknown) | u32 str_off | u16 str_len | u16 0 | u16 0
+//!                    | u8 type | u8 constellation (index into CONSTELLATIONS, 255 unknown) | u32 str_off | u16 str_len | u16 opacity (0 unknown) | u16 0
 //! strings            UTF-8; a record's string is its identifiers and names joined by TAB: first the primary id
 //!                    ("NGC 224"), then other ids ("M 31") and common names ("Andromeda Galaxy")
 //! ```
@@ -63,6 +63,9 @@ pub struct ObjectRec {
     pub pa_deg: Option<f64>,
     pub kind: u8,
     pub constellation: Option<&'static str>,
+    /// Opacity class of a dark nebula, 1 (lightest) to 6 (darkest) in Lynds' catalogue; `None` when unknown or not a dark nebula.
+    /// Stored in the first of the record's two reserved 16-bit fields (0 = unknown), so a reader that ignores it still reads the file.
+    pub opacity: Option<u8>,
     /// primary id first, then other ids and names
     pub names: Vec<String>,
 }
@@ -88,7 +91,8 @@ pub fn parse(b: &[u8]) -> Result<Vec<ObjectRec>> {
         let (ra, dec, mag) = (rc.u32()?, rc.u32()?, rc.i16()?);
         let (major, minor, pa, kind, con) = (rc.u16()?, rc.u16()?, rc.u16()?, rc.u8()?, rc.u8()?);
         let (off, len) = (rc.u32()? as usize, rc.u16()? as usize);
-        rc.take(4)?;
+        let opacity = rc.u16()?;
+        rc.take(2)?;
         let s = off
             .checked_add(len)
             .and_then(|e| strings.get(off..e))
@@ -115,6 +119,7 @@ pub fn parse(b: &[u8]) -> Result<Vec<ObjectRec>> {
             pa_deg: (pa < 360).then_some(pa as f64),
             kind: if kind > self::kind::MAX { 0 } else { kind },
             constellation: CONSTELLATIONS.get(con as usize).copied(),
+            opacity: (1..=6).contains(&opacity).then_some(opacity as u8),
             names,
         });
     }
@@ -154,7 +159,10 @@ pub fn write(objs: &[ObjectRec]) -> Vec<u8> {
         recs.push(o.constellation.map_or(255, constellation_index));
         recs.extend(off.to_le_bytes());
         recs.extend((s.len() as u16).to_le_bytes());
-        recs.extend([0u8; 4]);
+        recs.extend(
+            u16::from(o.opacity.filter(|q| (1..=6).contains(q)).unwrap_or(0)).to_le_bytes(),
+        );
+        recs.extend([0u8; 2]);
     }
     let mut o = Vec::new();
     put_head(&mut o, MAGIC);

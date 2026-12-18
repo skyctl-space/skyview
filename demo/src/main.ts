@@ -108,6 +108,7 @@ function renderCard() {
   }
   if (i.kind === 'comet' && i.r_au != null) add('Distance from the Sun, Earth', `${i.r_au.toFixed(2)} AU, ${(i.delta_au ?? 0).toFixed(2)} AU`);
   if (i.major_arcmin) add('Size', i.minor_arcmin && i.minor_arcmin !== i.major_arcmin ? `${i.major_arcmin.toFixed(1)}′ × ${i.minor_arcmin.toFixed(1)}′` : `${i.major_arcmin.toFixed(1)}′`);
+  if (i.opacity) add('Opacity', `${i.opacity} of 6`);
   if (i.pa_deg != null) add('Position angle', `${i.pa_deg}°`);
   if (i.constellation) add('Constellation', i.constellation);
   add('RA (J2000)', hms(i.ra_deg));

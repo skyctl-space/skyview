@@ -178,7 +178,17 @@ fn run() -> Res<()> {
                 let mut from_release = false;
                 if !p.exists() && known.is_some() {
                     if let Some(m) = &mirror {
-                        from_release = from_mirror(m, &t.file, &p);
+                        // the mirror answers an error now and then under load (curl's own retries are not always enough, and the live service may
+                        // answer with other bytes than the pinned ones, which would stop the build): ask again a few times before the service
+                        for attempt in 0..3 {
+                            if attempt > 0 {
+                                std::thread::sleep(std::time::Duration::from_secs(10));
+                            }
+                            from_release = from_mirror(m, &t.file, &p);
+                            if from_release {
+                                break;
+                            }
+                        }
                         if !from_release {
                             println!("the mirror has no {}: using the service", t.file);
                         }
