@@ -37,7 +37,7 @@ export class SkyViewElement extends HTMLElement {
   packInfo = null;
   #bodyPictures = null; #bodyTint = '';
   #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null;
-  #pendingLayers = null; #moonNames = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #dragFrame = null; #frame = null; #mount = null; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
+  #pendingLayers = null; #moonNames = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #dragFrame = null; #fovRect = [1.0, 0.6]; #frame = null; #mount = null; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
   /** Typed coordinates, the same maths as the component's: `await SkyViewElement.coordsReady()` once, then `parseCoord('ra' | 'ra_deg' | 'ra_hours' | 'dec' | 'deg', text)` gives (a bare number up to 24 for `'ra'` is `{ok: false, error: 'ambiguous_unit'}`: say `'ra_hours'` or `'ra_deg'`) `{ok, deg}` or `{ok: false, error, message}` and `formatCoord(kind, deg, decimals)` a string. */
@@ -292,7 +292,7 @@ export class SkyViewElement extends HTMLElement {
     if (name === 'ra' || name === 'dec' || name === 'fov') warn(() => this.#setViewFromAttrs());
     else if (name === 'layers') sv.set_layers(v ?? '{}');
     else if (name === 'cardinals' && v) sv.set_cardinals(v.trim().startsWith('[') ? v : JSON.stringify(v.split(',').map((x) => x.trim())));
-    else if (name === 'fov-rect') warn(() => { const [w, h, r] = n(v); sv.set_fov_rect(w, h, r ?? 0); });
+    else if (name === 'fov-rect') warn(() => { const [w, h, r] = n(v); sv.set_fov_rect(w, h, r ?? 0); this.#fovRect = [w, h]; });
     else if (name === 'mount') { if (v) warn(() => { const [a, d] = n(v); sv.set_mount(a, d); this.#mount = [a, d]; }); else { sv.clear_mount(); this.#mount = null; } }
     else if (name === 'frame') { if (v) warn(() => { const [a, d] = n(v); this.setFrame(a, d); }); else this.clearFrame(); }
     else if (name === 'selected') sv.set_selected(v === null ? -1 : +v);
@@ -411,14 +411,15 @@ export class SkyViewElement extends HTMLElement {
   clearFrame() { this.#frame = null; this.#sv?.clear_frame(); this.#emitFrame('api'); }
   #placeFrame(ra, dec, source) { if (![ra, dec].every(Number.isFinite)) throw new RangeError('setFrame takes finite numbers'); this.#sv.set_frame(ra, dec); this.#frame = [ra, dec]; this.#emitFrame(source); }
   #emitFrame(source) { const c = this.frameCentre; this.dispatchEvent(new CustomEvent('sky-frame', { detail: { visible: this.frameVisible, ra_deg: c ? c.ra_deg : null, dec_deg: c ? c.dec_deg : null, source } })); }
-  /** is the point (css px) inside the drawn rectangle, or near its middle */
+  /** is the point (css px) inside the drawn frame: a test on the sky (the inscribed circle of the rectangle, whatever its rotation), with no draw list built on a touch */
   #frameHit(x, y) {
-    const f = this.getState().fov; if (f.length < 3) return false;
+    const c = this.frameCentre, r = this.#fovRect; if (!c || !r || !this.frameVisible) return false;
+    const half = Math.min(r[0], r[1]) / 2;
     // a frame that covers most of the screen would take every drag from the map: then the map pans and the frame is placed with `setFrame`
-    const xs = f.map((p) => p[0]), ys = f.map((p) => p[1]), r = this.getBoundingClientRect();
-    if (Math.max(...xs) - Math.min(...xs) > 0.8 * r.width || Math.max(...ys) - Math.min(...ys) > 0.8 * r.height) return false;
-    let inside = false; for (let i = 0, j = f.length - 1; i < f.length; j = i++) { if ((f[i][1] > y) !== (f[j][1] > y) && x < ((f[j][0] - f[i][0]) * (y - f[i][1])) / (f[j][1] - f[i][1]) + f[i][0]) inside = !inside; }
-    return inside;
+    if (half * 2 > 0.6 * this.#sv.fov_deg()) return false;
+    const [ra, dec] = JSON.parse(this.#sv.unproject(x, y)), d = Math.PI / 180;
+    const cosd = Math.sin(dec * d) * Math.sin(c.dec_deg * d) + Math.cos(dec * d) * Math.cos(c.dec_deg * d) * Math.cos((ra - c.ra_deg) * d);
+    return Math.acos(Math.max(-1, Math.min(1, cosd))) / d <= half;
   }
 
   // ---- time (docs/api.md, ADR 0018): the component keeps a time only when the host sets one (or asks for the clock) ----

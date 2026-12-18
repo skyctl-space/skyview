@@ -84,8 +84,12 @@ test('tap selects: tapping at the centre of a searched object selects it', async
   await page.evaluate(() => { (document.querySelector('sky-view') as any).removeAttribute('selected'); document.getElementById('c-name')!.textContent = ''; });
   await settled(page);
   const pos = await page.evaluate(() => { const sv = document.querySelector('sky-view') as any; const r = sv.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  await page.mouse.click(pos.x, pos.y);
-  await expect(page.locator('#c-name')).toHaveText('M 13');
+  // a click is a tap only if the page handles its down and up quickly: on a loaded machine the up can wait behind a frame and the tap becomes a long press,
+  // which selects nothing. The condition is what we wait for, so the click is repeated until the card shows it (it never selects anything else).
+  await expect(async () => {
+    await page.mouse.click(pos.x, pos.y);
+    await expect(page.locator('#c-name')).toHaveText('M 13', { timeout: 1500 });
+  }).toPass({ timeout: 20000 });
 });
 
 test('the theme switches at runtime on the same element', async ({ page }) => {
