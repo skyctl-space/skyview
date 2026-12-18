@@ -1,8 +1,8 @@
 {
   "pack": {
     "name": "skyview base pack",
-    "pack_version": "2026.12.1",
-    "generated": "2026-12-16",
+    "pack_version": "2026.12.2",
+    "generated": "2026-12-18",
     "notice": "The skyview code is MIT. The sky data packs carry their own licences, listed per file, and you must follow them; the star data is ESA CC BY-NC 3.0 IGO.",
     "notice_synthetic": "The star field of this pack is SYNTHETIC (generated, not observed): it is for tests and goldens only, not a real sky. Constellation figures, named stars and deep-sky objects are real data with their own licences, listed per file.",
     "notice_images": "The sky pictures are DSS2 (CC BY-NC-SA 4.0) and the all-sky colour image is ESA/Gaia/DPAC (CC BY-SA 3.0 IGO)."
@@ -252,6 +252,58 @@
       ]
     },
     {
+      "id": "lynds-ldn",
+      "name": "Lynds' Catalogue of Dark Nebulae (Lynds 1962), CDS VII/7A",
+      "kind": "objects",
+      "url": "https://vizier.cfa.harvard.edu/ftp/cats/VII/7A/",
+      "spdx": "LicenseRef-Terms-Unconfirmed",
+      "license": "Terms not confirmed: owner's decision of 2026-12-18 (see terms_read)",
+      "license_url": "https://github.com/skyctl-space/skyview/blob/main/docs/data-sources.md",
+      "license_file": "licenses/NOTICE-DATA-ldn-rcw.txt",
+      "separate_file": true,
+      "attribution": "Lynds B.T. 1962, ApJS 7, 1 (Catalogue of Dark Nebulae), table obtained from the CDS VizieR catalogue VII/7A (fetched from the CfA mirror). Converted to the skyview object format (B1950 moved to J2000, area given as the diameter of the circle of that area, opacity class kept, Barnard numbers as names, records without an LDN number left out).",
+      "retrieved": "2026-12-18",
+      "terms_read": "Decided by the owner on 2026-12-18 and NOT confirmed in writing by anyone: the owner holds that the two catalogues are old, published and listed in books. The CDS ReadMes (VII/7A, VII/216, read on the CfA VizieR mirror 2026-12-18; the CDS site was down) state no licence and no copyright; the only terms are credit notes. CDS's own position is that VizieR grants no licence and that reuse depends on each catalogue's origin. A courtesy question to CDS is drafted in docs/cds-question-draft.md.",
+      "downloads": [
+        {
+          "file": "VizieR-VII7A-ReadMe",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/VII/7A/ReadMe",
+          "sha256": "2d87ae5873240d401ff3bcf89015e2c97666e60a5ea161bbdeb7918add389eb7"
+        },
+        {
+          "file": "VizieR-VII7A-ldn.dat",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/VII/7A/ldn",
+          "sha256": "44be8ef67fddbc43d5b96dad97a798e2cfe110526cc8654e50cf323f0f328832"
+        }
+      ]
+    },
+    {
+      "id": "rcw",
+      "name": "H-alpha emission regions in the southern Milky Way (Rodgers, Campbell and Whiteoak 1960), CDS VII/216",
+      "kind": "objects",
+      "url": "https://vizier.cfa.harvard.edu/ftp/cats/VII/216/",
+      "spdx": "LicenseRef-Terms-Unconfirmed",
+      "license": "Terms not confirmed: owner's decision of 2026-12-18 (see terms_read)",
+      "license_url": "https://github.com/skyctl-space/skyview/blob/main/docs/data-sources.md",
+      "license_file": "licenses/NOTICE-DATA-ldn-rcw.txt",
+      "separate_file": true,
+      "attribution": "Rodgers A.W., Campbell C.T., Whiteoak J.B. 1960, MNRAS 121, 103 (RCW), table obtained from the CDS VizieR catalogue VII/216 (fetched from the CfA mirror; electronic version prepared by R. Bruton). Converted to the skyview object format (B1950 moved to J2000, NGC, IC and Gum cross-references as names).",
+      "retrieved": "2026-12-18",
+      "terms_read": "Decided by the owner on 2026-12-18 and NOT confirmed in writing by anyone: the owner holds that the two catalogues are old, published and listed in books. The CDS ReadMes (VII/7A, VII/216, read on the CfA VizieR mirror 2026-12-18; the CDS site was down) state no licence and no copyright; the only terms are credit notes. CDS's own position is that VizieR grants no licence and that reuse depends on each catalogue's origin. A courtesy question to CDS is drafted in docs/cds-question-draft.md.",
+      "downloads": [
+        {
+          "file": "VizieR-VII216-ReadMe",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/VII/216/ReadMe",
+          "sha256": "d0fcf4bd792d0721d9bf8036500cb7cef1ea1e3827e344a1c77255d6dbb53c04"
+        },
+        {
+          "file": "VizieR-VII216-rcw.dat.gz",
+          "url": "https://vizier.cfa.harvard.edu/ftp/cats/VII/216/rcw.dat.gz",
+          "sha256": "fe641303e9608adc7162015cb4e931790ea8ee34dbd5ba4b90bb165134037646"
+        }
+      ]
+    },
+    {
       "id": "dss2-colour",
       "name": "CDS DSS2 colour HiPS (P/DSS2/color), the separate colour pack",
       "kind": "images",
@@ -264,7 +316,8 @@
       "separate_file": true,
       "attribution": "Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS",
       "retrieved": "2026-12-17",
-      "terms_read": "https://alasky.cds.unistra.fr/DSS/DSSColor/properties: hips_status = public master clonableOnce, hips_license = ODbL-1.0; https://archive.stsci.edu/publishing/data-use: CC BY-NC-SA 4.0. Quotes in the licence file."
+      "terms_read": "https://alasky.cds.unistra.fr/DSS/DSSColor/properties: hips_status = public master clonableOnce, hips_license = ODbL-1.0; https://archive.stsci.edu/publishing/data-use: CC BY-NC-SA 4.0. Quotes in the licence file.",
+      "downloads": null
     },
     {
       "id": "dss2-red",

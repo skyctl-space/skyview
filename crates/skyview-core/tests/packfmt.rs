@@ -191,6 +191,7 @@ fn sample_objects() -> Vec<ObjectRec> {
             pa_deg: None,
             kind: kind::GLOBULAR,
             constellation: Some("Her"),
+            opacity: None,
             names: vec![
                 "NGC 6205".into(),
                 "M 13".into(),
@@ -206,6 +207,7 @@ fn sample_objects() -> Vec<ObjectRec> {
             pa_deg: Some(35.0),
             kind: kind::GALAXY,
             constellation: Some("And"),
+            opacity: None,
             names: vec!["NGC 224".into(), "M 31".into(), "Andromeda Galaxy".into()],
         },
         ObjectRec {
@@ -217,9 +219,44 @@ fn sample_objects() -> Vec<ObjectRec> {
             pa_deg: None,
             kind: kind::OTHER,
             constellation: None,
+            opacity: None,
             names: vec!["IC 1".into()],
         },
     ]
+}
+#[test]
+fn a_dark_nebulas_opacity_round_trips_and_an_out_of_range_one_is_dropped() {
+    let mk = |q: Option<u8>| ObjectRec {
+        ra_deg: 88.0,
+        dec_deg: 2.0,
+        mag: None,
+        major_arcmin: Some(23.6),
+        minor_arcmin: Some(23.6),
+        pa_deg: None,
+        kind: kind::DARK_NEBULA,
+        constellation: None,
+        opacity: q,
+        names: vec!["LDN 1622".into()],
+    };
+    for (put, got) in [
+        (Some(6), Some(6)),
+        (Some(1), Some(1)),
+        (None, None),
+        (Some(0), None),
+        (Some(9), None),
+    ] {
+        let o = objects::parse(&objects::write(&[mk(put)])).unwrap();
+        assert_eq!(
+            (o[0].opacity, o[0].kind),
+            (got, kind::DARK_NEBULA),
+            "{put:?}"
+        );
+    }
+    // the second reserved field stays zero and the record length is unchanged: an older reader that skips both still reads the file
+    assert_eq!(
+        objects::write(&[mk(Some(3))]).len(),
+        16 + objects::RECORD_LEN + "LDN 1622".len()
+    );
 }
 #[test]
 fn objects_round_trip_sorted_by_magnitude() {

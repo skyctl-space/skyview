@@ -14,3 +14,20 @@ Could you tell us whether we may include tiles of it in a data pack that we publ
 
 Thank you for the service,
 (the owner's name)
+
+---
+
+# Draft 2: LDN and RCW (not sent; a courtesy, nothing waits for the answer)
+
+To: cds-question@unistra.fr
+
+Subject: Reuse terms of VizieR VII/7A (Lynds dark nebulae) and VII/216 (RCW), for a bundled data file
+
+Hello,
+
+skyview (https://github.com/skyctl-space/skyview, MIT code) bundles two small tables in a data pack that it publishes: Lynds' Catalogue of Dark Nebulae (VII/7A, Lynds 1962, ApJS 7, 1) and the H-alpha emission regions of Rodgers, Campbell and Whiteoak (VII/216, 1960, MNRAS 121, 103). We took the files from the CfA mirror of VizieR on 2026-12-18 (the CDS site was down), converted the positions from B1950 to J2000 and wrote them into our own binary format, with the papers and the VizieR catalogue numbers as the credit. The two ReadMes state no licence.
+
+Could you tell us whether the data may be redistributed this way, including in a package that might one day be used commercially, and whether you want a different credit line?
+
+Thank you for the service,
+(the owner's name)

@@ -16,6 +16,7 @@ fn obj(names: &[&str], k: u8, mag: Option<f64>, major: Option<f64>) -> ObjectRec
         pa_deg: None,
         kind: k,
         constellation: None,
+        opacity: None,
         names: names.iter().map(|s| s.to_string()).collect(),
     }
 }

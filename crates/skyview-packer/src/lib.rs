@@ -17,7 +17,7 @@ use skyview_core::packfmt::{lines, names, sha256_hex, stars, FORMAT, FORMAT_VERS
 pub type Res<T> = Result<T, String>;
 
 /// SPDX ids a data source may carry (the same list as scripts/check-licences.mjs).
-pub const DATA_ALLOW: [&str; 15] = [
+pub const DATA_ALLOW: [&str; 16] = [
     "CC-BY-SA-3.0-IGO",
     "CC0-1.0",
     "CC-BY-4.0",
@@ -33,6 +33,7 @@ pub const DATA_ALLOW: [&str; 15] = [
     "Apache-2.0",
     "LicenseRef-ESA-public-use",
     "LicenseRef-Public-Domain",
+    "LicenseRef-Terms-Unconfirmed",
 ];
 /// Non-commercial licences: allowed only as their own file, with the flag `non_commercial: true` on the source and an explicit
 /// `--allow-non-commercial` when building.
@@ -256,10 +257,205 @@ pub fn parse_openngc(csv: &str) -> Res<Vec<ObjectRec>> {
                 .iter()
                 .find(|c| c.eq_ignore_ascii_case(con))
                 .copied(),
+            opacity: None,
             names,
         });
     }
     Ok(out)
+}
+
+// ---------- Lynds' dark nebulae, the RCW emission regions, the Caldwell cross-references ----------
+
+/// Precesses a B1950 position (FK4, no E-terms, no proper motion) to J2000: the 3 x 3 position matrix of the Astronomical Almanac
+/// (Aoki et al. 1983, as in Explanatory Supplement 1992, eq. 3.591-4). Good to a few arc-seconds, far below these catalogues' own accuracy.
+pub fn b1950_to_j2000(ra_deg: f64, dec_deg: f64) -> (f64, f64) {
+    const M: [[f64; 3]; 3] = [
+        [
+            0.999_925_679_495_687_7,
+            -0.011_181_483_220_466_2,
+            -0.004_859_003_815_359_2,
+        ],
+        [
+            0.011_181_483_239_171_7,
+            0.999_937_484_893_313_5,
+            -0.000_027_162_594_714_2,
+        ],
+        [
+            0.004_859_003_772_314_3,
+            -0.000_027_170_293_744_0,
+            0.999_988_194_602_374_2,
+        ],
+    ];
+    let (a, d) = (ra_deg.to_radians(), dec_deg.to_radians());
+    let v = [d.cos() * a.cos(), d.cos() * a.sin(), d.sin()];
+    let w: Vec<f64> = M
+        .iter()
+        .map(|r| r[0] * v[0] + r[1] * v[1] + r[2] * v[2])
+        .collect();
+    let ra = w[1].atan2(w[0]).to_degrees().rem_euclid(360.0);
+    (ra, w[2].clamp(-1.0, 1.0).asin().to_degrees())
+}
+
+/// Columns of a fixed-width line (1-based, inclusive, as the CDS ReadMe writes them); characters, not bytes.
+fn cols(l: &str, from: usize, to: usize) -> String {
+    l.chars()
+        .skip(from - 1)
+        .take(to + 1 - from)
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+fn b1950_position(
+    ra_h: &str,
+    ra_m: &str,
+    sign: &str,
+    de_d: &str,
+    de_m: &str,
+) -> Option<(f64, f64)> {
+    let ra = (ra_h.parse::<f64>().ok()? + ra_m.parse::<f64>().ok()? / 60.0) * 15.0;
+    let dec = de_d.parse::<f64>().ok()? + de_m.parse::<f64>().ok()? / 60.0;
+    let dec = if sign == "-" { -dec } else { dec };
+    ((0.0..360.0).contains(&ra) && (-90.0..=90.0).contains(&dec)).then(|| b1950_to_j2000(ra, dec))
+}
+
+/// Lynds' Catalogue of Dark Nebulae (CDS VII/7A, file `ldn`): the 1,791 numbered records. The position is B1950 (moved to J2000 here); the
+/// size is the cloud's AREA, stored as the diameter of the circle of that area (no shape, no angle: the catalogue has none); the opacity class
+/// 1 (lightest) to 6 (darkest) is kept; the Barnard numbers become names ("B 33"). A record with no LDN number is left out (nothing to call it).
+/// A Barnard name that another object already has is not repeated here: a cross-reference is not an identity, and "B 33" stays the Horsehead.
+pub fn parse_ldn(txt: &str, taken: &std::collections::HashSet<String>) -> Res<Vec<ObjectRec>> {
+    let mut out = Vec::new();
+    for l in txt.lines().filter(|l| !l.trim().is_empty()) {
+        if l.chars().count() < 45 {
+            return Err(format!("LDN: a line is too short: {l:?}"));
+        }
+        let Ok(n) = cols(l, 1, 4).parse::<u32>() else {
+            continue;
+        };
+        let Some((ra, dec)) = b1950_position(
+            &cols(l, 6, 7),
+            &cols(l, 9, 12),
+            &cols(l, 16, 16),
+            &cols(l, 17, 18),
+            &cols(l, 20, 21),
+        ) else {
+            return Err(format!("LDN {n}: no position"));
+        };
+        let area: f64 = cols(l, 37, 43)
+            .parse()
+            .map_err(|_| format!("LDN {n}: no area"))?;
+        let opacity: u8 = cols(l, 45, 45).parse().unwrap_or(0);
+        let d = (area > 0.0).then(|| 2.0 * (area / std::f64::consts::PI).sqrt() * 60.0);
+        let mut names = vec![format!("LDN {n}")];
+        // up to 8 Barnard numbers in fields of 4 characters ("  33", " 33A")
+        let raw: Vec<char> = l.chars().skip(60).take(32).collect();
+        for c in raw.chunks(4) {
+            let b: String = c.iter().collect::<String>().trim().to_string();
+            if b.is_empty() {
+                continue;
+            }
+            let name = format!("B {b}");
+            if !taken.contains(&name) && !names.contains(&name) {
+                names.push(name);
+            }
+        }
+        out.push(ObjectRec {
+            ra_deg: ra,
+            dec_deg: dec,
+            mag: None,
+            major_arcmin: d,
+            minor_arcmin: d,
+            pa_deg: None,
+            kind: kind::DARK_NEBULA,
+            constellation: None,
+            opacity: (1..=6).contains(&opacity).then_some(opacity),
+            names,
+        });
+    }
+    Ok(out)
+}
+
+/// Rodgers, Campbell and Whiteoak's H-alpha emission regions of the southern Milky Way (CDS VII/216, file `rcw.dat`). Position B1950 (moved
+/// to J2000), the two axes in arc-minutes, no angle, no magnitude. The cross-identifications ("NGC2327; HS111,113; G2,3") become names where
+/// they are NGC, IC, Gum ("Gum 22") or Sharpless-style catalogues; the other survey codes (HS, BBW, E) are dropped.
+pub fn parse_rcw(txt: &str) -> Res<Vec<ObjectRec>> {
+    let mut out = Vec::new();
+    for l in txt.lines().filter(|l| !l.trim().is_empty()) {
+        if l.chars().count() < 42 {
+            return Err(format!("RCW: a line is too short: {l:?}"));
+        }
+        let Ok(n) = cols(l, 1, 3).parse::<u32>() else {
+            continue;
+        };
+        let Some((ra, dec)) = b1950_position(
+            &cols(l, 20, 21),
+            &cols(l, 23, 26),
+            &cols(l, 28, 28),
+            &cols(l, 29, 30),
+            &cols(l, 32, 33),
+        ) else {
+            return Err(format!("RCW {n}: no position"));
+        };
+        let axis = |a, b| cols(l, a, b).parse::<f64>().ok().filter(|v| *v > 0.0);
+        let (maj, min) = (axis(36, 38), axis(40, 42));
+        let mut names = vec![format!("RCW {n}")];
+        for id in cols(l, 48, 79).split(';').map(str::trim) {
+            let id = id.trim_end_matches('*').trim();
+            if let Some(num) = id
+                .strip_prefix("NGC")
+                .filter(|r| r.trim().chars().all(|c| c.is_ascii_digit()) && !r.trim().is_empty())
+            {
+                names.push(format!("NGC {}", num.trim()));
+            } else if let Some(num) = id
+                .strip_prefix("IC")
+                .filter(|r| r.trim().chars().all(|c| c.is_ascii_digit()) && !r.trim().is_empty())
+            {
+                names.push(format!("IC {}", num.trim()));
+            } else if let Some(g) = id
+                .strip_prefix('G')
+                .filter(|r| r.chars().next().is_some_and(|c| c.is_ascii_digit()))
+            {
+                // "G22,23,24": Gum numbers, comma separated
+                for num in g
+                    .split(',')
+                    .map(str::trim)
+                    .filter(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_digit()))
+                {
+                    names.push(format!("Gum {num}"));
+                }
+            }
+        }
+        let mut seen = std::collections::HashSet::new();
+        names.retain(|n| seen.insert(n.clone()));
+        out.push(ObjectRec {
+            ra_deg: ra,
+            dec_deg: dec,
+            mag: None,
+            major_arcmin: maj.or(min),
+            minor_arcmin: min.or(maj),
+            pa_deg: None,
+            kind: kind::EMISSION_NEBULA,
+            constellation: None,
+            opacity: None,
+            names,
+        });
+    }
+    Ok(out)
+}
+
+/// The Double Cluster is Caldwell 14. OpenNGC lists it as its own object ("C 14", `*Ass`) and gives the two clusters NGC 869 and NGC 884 no
+/// Caldwell number; here they gain "C 14" (and the long name) as a cross-reference, so a search for "C 14" finds all three and the Caldwell
+/// object ranks first (it is the primary designation).
+pub fn add_caldwell_aliases(objs: &mut [ObjectRec]) {
+    for o in objs.iter_mut() {
+        if matches!(
+            o.names.first().map(String::as_str),
+            Some("NGC 869" | "NGC 884")
+        ) && !o.names.iter().any(|n| n == "C 14")
+        {
+            o.names.push("C 14".into());
+        }
+    }
 }
 
 /// IAU-CSN.txt to (named stars, names). Ids are the Hipparcos number when the file gives one, else 500000 + row.
@@ -820,6 +1016,9 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
     let mut objs = parse_openngc(&text((inp.file)("OpenNGC-NGC.csv")?)?)?;
     objs.extend(parse_openngc(&text((inp.file)("OpenNGC-addendum.csv")?)?)?);
     used.push("openngc".into());
+    // the framing targets (4b) are the OpenNGC objects as they are: the cross-references added below do not change that set
+    let ngc_only = objs.clone();
+    add_caldwell_aliases(&mut objs);
     add(
         &mut out,
         &mut entries,
@@ -829,6 +1028,44 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
         &["openngc"],
         s(ngc, "spdx"),
         &|e| e.count = Some(objs.len() as u64),
+    );
+    // 4a. Lynds' dark nebulae and the RCW emission regions: a file of their own (their terms are not OpenNGC's, ADR 0075's lesson)
+    let (ldn_src, rcw_src) = (
+        source(inp.sources, "lynds-ldn")?,
+        source(inp.sources, "rcw")?,
+    );
+    let taken: std::collections::HashSet<String> =
+        objs.iter().flat_map(|o| o.names.iter().cloned()).collect();
+    let mut neb = parse_ldn(&text((inp.file)("VizieR-VII7A-ldn.dat")?)?, &taken)?;
+    let gz = (inp.file)("VizieR-VII216-rcw.dat.gz")?;
+    neb.extend(parse_rcw(&text(images::gunzip(&gz)?)?)?);
+    used.push("lynds-ldn".into());
+    used.push("rcw".into());
+    add(
+        &mut out,
+        &mut entries,
+        "objects-nebulae.svo",
+        "objects",
+        objects::write(&neb),
+        &["lynds-ldn", "rcw"],
+        s(ldn_src, "spdx"),
+        &|e| e.count = Some(neb.len() as u64),
+    );
+    add(
+        &mut out,
+        &mut entries,
+        s(ldn_src, "license_file"),
+        "license",
+        format!(
+            "Lynds' Catalogue of Dark Nebulae and the RCW catalogue of H-alpha emission regions: terms not confirmed.\n\n{}\n\n{}\n\n{}\n",
+            s(ldn_src, "attribution"),
+            s(rcw_src, "attribution"),
+            s(ldn_src, "terms_read")
+        )
+        .into_bytes(),
+        &["lynds-ldn", "rcw"],
+        s(ldn_src, "spdx"),
+        &|_| {},
     );
     // 4b. the sky pictures (DSS2 red cutouts), a file of their own
     let mut image_notice = false;
@@ -840,7 +1077,7 @@ pub fn build(inp: &Inputs) -> Res<Vec<(String, Vec<u8>)>> {
                 s(dss, "spdx")
             ));
         }
-        let targets = images::plan(&objs);
+        let targets = images::plan(&ngc_only);
         let (bytes, n, missing) = images::build_images(&targets, list, inp.file, quality)?;
         if !missing.is_empty() {
             eprintln!(

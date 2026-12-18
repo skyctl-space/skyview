@@ -190,11 +190,16 @@ impl Scene {
         }
         if (DSO_ID_BASE..CON_ID_BASE).contains(&id) {
             let o = self.objects.get((id - DSO_ID_BASE) as usize)?;
-            return Some(json!({
+            let mut v = json!({
                 "id": id, "kind": "object", "names": o.names, "type_code": o.kind, "mag": o.mag,
                 "major_arcmin": o.major_arcmin, "minor_arcmin": o.minor_arcmin, "pa_deg": o.pa_deg,
                 "constellation": o.constellation, "ra_deg": o.ra_deg, "dec_deg": o.dec_deg
-            }));
+            });
+            // only a dark nebula of Lynds' catalogue has one (1 lightest to 6 darkest); other objects answer as they always did
+            if let (Some(q), Some(m)) = (o.opacity, v.as_object_mut()) {
+                m.insert("opacity".into(), q.into());
+            }
+            return Some(v);
         }
         if (BODY_ID_BASE..DSO_ID_BASE).contains(&id) {
             let b = self.bodies.iter().find(|b| BODY_ID_BASE + b.id == id)?;

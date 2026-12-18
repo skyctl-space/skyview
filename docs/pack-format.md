@@ -102,14 +102,16 @@ Lines are polylines of the stick figure; bounds are closed polygons (the last po
 ```
 header, 16 bytes   "SVOB" u16 version u16 flags | u32 count | u32 strings_len
 records            count x 28 bytes: u32 ra_q | u32 dec_q | i16 mag_milli | u16 major (0.1') | u16 minor (0.1') | u16 pa
-                   | u8 type | u8 constellation | u32 str_off | u16 str_len | u16 0 | u16 0
+                   | u8 type | u8 constellation | u32 str_off | u16 str_len | u16 opacity | u16 0
 strings            UTF-8; a record's string is its identifiers and names joined by TAB (primary id first)
 ```
 
+- `opacity` (the first of the two spare 16-bit fields, 0 before it was used) is the opacity class of a dark nebula, 1 (lightest) to 6 (darkest) as in Lynds' catalogue; 0 or anything above 6 reads as unknown. A reader that ignores it reads the file as before; the length of a record did not change.
 - `major` and `minor` are axis lengths in tenths of an arc-minute (0 unknown, up to 6553.5'); `pa` is the position angle of the major axis in degrees, north through east, `0xFFFF` unknown.
 - `type`: 0 other, 1 galaxy, 2 galaxy group (pair, triplet, group), 3 globular cluster, 4 open cluster, 5 cluster with nebulosity, 6 planetary nebula, 7 emission nebula or HII region, 8 reflection nebula, 9 dark nebula, 10 nebula, 11 supernova remnant, 12 star, double star, asterism or association, 13 nova. A reader maps an unknown code to 0.
 - `constellation` indexes the 88 IAU abbreviations in alphabetical order (`objects::CONSTELLATIONS`); 255 unknown.
 - Search matches any string of the record ("NGC 224", "M 31", "Andromeda Galaxy"). Identifier spelling: catalogue, a space, the number ("NGC 224", "M 13", "IC 1396").
+- A pack may carry **several files with the role `objects`** (a reader adds them up): the base pack has `objects.svo` (OpenNGC, CC BY-SA 4.0) and `objects-nebulae.svo` (Lynds' dark nebulae, kind 9, and the RCW emission regions, kind 7: no magnitude, a size, no position angle), which has its own source ids, licence entry and licence text, so the share-alike file names only its own source. A cross-reference name is a name, not an identity: LDN and RCW objects carry the Barnard, Gum, NGC and IC numbers the catalogues give, but never take a name another object already has ("B 33" stays the Horsehead Nebula).
 - Objects are not tiled: tens of thousands of records are a few hundred kilobytes. Tiling them is a possible version 2.
 
 ## 8. Images (`SVIM`)
@@ -169,6 +171,7 @@ Each source has its own terms; the manifest records them per source and per file
 3. The code (reader, packer, component) stays MIT and never embeds the data: it reads it at run time.
 4. A host that ships the pack shows the attribution of every source it uses (the manifest has the credit lines), and ships the licence texts next to the files.
 5. A user who wants a pack without share-alike data simply leaves out the objects file: the format works without it.
+6. Lynds' and the RCW catalogues are a file of their own too (`objects-nebulae.svo`, `spdx: "LicenseRef-Terms-Unconfirmed"`): their terms were not confirmed by anyone (below, and [data sources](data-sources.md)); the owner decided on 2026-12-18 to bundle them with credit.
 
 **Non-commercial data** (the ESA stars, CC BY-NC 3.0 IGO; the DSS2 pictures, CC BY-NC-SA 4.0) are separate files, marked `non_commercial` in the manifest, with their own licence text and credit line, and the packer builds them only with `--allow-non-commercial`. The DSS pictures are also share-alike: the file is an adaptation and stays CC BY-NC-SA 4.0 as a whole. Neither is merged with another source.
 
