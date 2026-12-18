@@ -9,7 +9,7 @@ import { join } from 'node:path';
 const [version, commit, codeDir, packDir, out] = process.argv.slice(2);
 if (!out) { console.error('usage: release-manifest.mjs <version> <commit> <code-dir> <pack-dir> <out.json>'); process.exit(2); }
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
-const LICENCE = { 'DejaVuSansMono.ttf': 'Bitstream-Vera', 'DejaVu-LICENSE.txt': 'Bitstream-Vera', 'THIRD_PARTY_LICENSES.md': 'see file' };
+const LICENCE = { 'DejaVuSansMono.ttf': 'Bitstream-Vera', 'DejaVu-LICENSE.txt': 'Bitstream-Vera', 'THIRD_PARTY_LICENSES.md': 'see file', 'bodies.webp': 'CC-BY-4.0 AND LicenseRef-Public-Domain' };
 
 const code = readdirSync(codeDir).filter((f) => f !== 'SHA256SUMS').sort().map((f) => ({
   path: `code/${f}`, sha256: sha(join(codeDir, f)), bytes: statSync(join(codeDir, f)).size, spdx: LICENCE[f] ?? 'MIT',

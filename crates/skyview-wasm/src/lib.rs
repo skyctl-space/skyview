@@ -270,6 +270,11 @@ impl SkyView {
     pub fn landscape_json(&self) -> String {
         self.view.landscape.to_json()
     }
+    /// The pictures of the Moon and the planets, in the theme's colours; `None` draws plain discs.
+    pub fn set_body_atlas(&mut self, atlas: Option<HtmlCanvasElement>) {
+        self.gl.set_body_atlas(atlas);
+        self.dirty = true;
+    }
     /// The host decoded the panorama and uploaded it as a texture; `None` removes it.
     pub fn set_landscape_texture(&mut self, tex: Option<web_sys::WebGlTexture>) {
         self.gl.set_pano_texture(tex);
@@ -851,7 +856,7 @@ impl SkyView {
         serde_json::to_string(&self.theme_value()).unwrap()
     }
     fn theme_value(&self) -> serde_json::Value {
-        serde_json::json!({"name": self.theme.name, "background": self.theme.background, "density": self.theme.density, "font_px": self.theme.font_px, "star_mode": self.theme.star_mode})
+        serde_json::json!({"name": self.theme.name, "background": self.theme.background, "density": self.theme.density, "font_px": self.theme.font_px, "star_mode": self.theme.star_mode, "image_tint": self.theme.image_tint, "image_mono": self.theme.image_mono, "image_ink": self.theme.image_ink})
     }
 
     #[cfg(feature = "test-raster")]

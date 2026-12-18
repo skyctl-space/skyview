@@ -27,12 +27,15 @@ function toMs(t) {
 export class SkyViewElement extends HTMLElement {
   static wasmUrl = new URL('./skyview_wasm_bg.wasm', import.meta.url);
   static fontUrl = new URL('./DejaVuSansMono.ttf', import.meta.url);
+  /** the pictures of the Moon and the planets; without the file they are plain discs */
+  static bodiesUrl = new URL('./bodies.webp', import.meta.url);
   static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'mount-draggable', 'cardinals', 'time', 'live', 'place'];
 
   /** the data-source interface: (path) => Promise<ArrayBuffer | Uint8Array>; the default fetches next to `pack-base`. The component never talks to the internet by itself. */
   dataSource = null;
   /** summary of the loaded pack (notice, synthetic, counts, sources) */
   packInfo = null;
+  #bodyPictures = null; #bodyTint = '';
   #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null;
   #pendingLayers = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
@@ -123,7 +126,38 @@ export class SkyViewElement extends HTMLElement {
       this.#raf = requestAnimationFrame(loop);
     };
     this.#raf = requestAnimationFrame(loop);
+    this.#loadBodyPictures();
     this._ready(this);
+  }
+  async #loadBodyPictures() {
+    try {
+      const r = await fetch(SkyViewElement.bodiesUrl);
+      if (!r.ok) return;
+      this.#bodyPictures = await createImageBitmap(await r.blob());
+      this.#bodyTint = '';
+      this.#tintBodies();
+    } catch { /* plain discs */ }
+  }
+  /** The pictures in the theme's colours, handed to the renderer: a mono theme (night) shows their grey times its tint, so red stays red. */
+  #tintBodies() {
+    const img = this.#bodyPictures;
+    if (!img || !this.#sv) return;
+    const { image_mono: mono, image_tint: tint } = JSON.parse(this.#sv.theme_json());
+    const key = mono ? tint.join() : 'colour';
+    if (key === this.#bodyTint) return;
+    this.#bodyTint = key;
+    const c = document.createElement('canvas'); c.width = img.width; c.height = img.height;
+    const x = c.getContext('2d', { willReadFrequently: mono });
+    x.drawImage(img, 0, 0);
+    if (mono) {
+      const d = x.getImageData(0, 0, c.width, c.height), p = d.data;
+      for (let i = 0; i < p.length; i += 4) {
+        const l = (p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114) / 255;
+        p[i] = l * tint[0]; p[i + 1] = l * tint[1]; p[i + 2] = l * tint[2];
+      }
+      x.putImageData(d, 0, 0);
+    }
+    this.#sv.set_body_atlas(c);
   }
   disconnectedCallback() { cancelAnimationFrame(this.#raf); clearInterval(this.#liveTimer); this.#liveTimer = 0; }
 
@@ -228,6 +262,7 @@ export class SkyViewElement extends HTMLElement {
     }
     if (this.hasAttribute('density')) t = typeof t === 'string' ? { extends: t, density: +this.getAttribute('density') } : { ...t, density: +this.getAttribute('density') };
     this.#sv.set_theme(typeof t === 'string' ? t : JSON.stringify(t));
+    this.#tintBodies();
   }
 
   attributeChangedCallback(name, _old, v) {

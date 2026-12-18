@@ -367,6 +367,7 @@ pub fn bodies_at_jde(jde: f64, jd_ut: f64, place: Option<Place>) -> Vec<Body> {
         size_deg: 2.0 * (SUN_RADIUS_KM / (sun_dist_au * AU_KM)).asin().to_degrees(),
         phase: 1.0,
         limb_deg: None,
+        image: None,
     });
     // the Moon
     let mv = moon_vector(jde);
@@ -404,6 +405,7 @@ pub fn bodies_at_jde(jde: f64, jd_ut: f64, place: Option<Place>) -> Vec<Body> {
         size_deg: 2.0 * (MOON_K * EARTH_RADIUS_KM / dist_km).asin().to_degrees(),
         phase: (1.0 + i.cos()) / 2.0,
         limb_deg: Some(bright_limb_deg(g_ra, g_dec, sun_ra, sun_dec)),
+        image: None,
     });
     for (k, (name, el, radius_km)) in PLANETS.iter().enumerate() {
         let (g, r, delta, r_earth) = planet_vector(el, jde);
@@ -419,6 +421,7 @@ pub fn bodies_at_jde(jde: f64, jd_ut: f64, place: Option<Place>) -> Vec<Body> {
             size_deg: 2.0 * (radius_km / (delta * AU_KM)).atan().to_degrees(),
             phase: (1.0 + cos_i) / 2.0,
             limb_deg: Some(bright_limb_deg(ra, dec, sun_ra, sun_dec)),
+            image: None,
         });
     }
     out

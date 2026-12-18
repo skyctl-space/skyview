@@ -21,7 +21,7 @@ rm -rf "$OUT"; mkdir -p "$OUT/pkg"
 # hosts pin the files at <demo>/pack/ by sha256 (SkyCtl's package build downloads them): a deploy must not change them by accident.
 # A pack that is meant to change goes to a new path, or tools/pack/published-pack.sha256 is changed together with the hosts' pins.
 node -e 'const fs=require("fs"),h=require("crypto").createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"),w=fs.readFileSync("tools/pack/published-pack.sha256","utf8").trim();if(h!==w){console.error("pack/manifest.json is "+h+", the published pack is "+w);process.exit(1)}' "$OUT/pack/manifest.json"
-cp examples/pkg/skyview_wasm_bg.wasm examples/pkg/skyview_wasm.js examples/pkg/sky-view.js examples/pkg/DejaVuSansMono.ttf examples/pkg/DejaVu-LICENSE.txt "$OUT/pkg/"
+cp examples/pkg/skyview_wasm_bg.wasm examples/pkg/skyview_wasm.js examples/pkg/sky-view.js examples/pkg/DejaVuSansMono.ttf examples/pkg/DejaVu-LICENSE.txt examples/pkg/bodies.webp "$OUT/pkg/"
 cp LICENSE THIRD_PARTY_LICENSES.md "$OUT/"
 cp demo/index.html demo/demo.css "$OUT/"
 # without the colour pack the page is told so by a small file, so it asks for nothing that is not there

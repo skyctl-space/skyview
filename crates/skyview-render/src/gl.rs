@@ -137,6 +137,9 @@ pub struct GlRenderer {
     /// the tile program's locations, looked up once: in Safari each lookup crosses to the GPU process, and there were about three
     /// per tile and frame
     tile_loc: TileLocations,
+    /// the pictures of the Moon and the planets (a row of cells in the order of `BODY_IMAGES`, `BODY_COLUMNS` wide),
+    /// already in the theme's colours; None until the host has it
+    atlas: Option<HtmlCanvasElement>,
     /// the all-sky tiles the host has decoded and uploaded: (texture, bytes, the frame it was last drawn in)
     tiles: std::collections::HashMap<skyview_core::TileKey, (web_sys::WebGlTexture, usize, u64)>,
     tile_bytes: usize,
@@ -178,6 +181,7 @@ impl GlRenderer {
             lp,
             land,
             tile_loc,
+            atlas: None,
             tp,
             tiles: std::collections::HashMap::new(),
             tile_bytes: 0,
@@ -409,6 +413,98 @@ impl GlRenderer {
         gl.disable(GL::DEPTH_TEST);
         gl.blend_func(GL::SRC_ALPHA, GL::ONE_MINUS_SRC_ALPHA);
     }
+    pub fn set_body_atlas(&mut self, atlas: Option<HtmlCanvasElement>) {
+        self.atlas = atlas;
+    }
+    /// Half of Saturn's rings, in the frame turned so that its north is up: the half `below` the globe's centre or above.
+    fn ring_half(&self, c_t: &skyview_core::Theme, r: f64, open: f64, below: bool) {
+        let c = &self.ctx;
+        let (from, to) = if below {
+            (0.0, std::f64::consts::PI)
+        } else {
+            (std::f64::consts::PI, std::f64::consts::TAU)
+        };
+        // inner and outer radius (in globe radii) and the opacity of the C, B and A rings; the gap is Cassini's
+        for (a, b, alpha) in [(1.24, 1.52, 0.3), (1.53, 1.95, 0.95), (2.03, 2.27, 0.75)] {
+            let mid = (a + b) / 2.0 * r;
+            let colour = if c_t.image_mono {
+                c_t.image_tint
+            } else if c_t.image_ink {
+                c_t.body
+            } else {
+                [214, 196, 160]
+            };
+            let dim = if c_t.image_mono { 0.75 } else { 1.0 };
+            c.set_stroke_style_str(&format!(
+                "rgba({},{},{},{})",
+                colour[0],
+                colour[1],
+                colour[2],
+                alpha * dim
+            ));
+            // a tilted ring: a circle squeezed, so that its width is squeezed with it
+            c.save();
+            let _ = c.scale(1.0, open.max(0.015));
+            c.set_line_width((b - a) * r);
+            c.begin_path();
+            let _ = c.arc(0.0, 0.0, mid, from, to);
+            c.stroke();
+            c.restore();
+        }
+    }
+    /// A body with its picture: turned to its north, Saturn inside its rings, the unlit part shaded by the phase.
+    fn draw_picture(&self, t: &skyview_core::Theme, b: &skyview_core::BodyDraw, cell: usize) {
+        let (c, Some(atlas)) = (&self.ctx, self.atlas.as_ref()) else {
+            return;
+        };
+        let size = f64::from(atlas.width()) / f64::from(skyview_core::BODY_COLUMNS);
+        let (sx, sy) = (
+            (cell % skyview_core::BODY_COLUMNS as usize) as f64 * size,
+            (cell / skyview_core::BODY_COLUMNS as usize) as f64 * size,
+        );
+        c.save();
+        let _ = c.translate(b.x, b.y);
+        let _ = c.rotate(b.north_px + std::f64::consts::FRAC_PI_2);
+        // the near half of the rings is on the side away from the north pole when we see their north face
+        let near_below = b.ring.is_some_and(|s| s >= 0.0);
+        if let Some(s) = b.ring {
+            self.ring_half(t, b.r, s.abs(), !near_below);
+        }
+        let _ = c.draw_image_with_html_canvas_element_and_sw_and_sh_and_dx_and_dy_and_dw_and_dh(
+            atlas,
+            sx,
+            sy,
+            size,
+            size,
+            -b.r,
+            -b.r,
+            2.0 * b.r,
+            2.0 * b.r,
+        );
+        if let Some(s) = b.ring {
+            self.ring_half(t, b.r, s.abs(), near_below);
+        }
+        c.restore();
+        let lit = match b.limb_px {
+            Some(l) => phase_lit_polygon(b.x, b.y, b.r, b.phase, l),
+            None => Vec::new(),
+        };
+        if let Some((first, rest)) = lit.split_first() {
+            // the disc less the lit part, filled with the sky's own colour
+            c.set_fill_style_str(&format!(
+                "rgba({},{},{},0.82)",
+                t.background[0], t.background[1], t.background[2]
+            ));
+            c.begin_path();
+            let _ = c.arc(b.x, b.y, b.r, 0.0, std::f64::consts::TAU);
+            c.move_to(first[0], first[1]);
+            for q in rest {
+                c.line_to(q[0], q[1]);
+            }
+            c.close_path();
+            c.fill_with_canvas_winding_rule(web_sys::CanvasWindingRule::Evenodd);
+        }
+    }
     pub fn set_font_family(&mut self, f: &str) {
         self.font_family = f.to_string();
     }
@@ -537,6 +633,10 @@ impl GlRenderer {
         let _ = c.set_transform(self.dpr, 0.0, 0.0, self.dpr, 0.0, 0.0);
         c.clear_rect(0.0, 0.0, dl.w, dl.h);
         for b in &dl.bodies {
+            if let (Some(cell), true) = (b.image, self.atlas.is_some()) {
+                self.draw_picture(t, b, cell);
+                continue;
+            }
             let lit = match b.limb_px {
                 Some(l) => phase_lit_polygon(b.x, b.y, b.r, b.phase, l),
                 None => Vec::new(),

@@ -61,6 +61,40 @@ pub struct Body {
     /// position angle of the bright limb in degrees from north through east (the Moon and the planets; the host may leave it out)
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limb_deg: Option<f64>,
+    /// which picture to draw ([`BODY_IMAGES`]), for a host whose `name` is translated; without it the Moon is known by
+    /// its `kind` and a planet by its English name
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+}
+/// Cells in a row of `bodies.webp`.
+pub const BODY_COLUMNS: u32 = 4;
+/// The pictures of `bodies.webp`, in the order of its cells.
+pub const BODY_IMAGES: [&str; 8] = [
+    "moon", "mercury", "venus", "mars", "jupiter", "saturn", "uranus", "neptune",
+];
+/// The north pole (ra, dec in degrees, J2000) that turns each picture: the IAU rotation axes, and for the Moon the pole
+/// of the ecliptic, which its axis is within 1.6 degrees of.
+const POLES: [(f64, f64); 8] = [
+    (270.0, 66.56),
+    (281.01, 61.41),
+    (272.76, 67.16),
+    (317.68, 52.89),
+    (268.06, 64.50),
+    (40.59, 83.54),
+    (257.31, -15.18),
+    (299.36, 43.46),
+];
+impl Body {
+    fn picture(&self) -> Option<usize> {
+        if self.kind == "sun" {
+            return None;
+        }
+        if self.kind == "moon" {
+            return Some(0);
+        }
+        let key = self.image.as_deref().unwrap_or(&self.name);
+        BODY_IMAGES.iter().position(|n| n.eq_ignore_ascii_case(key))
+    }
 }
 fn one() -> f64 {
     1.0
@@ -209,6 +243,7 @@ impl Scene {
             size_deg: 0.5,
             phase: 1.0,
             limb_deg: None,
+            image: None,
         }];
         s.lat = lat;
         s.lst = lst;
@@ -631,6 +666,12 @@ pub struct BodyDraw {
     /// the view's own projection, so it stays right when the view rotates, in horizon mode and on a mirrored view.
     /// `None` when the host gave no `limb_deg` (the disc is then drawn whole, without a phase).
     pub limb_px: Option<f64>,
+    /// the cell of the picture ([`BODY_IMAGES`]), when there is one
+    pub image: Option<usize>,
+    /// the screen direction of the body's north pole, like `limb_px`
+    pub north_px: f64,
+    /// Saturn: the sine of the ring plane's tilt toward us (positive: we see the north face)
+    pub ring: Option<f64>,
 }
 
 /// The lit part of a disc of radius `r` at (`x`, `y`) as a closed polygon: the half disc facing `limb_px` (the screen
@@ -921,16 +962,31 @@ pub fn build_draw_list(
             let (ra, dec) = (b.ra_deg.to_radians(), b.dec_deg.to_radians());
             if let Some((x, y, k)) = view.project_sc(ra, dec.sin(), dec.cos()) {
                 if x >= -20.0 && y >= -20.0 && x <= view.w + 20.0 && y <= view.h + 20.0 {
-                    let r = (b.size_deg.to_radians() / 2.0 * view.scale * k).max(3.5 * dens);
-                    // the bright limb's screen direction: a step of 0.01 rad from the body toward the position angle
-                    let limb_px = b.limb_deg.and_then(|pa| {
-                        let (pa, eps) = (pa.to_radians(), 0.01f64);
+                    let picture = b.picture();
+                    // the true apparent size, but never too small to see the picture
+                    let min = if picture.is_some() { 7.0 } else { 3.5 };
+                    let r = (b.size_deg.to_radians() / 2.0 * view.scale * k).max(min * dens);
+                    // the screen direction of a position angle: a step of 0.01 rad from the body toward it
+                    let toward = |pa: f64| {
+                        let eps = 0.01f64;
                         let d2 = (dec + eps * pa.cos()).clamp(-1.55, 1.55);
                         let r2 = ra + eps * pa.sin() / dec.cos().max(0.05);
                         let (x2, y2, _) = view.project_sc(r2, d2.sin(), d2.cos())?;
                         let (dx, dy) = (x2 - x, y2 - y);
-                        (dx.hypot(dy) > 1e-9).then(|| dy.atan2(dx))
-                    });
+                        ((dx * dx + dy * dy) > 1e-18).then(|| dy.atan2(dx))
+                    };
+                    let limb_px = b.limb_deg.and_then(|pa| toward(pa.to_radians()));
+                    let (mut north_px, mut ring) = (-PI / 2.0, None);
+                    if let Some(i) = picture {
+                        let (pra, pdec) = (POLES[i].0.to_radians(), POLES[i].1.to_radians());
+                        let (sa, ca) = (pra - ra).sin_cos();
+                        let pa = (pdec.cos() * sa)
+                            .atan2(pdec.sin() * dec.cos() - pdec.cos() * dec.sin() * ca);
+                        north_px = toward(pa).unwrap_or(north_px);
+                        if BODY_IMAGES[i] == "saturn" {
+                            ring = Some(-(pdec.sin() * dec.sin() + pdec.cos() * dec.cos() * ca));
+                        }
+                    }
                     dl.bodies.push(BodyDraw {
                         id: BODY_ID_BASE + b.id,
                         name: b.name.clone(),
@@ -940,6 +996,9 @@ pub fn build_draw_list(
                         r: q(r),
                         phase: b.phase,
                         limb_px,
+                        image: picture,
+                        north_px,
+                        ring,
                     });
                 }
             }

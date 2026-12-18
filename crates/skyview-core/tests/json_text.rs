@@ -49,6 +49,9 @@ fn the_draw_list_json_stays_valid_and_carries_the_texts_as_they_are() {
             r: 3.0,
             phase: 0.0,
             limb_px: None,
+            image: None,
+            north_px: 0.0,
+            ring: None,
         });
         let v: serde_json::Value = serde_json::from_str(&dl.to_json()).expect("valid JSON");
         assert_eq!(

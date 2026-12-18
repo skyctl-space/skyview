@@ -407,6 +407,7 @@ fn moon(ra_deg: f64, dec_deg: f64, phase: f64, limb: Option<f64>) -> Scene {
         size_deg: 0.52,
         phase,
         limb_deg: limb,
+        image: None,
     }];
     s
 }
@@ -511,4 +512,37 @@ fn search_finds_the_sun_the_moon_and_the_planets_by_name_and_alias_and_info_answ
     assert_eq!(info["names"][0], "Moon");
     assert!((info["major_arcmin"].as_f64().unwrap() - 31.2).abs() < 1e-9);
     assert_eq!(s.resolve_host_id("body:Moon"), Some(BODY_ID_BASE + 2));
+}
+
+#[test]
+fn bodies_get_their_picture_size_north_and_rings() {
+    let mut s = moon(10.0, 5.0, 0.5, None);
+    let saturn = |name: &str, image: Option<&str>| Body {
+        id: 2,
+        name: name.into(),
+        kind: "planet".into(),
+        ra_deg: 12.0,
+        dec_deg: 5.0,
+        size_deg: 0.005,
+        phase: 1.0,
+        limb_deg: None,
+        image: image.map(Into::into),
+    };
+    s.bodies.push(saturn("Saturno", Some("saturn")));
+    s.bodies.push(saturn("Jupiter", None));
+    s.bodies.push(saturn("Saturno", None));
+    let mut v = View::new(390.0, 700.0);
+    v.set_centre_eq(11f64.to_radians(), 5f64.to_radians());
+    v.set_fov_deg(10.0);
+    let dl = build_draw_list(&s, &v, &Theme::default(), &|t, px| tw(t, px));
+    let pictures: Vec<_> = dl.bodies.iter().map(|b| b.image).collect();
+    assert_eq!(pictures, [Some(0), Some(5), Some(4), None]);
+    // the Moon at its true size, the tiny planets at the least that shows a picture
+    assert!((dl.bodies[0].r - 0.26f64.to_radians() * v.scale).abs() < 0.5);
+    assert_eq!(dl.bodies[1].r, 7.0);
+    // north is up in the chart view, give or take the tilt of the axis
+    assert!((dl.bodies[2].north_px.to_degrees() + 90.0).abs() < 30.0);
+    // near 0h the Earth is south of Saturn's ring plane; only Saturn has rings
+    assert!(dl.bodies[1].ring.unwrap() < 0.0);
+    assert!(dl.bodies[2].ring.is_none());
 }
