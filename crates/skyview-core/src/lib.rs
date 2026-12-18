@@ -74,8 +74,8 @@ pub struct Scene {
     pub mag: Vec<f64>,
     pub class: Vec<u8>,
     pub names: Vec<Option<String>>,
-    sin_dec: Vec<f64>,
-    cos_dec: Vec<f64>,
+    /// the unit vectors of the stars: projected with the view's rotation, no trigonometry per star and frame
+    unit: Vec<[f64; 3]>,
     id_index: HashMap<u32, usize>,
     pub segs: Vec<(usize, usize)>,
     pub label_stars: Vec<usize>,
@@ -115,8 +115,7 @@ impl Scene {
             .collect();
         let label_stars = (0..s.len()).filter(|&i| s[i].name.is_some()).collect();
         Scene {
-            sin_dec: s.iter().map(|r| r.dec.sin()).collect(),
-            cos_dec: s.iter().map(|r| r.dec.cos()).collect(),
+            unit: s.iter().map(|r| unit_vec(r.ra, r.dec)).collect(),
             ids: s.iter().map(|r| r.id).collect(),
             ra: s.iter().map(|r| r.ra).collect(),
             dec: s.iter().map(|r| r.dec).collect(),
@@ -365,7 +364,8 @@ impl View {
                 let (sp, cp) = lat.sin_cos();
                 let (sh, ch) = (lst - ra).sin_cos();
                 let (e, n) = (-cd * sh, sd * cp - cd * sp * ch);
-                (-e.atan2(n), sd * sp + cd * cp * ch, e.hypot(n))
+                // sqrt, not hypot: WebAssembly has no fused multiply-add, and libm emulates it in software (slow)
+                (-e.atan2(n), sd * sp + cd * cp * ch, (e * e + n * n).sqrt())
             }
         }
     }
@@ -376,6 +376,55 @@ impl View {
             Frame::Horizon { lat, lst } => altaz_to_eq(d, -a, lat, lst),
         }
     }
+    /// The view as one rotation: the rows are the directions right, up and forward (the view's centre) in equatorial unit
+    /// vectors. For many points at once (tile meshes, the screen samples): no trigonometry per point.
+    pub(crate) fn rotation(&self) -> [[f64; 3]; 3] {
+        // the view frame (`to_frame`) of an equatorial unit vector
+        let f = match self.frame {
+            Frame::Equatorial => [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            Frame::Horizon { lat, lst } => {
+                let (sp, cp) = lat.sin_cos();
+                let (sl, cl) = lst.sin_cos();
+                [
+                    [-sp * cl, -sp * sl, cp],
+                    [sl, -cl, 0.0],
+                    [cp * cl, cp * sl, sp],
+                ]
+            }
+        };
+        let (sa, ca) = self.ra0.sin_cos();
+        let (sd, cd) = self.dec0.sin_cos();
+        let mut m = [[0.0; 3]; 3];
+        for i in 0..3 {
+            let right = ca * f[1][i] - sa * f[0][i];
+            let p = ca * f[0][i] + sa * f[1][i];
+            m[0][i] = right;
+            m[1][i] = cd * f[2][i] - sd * p;
+            m[2][i] = sd * f[2][i] + cd * p;
+        }
+        m
+    }
+    /// `project` for a unit vector, with the view's `rotation`.
+    #[inline]
+    pub(crate) fn project_vec(&self, m: &[[f64; 3]; 3], v: &[f64; 3]) -> Option<(f64, f64)> {
+        let dot = |r: &[f64; 3]| r[0] * v[0] + r[1] * v[1] + r[2] * v[2];
+        let den = 1.0 + dot(&m[2]);
+        if den < 1e-3 {
+            return None;
+        }
+        let k = 2.0 * self.scale / den;
+        Some((self.w / 2.0 - k * dot(&m[0]), self.h / 2.0 - k * dot(&m[1])))
+    }
+    /// The unit vector under a screen point, with the view's `rotation` (`unproject` without its trigonometry).
+    #[inline]
+    pub(crate) fn unproject_vec(&self, m: &[[f64; 3]; 3], sx: f64, sy: f64) -> [f64; 3] {
+        let x = (self.w / 2.0 - sx) / self.scale;
+        let y = (self.h / 2.0 - sy) / self.scale;
+        let r2 = x * x + y * y;
+        let k = 4.0 / (4.0 + r2); // sin c / rho
+        let c = [x * k, y * k, (4.0 - r2) / (4.0 + r2)];
+        [0, 1, 2].map(|i| m[0][i] * c[0] + m[1][i] * c[1] + m[2][i] * c[2])
+    }
     pub fn unproject(&self, sx: f64, sy: f64) -> (f64, f64) {
         let (a, d) = self.unproject_frame(sx, sy);
         let (ra, dec) = self.frame_point_to_eq(a, d);
@@ -384,7 +433,7 @@ impl View {
     fn unproject_frame(&self, sx: f64, sy: f64) -> (f64, f64) {
         let x = (self.w / 2.0 - sx) / self.scale;
         let y = (self.h / 2.0 - sy) / self.scale;
-        let rho = x.hypot(y);
+        let rho = (x * x + y * y).sqrt();
         if rho < 1e-12 {
             return (self.ra0, self.dec0);
         }
@@ -521,6 +570,13 @@ impl View {
         }
         out
     }
+}
+
+/// The unit vector of (ra, dec), radians.
+pub(crate) fn unit_vec(ra: f64, dec: f64) -> [f64; 3] {
+    let (sd, cd) = dec.sin_cos();
+    let (sa, ca) = ra.sin_cos();
+    [cd * ca, cd * sa, sd]
 }
 
 pub fn ang_sep(ra1: f64, d1: f64, ra2: f64, d2: f64) -> f64 {
@@ -764,6 +820,9 @@ pub fn build_draw_list(
         ..Default::default()
     };
     dl.tiles = hips::build(scene, view);
+    // the view as one rotation, for every point of the frame
+    let rot = view.rotation();
+    let project = |ra: f64, dec: f64| view.project_vec(&rot, &unit_vec(ra, dec));
     let (lim, margin, dens) = (view.effective_mag_limit(), 8.0, theme.density);
     let font_px = theme.font_px * dens;
     let mut pos: Vec<Option<(f64, f64)>> = vec![None; scene.len()];
@@ -773,8 +832,8 @@ pub fn build_draw_list(
                 dl.culled += 1;
                 continue;
             }
-            match view.project_sc(scene.ra[i], scene.sin_dec[i], scene.cos_dec[i]) {
-                Some((x, y, _))
+            match view.project_vec(&rot, &scene.unit[i]) {
+                Some((x, y))
                     if x >= -margin
                         && y >= -margin
                         && x <= view.w + margin
@@ -802,8 +861,8 @@ pub fn build_draw_list(
         };
         for &(a, b) in &scene.segs {
             if let (Some(pa), Some(pb)) = (
-                view.project(scene.ra[a], scene.dec[a]),
-                view.project(scene.ra[b], scene.dec[b]),
+                project(scene.ra[a], scene.dec[a]),
+                project(scene.ra[b], scene.dec[b]),
             ) {
                 if inside(pa) && inside(pb) {
                     dl.lines.push([q(pa.0), q(pa.1), q(pb.0), q(pb.1)]);
@@ -814,9 +873,7 @@ pub fn build_draw_list(
     if view.layers.constellation_lines {
         for pl in &scene.polylines {
             for w in pl.windows(2) {
-                if let (Some(a), Some(b)) =
-                    (view.project(w[0].0, w[0].1), view.project(w[1].0, w[1].1))
-                {
+                if let (Some(a), Some(b)) = (project(w[0].0, w[0].1), project(w[1].0, w[1].1)) {
                     if a.0.abs() < 20.0 * view.w
                         && a.1.abs() < 20.0 * view.h
                         && b.0.abs() < 20.0 * view.w
@@ -832,7 +889,7 @@ pub fn build_draw_list(
         for poly in &scene.boundaries {
             let n = poly.len();
             polyline_break(
-                (0..=n).map(|i| view.project(poly[i % n].0, poly[i % n].1)),
+                (0..=n).map(|i| project(poly[i % n].0, poly[i % n].1)),
                 view,
                 &mut dl.boundaries,
             );
@@ -844,7 +901,7 @@ pub fn build_draw_list(
             polyline_break(
                 (-80..=80)
                     .step_by(4)
-                    .map(|d| view.project(ra, (d as f64).to_radians())),
+                    .map(|d| project(ra, (d as f64).to_radians())),
                 view,
                 &mut dl.grid,
             );
@@ -852,7 +909,7 @@ pub fn build_draw_list(
         for d in (-75..=75).step_by(15) {
             let dec = (d as f64).to_radians();
             polyline_break(
-                (0..=180).map(|k| view.project(k as f64 * 2f64.to_radians(), dec)),
+                (0..=180).map(|k| project(k as f64 * 2f64.to_radians(), dec)),
                 view,
                 &mut dl.grid,
             );
@@ -1043,7 +1100,7 @@ pub fn build_draw_list(
                 pts: ring(x, y, r, 12),
             });
             if let (Some(tr), Some(td)) = (st.tail_ra_deg, st.tail_dec_deg) {
-                if let Some((tx, ty)) = view.project(tr.to_radians(), td.to_radians()) {
+                if let Some((tx, ty)) = project(tr.to_radians(), td.to_radians()) {
                     let (dx, dy) = (tx - x, ty - y);
                     let n = dx.hypot(dy);
                     if n > 1e-6 {
@@ -1074,7 +1131,7 @@ pub fn build_draw_list(
     if view.layers.observation_list {
         for (i, hid) in view.list.ids.iter().enumerate() {
             if let Some(p) = scene.position_of_host_id(hid) {
-                if let Some((x, y)) = view.project(p.0, p.1) {
+                if let Some((x, y)) = project(p.0, p.1) {
                     listed.push((i, (x, y)));
                 }
             }
@@ -1091,7 +1148,7 @@ pub fn build_draw_list(
                 polyline_break(
                     userobjects::great_circle(w[0], w[1])
                         .into_iter()
-                        .map(|p| view.project(p.0, p.1)),
+                        .map(|p| project(p.0, p.1)),
                     view,
                     &mut pieces,
                 );
@@ -1122,7 +1179,7 @@ pub fn build_draw_list(
         }
     }
     if let Some((ra, dec)) = view.pick {
-        if let Some((x, y)) = view.project(ra, dec) {
+        if let Some((x, y)) = project(ra, dec) {
             let (g, l) = (4.0 * dens, 14.0 * dens);
             for (a, b) in [
                 ([x - l, y], [x - g, y]),
@@ -1181,7 +1238,7 @@ pub fn build_draw_list(
         }
         if view.fov_deg() >= 12.0 && view.layers.constellation_names {
             for (i, c) in scene.con_labels.iter().enumerate() {
-                if let Some((x, y)) = view.project(c.ra, c.dec) {
+                if let Some((x, y)) = project(c.ra, c.dec) {
                     cands.push((CON_ID_BASE + i as u32, c.name.clone(), x, y, 0.0));
                 }
             }
@@ -1249,14 +1306,14 @@ pub fn build_draw_list(
                 }
                 for k in 0..8 {
                     let t = k as f64 / 8.0;
-                    if let Some((x, y)) = view.project(a.0 + dra * t, a.1 + (b.1 - a.1) * t) {
+                    if let Some((x, y)) = project(a.0 + dra * t, a.1 + (b.1 - a.1) * t) {
                         dl.fov.push([q(x), q(y)]);
                     }
                 }
             }
         }
         if view.layers.mount_crosshair {
-            if let Some((x, y)) = view.project(m.0, m.1) {
+            if let Some((x, y)) = project(m.0, m.1) {
                 dl.crosshair = Some([q(x), q(y)]);
             }
         }
@@ -1268,7 +1325,7 @@ pub fn build_draw_list(
                 let az = (k as f64 * 2.0).to_radians();
                 let dec = (cp * az.cos()).clamp(-1.0, 1.0).asin();
                 let hh = (-az.sin()).atan2(-az.cos() * sp);
-                view.project((scene.lst - hh).rem_euclid(2.0 * PI), dec)
+                project((scene.lst - hh).rem_euclid(2.0 * PI), dec)
             }),
             view,
             &mut dl.horizon,
@@ -1277,7 +1334,7 @@ pub fn build_draw_list(
     let site = (scene.lat, scene.lst);
     if view.layers.equator {
         polyline_break(
-            (0..=180).map(|k| view.project(k as f64 * 2f64.to_radians(), 0.0)),
+            (0..=180).map(|k| project(k as f64 * 2f64.to_radians(), 0.0)),
             view,
             &mut dl.equator,
         );
@@ -1287,7 +1344,7 @@ pub fn build_draw_list(
         polyline_break(
             (0..=180).map(|k| {
                 let l = k as f64 * 2f64.to_radians();
-                view.project(
+                project(
                     (l.sin() * eps.cos()).atan2(l.cos()).rem_euclid(2.0 * PI),
                     (l.sin() * eps.sin()).asin(),
                 )
@@ -1300,7 +1357,7 @@ pub fn build_draw_list(
         for half in [0.0, PI] {
             polyline_break(
                 (-90..=90).step_by(3).map(|d| {
-                    view.project(
+                    project(
                         (site.1 + half).rem_euclid(2.0 * PI),
                         (d as f64).to_radians(),
                     )
@@ -1320,7 +1377,7 @@ pub fn build_draw_list(
                         site.0,
                         site.1,
                     );
-                    view.project(r, d)
+                    project(r, d)
                 }),
                 view,
                 &mut dl.altaz,
@@ -1335,7 +1392,7 @@ pub fn build_draw_list(
                         site.0,
                         site.1,
                     );
-                    view.project(r, d)
+                    project(r, d)
                 }),
                 view,
                 &mut dl.altaz,
@@ -1372,7 +1429,7 @@ pub fn build_draw_list(
     if view.layers.cardinals {
         for (k, name) in view.cardinals.iter().enumerate() {
             let (r, d) = altaz_to_eq(0.0, (k as f64 * 90.0).to_radians(), site.0, site.1);
-            if let Some((x, y)) = view.project(r, d) {
+            if let Some((x, y)) = project(r, d) {
                 if x >= 0.0 && y >= 0.0 && x <= view.w && y <= view.h {
                     dl.cardinals.push(TextDraw {
                         text: name.clone(),
@@ -1386,10 +1443,10 @@ pub fn build_draw_list(
     if let (Some(m), true, true) = (view.mount, view.layers.fov, view.layers.fov_compass) {
         let c = view.fov_corners_sky(m);
         if let (Some(o), Some(p0), Some(pn), Some(pe)) = (
-            view.project(c[0].0, c[0].1),
-            view.project(m.0, m.1),
-            view.project(m.0, m.1 + 0.01),
-            view.project(m.0 + 0.01 / m.1.cos().max(0.01), m.1),
+            project(c[0].0, c[0].1),
+            project(m.0, m.1),
+            project(m.0, m.1 + 0.01),
+            project(m.0 + 0.01 / m.1.cos().max(0.01), m.1),
         ) {
             let unit = |a: (f64, f64)| {
                 let (dx, dy) = (a.0 - p0.0, a.1 - p0.1);

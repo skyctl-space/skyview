@@ -103,3 +103,22 @@ test('view events report the new centre after a gesture', async ({ page }) => {
   await page.mouse.move(b.x + 100, b.y + 100); await page.mouse.down(); await page.mouse.move(b.x + 160, b.y + 140, { steps: 5 }); await page.mouse.up();
   await expect(page.locator('#view')).toContainText('centre RA');
 });
+
+// Safari on a Mac says a trackpad pinch with its own gesture events, not with a Ctrl wheel: made here by hand (only Safari makes
+// them), which also shows that the page is not left to magnify itself.
+test('a Safari trackpad pinch zooms the sky and not the page', async ({ page }) => {
+  await open(page);
+  await setView(page, 60, 20, 40);
+  const b = await box(page);
+  const taken = await page.evaluate(([x, y]) => {
+    const el = document.querySelector('sky-view')!;
+    const send = (type: string, scale: number) => {
+      const e = Object.assign(new Event(type, { bubbles: true, cancelable: true }), { scale, clientX: x, clientY: y });
+      el.dispatchEvent(e);
+      return e.defaultPrevented;
+    };
+    return [send('gesturestart', 1), send('gesturechange', 1.5), send('gesturechange', 2), send('gestureend', 2)];
+  }, [b.x + b.width / 2, b.y + b.height / 2]);
+  expect(taken).toEqual([true, true, true, true]);
+  await expect.poll(() => page.evaluate(() => (document.querySelector('sky-view') as any).getView().fov_deg)).toBeCloseTo(20, 1);
+});

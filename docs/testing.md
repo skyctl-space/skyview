@@ -22,6 +22,16 @@ Measured 2026-12-16 on a laptop that was also running other work (so read them a
 
 WebKit holds one 60 Hz frame (17 ms) throughout. Chromium here has no GPU, so its numbers say how much work a frame is, not how a phone behaves; a phone's GPU is the owner's pass below. The scripted benchmark in `examples/index.html` gives the same kind of number on a real phone.
 
+**Cost of one frame on the CPU** (measured 2026-12-17, real Safari 27 on a Mac, 1900 x 1053 at device pixel ratio 2, horizon view, the render call alone, median; "with the GPU" adds a `readPixels` wait):
+
+| Scene | before | after | with the GPU, before and after |
+| --- | --- | --- | --- |
+| pan at a 90 degree field | 23 ms | 7 ms | 27 to 11 ms |
+| pan at 20 degrees | 20 ms | 7 ms | 23 to 10 ms |
+| zoom 90 to 3 degrees | 20 ms | 5 ms | 24 to 7 ms |
+
+What it was: the all-sky tiles were laid out from scratch with trigonometry per point in every frame, and `f64::hypot` in WebAssembly is a software fused multiply-add. Keep the frame path free of per-point trigonometry (the view is one rotation; tile mesh points are cached as unit vectors) and of `hypot` / `mul_add`, and look up WebGL uniform locations once.
+
 First load, same page (identical on both engines): **15.0 MB uncompressed over 18 files, about 10.2 MB gzipped** (a host that compresses; `python3 -m http.server` does not). Of that the pack is 14.1 MB (the star files 2.1 MB, the object file 0.6 MB, the sky tiles 11.7 MB: base 0.15 MB, order 6 and 7 tiles 7.3 MB, the order 8 framing-target detail 4.2 MB), the wasm 0.49 MB, the JS 0.1 MB, the font 0.34 MB. The picture needs only the manifest, the stars, the objects and `tiles-sky-0.svt` (0.15 MB, the whole-sky coarse base) to draw; the tile files after it are optional.
 
 Loading order (asserted): `manifest.json`, the star files, the object, name and line files, then `tiles-sky-0.svt` (coarse), `tiles-sky-1.svt`, `tiles-sky-2.svt` (finer), each only after the first frame; a host's own finer tiles follow the same coarse-first rule (`hips::missing`).

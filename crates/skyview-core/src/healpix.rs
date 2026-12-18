@@ -49,9 +49,12 @@ pub fn xyf2pix(order: u32, face: u32, ix: u64, iy: u64) -> u64 {
 
 /// The pixel of the point (ra, dec).
 pub fn ang2pix(order: u32, ra: f64, dec: f64) -> u64 {
+    zphi2pix(order, dec.sin(), ra)
+}
+/// `ang2pix` from the sine of the declination (the z of a unit vector).
+pub fn zphi2pix(order: u32, z: f64, ra: f64) -> u64 {
     let ns = nside(order) as f64;
     let nsi = nside(order) as i64;
-    let z = dec.sin();
     let za = z.abs();
     let tt = ra.rem_euclid(2.0 * PI) * 2.0 / PI; // 0..4
     let (face, ix, iy);
