@@ -49,3 +49,10 @@ Not in the repository, the component package or the data pack. `skyview-packer f
 ## The SkyCtl mark (`demo/brand/`)
 
 `demo/brand/skyctl-mark.svg` and `demo/brand/favicon.svg` are the SkyCtl project's own mark (the small-size variant of its telescope badge). They identify the project: the MIT licence of the code does not give a right to use the SkyCtl name or mark for another product.
+
+## Pictures of the Moon and the planets
+
+`crates/skyview-wasm/assets/bodies.webp` (44 KB) holds discs made by `tools/bodies/make-atlas.mjs` from the maps listed with their sha256 in `tools/bodies/sources.json`.
+
+- Moon: NASA's Scientific Visualization Studio, [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720) (Lunar Reconnaissance Orbiter). [NASA's Images and Media Usage Guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/): "NASA content ... generally are not subject to copyright in the United States." No endorsement by NASA is implied.
+- Mercury, Venus, Mars, Jupiter, Saturn, Uranus, Neptune: [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/): "Distributed under Attribution 4.0 International license: You may use, adapt, and share these textures for any purpose, even commercially." Changed: seen as discs and made smaller. Saturn's rings are drawn by the component, not from a picture.

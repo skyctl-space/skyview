@@ -52,7 +52,8 @@ test('a full Moon is whole; a Moon without limb_deg from the host is drawn whole
   await open(page);
   await moonAt(page, FULL);
   const f = await halves(page);
-  expect(Math.abs(f.left - f.right) / Math.max(f.left, f.right)).toBeLessThan(0.1);
+  // the Moon is a picture (maria are darker than the highlands, the two limbs differ a little); a shaded half would be far darker
+  expect(Math.abs(f.left - f.right) / Math.max(f.left, f.right)).toBeLessThan(0.5);
   // a host-supplied Moon with a phase and no bright limb: nothing to orient, so the whole disc
   await page.evaluate(() => {
     const el = document.querySelector('sky-view') as any;
@@ -61,7 +62,7 @@ test('a full Moon is whole; a Moon without limb_deg from the host is drawn whole
     el.wasm.render();
   });
   const h = await halves(page);
-  expect(Math.abs(h.left - h.right) / Math.max(h.left, h.right)).toBeLessThan(0.1);
+  expect(Math.abs(h.left - h.right) / Math.max(h.left, h.right)).toBeLessThan(0.5);
 });
 
 test('the phase follows a horizon view: a waxing crescent in the south is lit on the right, in the night theme it is red only', async ({ page }) => {

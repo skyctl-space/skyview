@@ -24,7 +24,7 @@ export interface SkySearchHit { id: number; kind: 'star' | 'object' | 'constella
 /** names are in the pack's order (primary id first); type_code is the pack's object type (docs/pack-format.md) */
 export interface SkyInfo { id: number; kind: 'star' | 'object' | 'constellation' | 'user' | 'satellite' | 'comet' | 'body'; /** bodies: 'sun', 'moon' or 'planet', and the lit fraction */ body_kind?: string; phase?: number; names: string[]; mag?: number | null; class?: number; type_code?: number; major_arcmin?: number | null; minor_arcmin?: number | null; pa_deg?: number | null; constellation?: string | null; ra_deg: number; dec_deg: number; /** satellites and comets: `sat:<NORAD>` or `comet:<designation>` */ host_id?: string; /** satellites and comets: the element epoch (ISO, UTC), its age in days at the component's time and whether it is stale (more than 14 days either way); null without a time */ epoch?: string; age_days?: number | null; stale?: boolean | null; /** satellites: NORAD number, altitude and azimuth, range (km), in sunlight, a pass a person can see (dark sky, lit satellite); null when not placed */ norad_id?: number; alt_deg?: number | null; az_deg?: number | null; range_km?: number | null; sunlit?: boolean | null; visible_pass?: boolean | null; /** comets: estimated total magnitude, distances from the Sun and the Earth in AU */ r_au?: number | null; delta_au?: number | null }
 export interface SkyPackInfo { notice: string; pack_version: string; generated: string; synthetic: boolean; stars: number; objects: number; constellations: number; sources: { id: string; name: string; spdx: string; attribution: string; url: string; non_commercial: boolean }[]; files: { path: string; role: string; bytes: number; spdx: string; synthetic: boolean }[] }
-export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | 'sun'; ra_deg: number; dec_deg: number; size_deg: number; phase?: number; limb_deg?: number }
+export interface SkyBody { id: number; name: string; kind: 'moon' | 'planet' | 'sun'; ra_deg: number; dec_deg: number; size_deg: number; phase?: number; limb_deg?: number; /** which picture, for a translated name */ image?: 'moon' | 'mercury' | 'venus' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune' }
 /** tap and long press: `id` is a star id, or 1_000_000 + body id, or null for empty sky (ra/dec are then the sky point under the finger) */
 /** What a tap or long press found: the object under the finger, or the empty sky point (then `id` and `host_id` are null). */
 export interface SkyPick { host_id: string | null; id: number | null; is_body: boolean; ra_deg: number; dec_deg: number; x: number; y: number; dist_px: number }
@@ -45,7 +45,7 @@ export interface SkyViewEventMap { 'sky-time': CustomEvent<SkyTimeChange> }
 export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
 export interface SkySurvey { id: number; order_min: number; order_max: number; tile_w: number; overlay?: boolean }
 export class SkyViewElement extends HTMLElement {
-  static wasmUrl: URL; static fontUrl: URL;
+  static wasmUrl: URL; static fontUrl: URL; /** the pictures of the Moon and the planets */ static bodiesUrl: URL;
   /** resolves when the wasm is running (needed once before parseCoord and formatCoord) */
   static coordsReady(): Promise<void>;
   /** parse a typed coordinate: 'ra' (hours or degrees, 0 to 360), 'dec' (-90 to 90, the sign of a zero is kept) or 'deg' */
