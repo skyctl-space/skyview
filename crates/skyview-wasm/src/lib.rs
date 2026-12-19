@@ -259,6 +259,17 @@ impl SkyView {
         self.dirty = true;
         Ok(())
     }
+    /// Place the camera's frame (the field rectangle) at a sky position, apart from the mount; `clear_frame` makes it follow the mount again.
+    pub fn set_frame(&mut self, ra_deg: f64, dec_deg: f64) -> Result<(), JsValue> {
+        finite("set_frame", &[ra_deg, dec_deg])?;
+        self.view.frame_at = Some((ra_deg.to_radians(), dec_deg.to_radians()));
+        self.dirty = true;
+        Ok(())
+    }
+    pub fn clear_frame(&mut self) {
+        self.view.frame_at = None;
+        self.dirty = true;
+    }
     pub fn clear_mount(&mut self) {
         self.view.mount = None;
         self.dirty = true;
@@ -957,4 +968,14 @@ pub fn eph_bodies(ms: f64, lat_deg: f64, lon_deg: f64) -> String {
 #[wasm_bindgen]
 pub fn eph_lst(ms: f64, lon_deg: f64) -> f64 {
     skyview_core::ephemeris::lst_deg(ms, lon_deg)
+}
+
+/// The time slider's maths (`skyview_core::scrub`): the offset in seconds for a track position -1..1, and the position for an offset.
+#[wasm_bindgen]
+pub fn scrub_offset(pos: f64) -> f64 {
+    skyview_core::scrub::offset_for(pos)
+}
+#[wasm_bindgen]
+pub fn scrub_position(offset_s: f64) -> f64 {
+    skyview_core::scrub::position_for(offset_s)
 }

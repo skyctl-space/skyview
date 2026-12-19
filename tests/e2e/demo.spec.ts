@@ -20,7 +20,7 @@ async function start(page: Page) {
  * loop renders anything changed, a ResizeObserver runs after the callbacks of its frame, and the next frame draws at the new size. Do not
  * wait for `needs_render() === false` here: the offline tiles stream in after the first frame and mark the picture dirty again and again,
  * for longer than any time limit on a slow software GPU. */
-const settled = (page: Page) => expect.poll(() => page.evaluate(async () => { const sv = document.querySelector('sky-view')!; const h = sv.getBoundingClientRect().height; for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); return sv.getBoundingClientRect().height === h; })).toBe(true);
+const settled = (page: Page) => expect.poll(() => page.evaluate(async () => { const sv = document.querySelector('sky-view')!; const h = sv.getBoundingClientRect().height; for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); return sv.getBoundingClientRect().height === h; }), { timeout: 30_000 }).toBe(true); // a frame can take seconds on a loaded software GPU: wait for the condition, not for a time
 const search = async (page: Page, q: string) => { await page.fill('#q', q); await page.locator('#results button').first().waitFor(); };
 
 test('the pack loads (a real sky, no synthetic label), the footer says the data licence, and the page does not scroll', async ({ page }) => {
@@ -84,7 +84,10 @@ test('tap selects: tapping at the centre of a searched object selects it', async
   await page.evaluate(() => { (document.querySelector('sky-view') as any).removeAttribute('selected'); document.getElementById('c-name')!.textContent = ''; });
   await settled(page);
   const pos = await page.evaluate(() => { const sv = document.querySelector('sky-view') as any; const r = sv.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
-  await page.mouse.click(pos.x, pos.y);
+  // The tap is given to the gesture machine with the host clock (down at 1000 ms, up at 1050 ms), the way the long-press test does: a real click is a tap only
+  // if the page handles its down and up quickly, and on a loaded machine (CI's software WebKit, tiles streaming in) the up waits behind a frame, the tap becomes
+  // a long press and selects nothing. The pointer path itself is covered by gestures.spec.ts.
+  await page.evaluate(({ x, y }) => { const sv = document.querySelector('sky-view') as any; const r = sv.getBoundingClientRect(); sv.wasm.pointer_down(77, x - r.left, y - r.top, 1000); sv.wasm.pointer_up(77, 1050); }, pos);
   await expect(page.locator('#c-name')).toHaveText('M 13');
 });
 

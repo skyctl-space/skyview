@@ -81,6 +81,58 @@ function applySite() {
 for (const b of Array.from(document.querySelectorAll<HTMLButtonElement>('[data-step]'))) b.onclick = () => sky.stepTime(Number(b.dataset.step));
 $('s-now').onclick = () => { if (sky.live) sky.setTime(sky.time ?? new Date()); else sky.now(); };
 
+// ---- the map's own controls: the Time strip (a slider around the time it opened at, Now, keys) and the Frame button ----
+// The slider is a position on a short track; the component's maths (`scrubOffset`, `scrubPosition`) turns it into seconds from the anchor, the time the
+// strip opened at (or the last time set from outside). The page only calls setTime and reads sky-time: the time itself stays the component's.
+const SV_ = window.customElements.get('sky-view') as unknown as typeof SkyViewElement;
+const tbar = $('timebar'), tslider = $<HTMLInputElement>('tb-slider'), topen = $<HTMLButtonElement>('time-open');
+let tbAnchor = Date.now(), tbOwn = false; // tbOwn: the change comes from this strip, so the strip keeps its anchor
+function offsetText(sec: number, live: boolean) {
+  if (live) return 'Live: now';
+  if (sec === 0) return 'At the time it opened';
+  const a = Math.abs(sec), d = Math.floor(a / 86400), h = Math.floor((a % 86400) / 3600), m = Math.floor((a % 3600) / 60);
+  return `${sec < 0 ? '-' : '+'}${[d ? `${d} d` : '', h ? `${h} h` : '', m || (!d && !h) ? `${m} min` : ''].filter(Boolean).join(' ')} from there`;
+}
+function showScrub(d: { time_ms: number | null; live: boolean }) {
+  if (tbOwn) { return; }
+  if (d.time_ms !== null) tbAnchor = d.time_ms; // the time was set from outside (or the clock ticks): the strip starts again from it
+  tslider.value = '0';
+  $('tb-offset').textContent = offsetText(0, d.live);
+}
+function setFromStrip(ms: number) {
+  tbOwn = true;
+  try { sky.setTime(ms); } finally { tbOwn = false; }
+  const off = (sky.time?.getTime() ?? ms) - tbAnchor;
+  tslider.value = String(Math.round(SV_.scrubPosition(off) * 1000));
+  $('tb-offset').textContent = offsetText(off / 1000, false);
+}
+sky.addEventListener('sky-time', (e) => showScrub(e.detail));
+tslider.addEventListener('input', () => { setFromStrip(tbAnchor + SV_.scrubOffset(+tslider.value / 1000) * 1000); });
+function openStrip(on: boolean) {
+  tbar.hidden = !on; topen.setAttribute('aria-expanded', String(on));
+  if (on) { showScrub({ time_ms: sky.time?.getTime() ?? Date.now(), live: sky.live }); tslider.focus(); } else topen.focus();
+}
+topen.onclick = () => openStrip(!!tbar.hidden);
+$('tb-close').onclick = () => openStrip(false);
+$('tb-now').onclick = () => { sky.now(); };
+// keys act only while the focus is inside the strip (they are listed on it)
+tbar.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const base = (sky.time ?? new Date()).getTime();
+  const step = (sec: number) => { e.preventDefault(); setFromStrip(base + sec * 1000); };
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') step(e.shiftKey ? -3600 : -60);
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowUp') step(e.shiftKey ? 3600 : 60);
+  else if (e.key === 'PageUp') step(86400);
+  else if (e.key === 'PageDown') step(-86400);
+  else if (e.key === 'n' || e.key === 'N') { e.preventDefault(); sky.now(); }
+  else if (e.key === 'Escape') { e.preventDefault(); openStrip(false); }
+});
+const frameBtn = $<HTMLButtonElement>('frame-btn');
+const showFrameState = () => frameBtn.setAttribute('aria-pressed', String(sky.frameVisible));
+frameBtn.onclick = () => sky.showFrame();
+sky.addEventListener('sky-frame', showFrameState);
+void sky.ready.then(showFrameState);
+
 // ---- the info card ----
 function nameOf(i: SkyInfo) { return i.names.find((n) => n.startsWith('M ')) ?? i.names[0] ?? ''; }
 // the pack's star ids: a Hipparcos number below 200,000, a Tycho-2 star from 600,000 (ids of synthetic stars: 200,000 and up)

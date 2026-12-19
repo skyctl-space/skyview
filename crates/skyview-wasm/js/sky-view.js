@@ -1,6 +1,6 @@
 // <sky-view>: the framework-agnostic web wrapper around the wasm SkyView. State in through attributes and properties,
 // events out as DOM CustomEvents, an accessible list of labelled objects in the shadow DOM, theme from JSON or CSS custom properties.
-import init, { SkyView, coord_parse, coord_format, eph_bodies, eph_lst } from './skyview_wasm.js';
+import init, { SkyView, coord_parse, coord_format, eph_bodies, eph_lst, scrub_offset, scrub_position } from './skyview_wasm.js';
 
 const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint', user_object: '--sky-user-object', list_marker: '--sky-list-marker', list_next: '--sky-list-next', list_path: '--sky-list-path', pick: '--sky-pick', satellite: '--sky-satellite', comet: '--sky-comet' };
 const TEMPLATE = document.createElement('template');
@@ -29,7 +29,7 @@ export class SkyViewElement extends HTMLElement {
   static fontUrl = new URL('./DejaVuSansMono.ttf', import.meta.url);
   /** the pictures of the Moon and the planets; without the file they are plain discs */
   static bodiesUrl = new URL('./bodies.webp', import.meta.url);
-  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'mount-draggable', 'cardinals', 'time', 'live', 'place'];
+  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'mount-draggable', 'frame', 'frame-draggable', 'cardinals', 'time', 'live', 'place'];
 
   /** the data-source interface: (path) => Promise<ArrayBuffer | Uint8Array>; the default fetches next to `pack-base`. The component never talks to the internet by itself. */
   dataSource = null;
@@ -37,7 +37,7 @@ export class SkyViewElement extends HTMLElement {
   packInfo = null;
   #bodyPictures = null; #bodyTint = '';
   #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null;
-  #pendingLayers = null; #moonNames = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
+  #pendingLayers = null; #moonNames = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #dragFrame = null; #fovRect = [1.0, 0.6]; #frame = null; #mount = null; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
   /** Typed coordinates, the same maths as the component's: `await SkyViewElement.coordsReady()` once, then `parseCoord('ra' | 'ra_deg' | 'ra_hours' | 'dec' | 'deg', text)` gives (a bare number up to 24 for `'ra'` is `{ok: false, error: 'ambiguous_unit'}`: say `'ra_hours'` or `'ra_deg'`) `{ok, deg}` or `{ok: false, error, message}` and `formatCoord(kind, deg, decimals)` a string. */
@@ -49,6 +49,9 @@ export class SkyViewElement extends HTMLElement {
   static bodiesAt(time, place = null) { const p = place && Number.isFinite(place.lat_deg) && Number.isFinite(place.lon_deg) ? place : null; return JSON.parse(eph_bodies(toMs(time), p ? p.lat_deg : NaN, p ? p.lon_deg : 0)); }
   /** The apparent local sidereal time in degrees for a time and an east longitude in degrees (`coordsReady()` first). */
   static siderealDeg(time, lonEastDeg) { return eph_lst(toMs(time), +lonEastDeg); }
+  /** The time slider's maths (`coordsReady()` first): `scrubOffset(pos)` is the offset in seconds (negative is the past) for a track position from -1 to 1, and `scrubPosition(seconds)` the position for an offset. The track reaches 3 days each side; the middle is fine (a minute), the ends coarse (an hour). */
+  static scrubOffset(pos) { return scrub_offset(+pos); }
+  static scrubPosition(offsetSeconds) { return scrub_position(+offsetSeconds); }
 
   /** resolves when the wasm is running; tests and hosts await it */
   ready = new Promise((r) => { this._ready = r; });
@@ -73,14 +76,24 @@ export class SkyViewElement extends HTMLElement {
       this.setPointerCapture(e.pointerId);
       const [x, y] = o(e), c = this.hasAttribute('mount-draggable') ? this.getState().crosshair : null;
       if (c && Math.hypot(c[0] - x, c[1] - y) <= 28) { this.#dragMount = e.pointerId; return; }
+      if (this.hasAttribute('frame-draggable') && this.#frameHit(x, y)) {
+        const [ra, dec] = JSON.parse(this.#sv.unproject(x, y)), at = this.frameCentre;
+        this.#dragFrame = { id: e.pointerId, ra, dec, from: at }; return;
+      }
       this.#sv.pointer_down(e.pointerId, x, y, performance.now());
     });
     this.addEventListener('pointermove', (e) => {
-      if (this.#dragMount === e.pointerId) { const [ra, dec] = JSON.parse(this.#sv.unproject(...o(e))); this.#sv.set_mount(ra, dec); this.dispatchEvent(new CustomEvent('sky-mount', { detail: { ra_deg: ra, dec_deg: dec } })); return; }
+      if (this.#dragFrame?.id === e.pointerId) {
+        // the frame keeps the place the finger took it by: it moves by what the finger moved on the sky, not to the finger
+        const d = this.#dragFrame, [ra, dec] = JSON.parse(this.#sv.unproject(...o(e)));
+        let dra = ra - d.ra; if (dra > 180) dra -= 360; else if (dra < -180) dra += 360;
+        this.#placeFrame((d.from.ra_deg + dra + 360) % 360, Math.max(-90, Math.min(90, d.from.dec_deg + dec - d.dec)), 'drag'); return;
+      }
+      if (this.#dragMount === e.pointerId) { const [ra, dec] = JSON.parse(this.#sv.unproject(...o(e))); this.#mount = [ra, dec]; this.#sv.set_mount(ra, dec); this.dispatchEvent(new CustomEvent('sky-mount', { detail: { ra_deg: ra, dec_deg: dec } })); return; }
       this.#sv.pointer_move(e.pointerId, ...o(e));
     });
-    const up = (e) => { held.delete(e.pointerId); if (this.#dragMount === e.pointerId) { this.#dragMount = -1; return; } this.#sv.pointer_up(e.pointerId, performance.now()); };
-    this.addEventListener('pointerup', up); this.addEventListener('pointercancel', (e) => { held.clear(); this.#sv.pointer_cancel(); });
+    const up = (e) => { held.delete(e.pointerId); if (this.#dragMount === e.pointerId) { this.#dragMount = -1; return; } if (this.#dragFrame?.id === e.pointerId) { this.#dragFrame = null; return; } this.#sv.pointer_up(e.pointerId, performance.now()); };
+    this.addEventListener('pointerup', up); this.addEventListener('pointercancel', (e) => { held.clear(); this.#dragFrame = null; this.#sv.pointer_cancel(); });
     // Safari on a Mac says a trackpad pinch with its own gesture events (other browsers send a wheel event with Ctrl): without
     // this the pinch magnified the whole page instead of the sky. `scale` is the pinch since it began.
     let pinched = 1;
@@ -279,8 +292,9 @@ export class SkyViewElement extends HTMLElement {
     if (name === 'ra' || name === 'dec' || name === 'fov') warn(() => this.#setViewFromAttrs());
     else if (name === 'layers') sv.set_layers(v ?? '{}');
     else if (name === 'cardinals' && v) sv.set_cardinals(v.trim().startsWith('[') ? v : JSON.stringify(v.split(',').map((x) => x.trim())));
-    else if (name === 'fov-rect') warn(() => { const [w, h, r] = n(v); sv.set_fov_rect(w, h, r ?? 0); });
-    else if (name === 'mount') { if (v) warn(() => { const [a, d] = n(v); sv.set_mount(a, d); }); else sv.clear_mount(); }
+    else if (name === 'fov-rect') warn(() => { const [w, h, r] = n(v); sv.set_fov_rect(w, h, r ?? 0); this.#fovRect = [w, h]; });
+    else if (name === 'mount') { if (v) warn(() => { const [a, d] = n(v); sv.set_mount(a, d); this.#mount = [a, d]; }); else { sv.clear_mount(); this.#mount = null; } }
+    else if (name === 'frame') { if (v) warn(() => { const [a, d] = n(v); this.setFrame(a, d); }); else this.clearFrame(); }
     else if (name === 'selected') sv.set_selected(v === null ? -1 : +v);
     else if (name === 'pack-base' && v) this.#loadPack(v);
     else if (name === 'pack' && v) fetch(v).then((r) => r.arrayBuffer()).then((b) => sv.load_pack(new Uint8Array(b)));
@@ -378,6 +392,35 @@ export class SkyViewElement extends HTMLElement {
   precess(raDeg, decDeg, toDate = true) { return this.#sv ? JSON.parse(this.#sv.precess(raDeg, decDeg, toDate)) : null; }
   setViewAltAz(altDeg, azDeg, fovDeg) { this.#sv.set_view_altaz(altDeg, azDeg, fovDeg); }
   setSite(latDeg, lstDeg) { if (!Number.isFinite(latDeg) || !Number.isFinite(lstDeg)) throw new RangeError('setSite: numbers must be finite'); this.#sv?.set_site(latDeg, lstDeg); this.#place = null; this.#site = [latDeg, lstDeg]; this.#syncMoving(); }
+
+  // ---- the camera's frame (docs/api.md): the field rectangle (`fov-rect`), where it sits, and whether it is drawn ----
+  /** Where the frame sits, `{ra_deg, dec_deg}` (J2000): its own place if one was set or dragged, else the mount's, else null. */
+  get frameCentre() { const f = this.#frame ?? this.#mount; return f ? { ra_deg: f[0], dec_deg: f[1] } : null; }
+  /** Whether the frame is drawn (the `fov` layer). Assigning is `showFrame(on)`. */
+  get frameVisible() { return !!this.layers.fov; }
+  set frameVisible(on) { this.showFrame(on); }
+  /** Draw or hide the frame; turning it on with nothing to anchor it to (no mount, no place set) puts it in the middle of the view. Fires `sky-frame`. */
+  showFrame(on = !this.frameVisible) {
+    on = !!on; this.layers = { fov: on };
+    if (on && !this.frameCentre && this.#sv) { const v = this.getView(); this.#frame = [v.ra_deg, v.dec_deg]; this.#sv.set_frame(v.ra_deg, v.dec_deg); }
+    this.#emitFrame('api');
+  }
+  /** Put the frame at a place on the sky (degrees, J2000), apart from the mount, and draw it. Fires `sky-frame`. */
+  setFrame(raDeg, decDeg) { this.#placeFrame(raDeg, decDeg, 'api'); this.layers = { fov: true }; }
+  /** The frame follows the mount again (hidden if there is no mount). Fires `sky-frame`. */
+  clearFrame() { this.#frame = null; this.#sv?.clear_frame(); this.#emitFrame('api'); }
+  #placeFrame(ra, dec, source) { if (![ra, dec].every(Number.isFinite)) throw new RangeError('setFrame takes finite numbers'); this.#sv.set_frame(ra, dec); this.#frame = [ra, dec]; this.#emitFrame(source); }
+  #emitFrame(source) { const c = this.frameCentre; this.dispatchEvent(new CustomEvent('sky-frame', { detail: { visible: this.frameVisible, ra_deg: c ? c.ra_deg : null, dec_deg: c ? c.dec_deg : null, source } })); }
+  /** is the point (css px) inside the drawn frame: a test on the sky (the inscribed circle of the rectangle, whatever its rotation), with no draw list built on a touch */
+  #frameHit(x, y) {
+    const c = this.frameCentre, r = this.#fovRect; if (!c || !r || !this.frameVisible) return false;
+    const half = Math.min(r[0], r[1]) / 2;
+    // a frame that covers most of the screen would take every drag from the map: then the map pans and the frame is placed with `setFrame`
+    if (half * 2 > 0.6 * this.#sv.fov_deg()) return false;
+    const [ra, dec] = JSON.parse(this.#sv.unproject(x, y)), d = Math.PI / 180;
+    const cosd = Math.sin(dec * d) * Math.sin(c.dec_deg * d) + Math.cos(dec * d) * Math.cos(c.dec_deg * d) * Math.cos((ra - c.ra_deg) * d);
+    return Math.acos(Math.max(-1, Math.min(1, cosd))) / d <= half;
+  }
 
   // ---- time (docs/api.md, ADR 0018): the component keeps a time only when the host sets one (or asks for the clock) ----
   #timeMs = null; #live = false; #liveTimer = 0; #place = null; #hostBodies = false; #computed = [];

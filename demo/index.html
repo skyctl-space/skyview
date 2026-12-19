@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="demo.css">
 </head>
 <body data-theme="dark">
-<sky-view id="sky" theme="default" ra="83.8" dec="-5.4" fov="30" mount="83.8,-5.4" mount-draggable fov-rect="1.6,1.2,0" list-label="Objects on the map"></sky-view>
+<sky-view id="sky" theme="default" ra="83.8" dec="-5.4" fov="30" mount="83.8,-5.4" mount-draggable frame-draggable fov-rect="1.6,1.2,0" list-label="Objects on the map"></sky-view>
 
 <header class="top">
   <div class="searchrow">
@@ -23,7 +23,20 @@
   <button id="layers-open" type="button" aria-controls="panel-layers" aria-expanded="false" data-testid="layers-open">Layers</button>
   </div>
   <p id="notice" class="chip warn" role="status" hidden></p>
-  <p id="time-chip" class="chip" role="status" data-testid="time-chip"></p>
+  <div class="maprow">
+    <p id="time-chip" class="chip" role="status" data-testid="time-chip"></p>
+    <button id="time-open" type="button" class="mapbtn" aria-expanded="false" aria-controls="timebar" data-testid="time-open">Time</button>
+    <button id="frame-btn" type="button" class="mapbtn" aria-pressed="true" data-testid="frame-btn">Frame</button>
+  </div>
+  <div id="timebar" class="timebar" role="group" aria-label="Time" data-testid="timebar" hidden>
+    <div class="tbrow">
+      <button id="tb-now" type="button" class="nowbtn" data-testid="tb-now">Now</button>
+      <input id="tb-slider" type="range" min="-1000" max="1000" step="1" value="0" aria-label="Time before and after the time shown when this opened" data-testid="tb-slider">
+      <button id="tb-close" type="button" data-testid="tb-close">Done</button>
+    </div>
+    <p id="tb-offset" class="tbread mono" data-testid="tb-offset" aria-live="off"></p>
+    <p class="tbkeys muted" data-testid="tb-keys">Keys: &larr; &rarr; 1 min &middot; Shift &larr; &rarr; 1 hour &middot; PgUp PgDn 1 day &middot; N now &middot; Esc close</p>
+  </div>
 </header>
 
 <nav class="tabs" aria-label="Panels">

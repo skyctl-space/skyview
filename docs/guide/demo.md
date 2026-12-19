@@ -6,6 +6,8 @@ The demo is a small plain TypeScript page (`demo/`) over the `<sky-view>` elemen
 
 - **Search** (top): `M13`, `NGC 224`, `Vega`, `Orion`. Enter or a tap centres the object and opens its card.
 - **Tap** an object or star: the card shows its names, kind, magnitude, size, constellation and J2000 position, its altitude now (from the Site tab) and a curve of the next 12 hours. **Search on AstroBin** is a plain link that opens AstroBin's search for the object in a new tab; the demo calls no API and sends nothing; it is greyed with its reason while the browser is offline.
+- **Time** (the button under the search row, over the map): opens a strip with a slider that moves the time up to 3 days back or forward from the time it opened at, a **Now** button that returns to the present and follows the clock, and **Done**. The keys are listed on the strip and act only while it has the focus: arrows 1 minute, Shift and arrows 1 hour, PgUp and PgDn 1 day, N now, Esc closes.
+- **Frame** (next to Time): shows or hides the camera's field rectangle. Drag inside the rectangle to place it apart from the mount crosshair.
 - **Field**: a presets list (sensor and focal length), width, height and a rotation slider for the rectangle that follows the mount crosshair.
 - **Mount**: drag the crosshair on the map; **Go to here** shows the RA and Dec a host would send to its mount (nothing is sent).
 - **Site**: latitude, longitude and a UTC time (an example place, not a real one); the horizon, the altitude and the local sidereal time follow.
