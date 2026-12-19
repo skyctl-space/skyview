@@ -26,6 +26,8 @@ pub struct SkyView {
     pick_mode: bool,
     /// the Julian date for the of-date coordinates; 0 = the page clock
     jd: f64,
+    /// The site (lat, lst in radians) of the last set_site that asked for a frame: a host that sends its clock every second only redraws when the horizon moved.
+    site_drawn: Option<(f64, f64)>,
     /// tiles that are fading in: the page time (ms) each became ready at (-1: not stamped yet)
     tile_born: HashMap<TileKey, f64>,
 }
@@ -78,6 +80,7 @@ impl SkyView {
             reader: PackReader::new(),
             pick_mode: false,
             jd: 0.0,
+            site_drawn: None,
             tile_born: HashMap::new(),
         })
     }
@@ -435,7 +438,20 @@ impl SkyView {
         self.scene.lat = lat_deg.clamp(-90.0, 90.0).to_radians();
         self.scene.lst = lst_deg.to_radians().rem_euclid(std::f64::consts::TAU);
         self.view.set_site(self.scene.lat, self.scene.lst);
-        self.dirty = true;
+        // sidereal time moves 0.004 degree a second: below 0.01 degree (a fraction of a pixel) nothing is drawn again
+        const EPS: f64 = 0.01 * std::f64::consts::PI / 180.0;
+        let (lat, lst) = (self.scene.lat, self.scene.lst);
+        let moved = match self.site_drawn {
+            None => true,
+            Some((la, ls)) => {
+                let d = (lst - ls).abs();
+                (lat - la).abs() > EPS || d.min(std::f64::consts::TAU - d) > EPS
+            }
+        };
+        if moved {
+            self.site_drawn = Some((lat, lst));
+            self.dirty = true;
+        }
         Ok(())
     }
     /// Search by name or identifier: JSON `[{id, kind, matched, label, ra_deg, dec_deg}]`.
