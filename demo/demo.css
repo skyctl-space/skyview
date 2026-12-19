@@ -169,6 +169,8 @@ input[type=range]:disabled { opacity:.45; cursor:default; }
 }
 
 /* ---- the map's own controls: the Time strip and the Frame button, over the sky under the search row ---- */
+.top > .maprow { pointer-events:none; }
+.maprow > .mapbtn { pointer-events:auto; }
 .maprow { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:8px; }
 .maprow > .chip { margin:0; pointer-events:none; }
 .mapbtn { min-width:56px; padding:6px 14px; background:var(--glass); box-shadow:var(--shadow); }
