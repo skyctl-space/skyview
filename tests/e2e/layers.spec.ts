@@ -206,3 +206,17 @@ test('milky_way is deprecated and is allsky under another name: both read and wr
   expect(await both()).toEqual([true, true]);
   expect(await page.evaluate(() => (document.querySelector('sky-view') as any).layerDefs.find((d: any) => d.id === 'milky_way').deprecated)).toBe(true);
 });
+
+test('star density: star_offset shifts the automatic limit, 0 by default', async ({ page }) => {
+  await start(page);
+  expect((await layers(page)).star_offset).toBe(0);
+  const n = async () => ((await drawn(page)).stars as unknown[]).length;
+  const standard = await n();
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { star_offset: -1 }; });
+  await expect.poll(async () => (await layers(page)).star_offset).toBe(-1);
+  await expect.poll(n).toBeLessThan(standard);
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { star_offset: 1 }; });
+  await expect.poll(n).toBeGreaterThan(standard);
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { star_offset: 99 }; });
+  await expect.poll(async () => (await layers(page)).star_offset).toBe(3);
+});

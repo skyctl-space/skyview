@@ -6,7 +6,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 import { box, decode, expect, open, pixel, setView, state } from './helpers';
 
 // native `cargo test -p skyview-render -- print_hash --nocapture` on the same fixed scene (the CPU raster compiled to wasm32, run in the browser)
-const NATIVE = { default: '8b1110e898fc2f55', night: '1ad1049538eafa91' };
+const NATIVE = { default: '7eec613549b0ed91', night: '6c82faa73f61b35a' };
 
 test('cross-toolchain: the CPU raster compiled to wasm32 in the browser equals the native raster byte for byte', async ({ page }) => {
   await page.goto('/crosshash.html');

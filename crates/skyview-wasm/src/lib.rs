@@ -40,6 +40,19 @@ fn finite(what: &str, v: &[f64]) -> Result<(), JsValue> {
     limits::check_finite(what, v).map_err(|e| JsValue::from_str(&e))
 }
 /// The byte cap of the small JSON inputs, checked before anything is parsed.
+/// The `star_offset` of a layers object: a finite number, clamped to the range the core allows (null, absent or anything else: none).
+fn star_offset_of(json: &str) -> Option<f64> {
+    let o = serde_json::from_str::<serde_json::Value>(json)
+        .ok()?
+        .get("star_offset")?
+        .as_f64()?;
+    o.is_finite().then(|| {
+        o.clamp(
+            -skyview_core::STAR_OFFSET_RANGE,
+            skyview_core::STAR_OFFSET_RANGE,
+        )
+    })
+}
 fn small_json(what: &str, json: &str) -> Result<(), JsValue> {
     limits::check_len(what, json, limits::MAX_SMALL_JSON).map_err(|e| JsValue::from_str(&e))
 }
@@ -114,13 +127,14 @@ impl SkyView {
         Ok(())
     }
     /// Layers (docs/layers.md): `{"id": bool, ...}` on top of the DEFAULTS (an absent id is its default); unknown ids are ignored.
-    /// `mag_limit` is the one level in it: a number, or null / absent for automatic.
+    /// `mag_limit` is a level in it: a number, or null / absent for automatic; `star_offset` shifts the automatic limit (absent: 0).
     pub fn set_layers(&mut self, json: &str) -> Result<(), JsValue> {
         small_json("layers", json)?;
         self.view.layers = Layers::from_json(json).map_err(|e| JsValue::from_str(&e))?;
         self.view.mag_limit = serde_json::from_str::<serde_json::Value>(json)
             .ok()
             .and_then(|v| v.get("mag_limit").and_then(|m| m.as_f64()));
+        self.view.star_offset = star_offset_of(json).unwrap_or(0.0);
         self.refresh_moving();
         Ok(())
     }
@@ -137,17 +151,25 @@ impl SkyView {
         {
             self.view.mag_limit = m.as_f64();
         }
+        if let Some(o) = star_offset_of(json) {
+            self.view.star_offset = o;
+        }
         self.refresh_moving();
         Ok(())
     }
-    /// The whole layer state as JSON: every layer id with its boolean, and `mag_limit` (a number or null for automatic).
+    /// The whole layer state as JSON: every layer id with its boolean, `mag_limit` (a number or null for automatic) and `star_offset`
+    /// (the star density as a shift of the automatic limit in magnitudes, 0 standard).
     pub fn layers_json(&self) -> String {
         let l = self.view.layers.to_json();
         let m = self
             .view
             .mag_limit
             .map_or("null".to_string(), |m| m.to_string());
-        format!("{},\"mag_limit\":{m}}}", &l[..l.len() - 1])
+        format!(
+            "{},\"mag_limit\":{m},\"star_offset\":{}}}",
+            &l[..l.len() - 1],
+            self.view.star_offset
+        )
     }
     /// The layer catalogue: JSON `[{id, default, group, later, deprecated, doc}]` in display order.
     pub fn layer_defs_json(&self) -> String {
