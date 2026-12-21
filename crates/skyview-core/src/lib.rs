@@ -330,6 +330,9 @@ pub struct View {
     pub fov_h_deg: f64,
     pub fov_rot_deg: f64,
     pub mag_limit: Option<f64>,
+    /// the host's star density as a shift of the automatic limiting magnitude, in magnitudes (0 = standard, negative = fewer stars,
+    /// positive = more); ignored while `mag_limit` is a number
+    pub star_offset: f64,
     pub layers: Layers,
     /// the landscape controls and the panorama the host has loaded
     pub landscape: landscape::LandscapeParams,
@@ -360,6 +363,7 @@ impl View {
             fov_h_deg: 0.6,
             fov_rot_deg: 0.0,
             mag_limit: None,
+            star_offset: 0.0,
             layers: Layers::default(),
             landscape: landscape::LandscapeParams::default(),
             mount: Some((1.0, 0.3)),
@@ -380,7 +384,15 @@ impl View {
     }
     pub fn effective_mag_limit(&self) -> f64 {
         self.mag_limit
-            .unwrap_or_else(|| (6.5 + 2.0 * (60.0 / self.fov_deg()).log2()).clamp(3.0, 8.5))
+            .unwrap_or_else(|| auto_mag_limit(self.fov_deg(), self.star_offset))
+    }
+    /// Named stars are labelled only this much brighter than the limit when the limit is automatic (a wide field would
+    /// otherwise carry a name on every star it draws); a host's own `mag_limit` labels every named star it draws.
+    pub fn label_mag_limit(&self) -> f64 {
+        match self.mag_limit {
+            Some(_) => f64::INFINITY,
+            None => self.effective_mag_limit() - LABEL_MARGIN_MAG,
+        }
     }
     /// East is to the left, as on a sky chart.
     pub fn project(&self, ra: f64, dec: f64) -> Option<(f64, f64)> {
@@ -827,6 +839,51 @@ pub struct MarkDraw {
     pub pts: Vec<[f64; 2]>,
 }
 
+/// Faintest star drawn, by field width: (field in degrees, magnitude) anchors of the automatic limit, from the widest field
+/// to the narrowest. Between two anchors the limit is interpolated in the logarithm of the field with a smoothstep, so it is
+/// continuous, has no kinks at the anchors and never falls as the field narrows. Chosen from star counts of the real pack
+/// (docs/layers.md): about 250 stars at 170 degrees, 450 at 90, 700 at 45, then 700 to 1300 down to 5 degrees where the field is
+/// small enough for the faint ones, and the catalogue's depth (about 11) from 1 degree.
+pub const STAR_LIMIT_ANCHORS: [(f64, f64); 8] = [
+    (170.0, 4.3),
+    (90.0, 4.9),
+    (45.0, 5.7),
+    (20.0, 6.6),
+    (10.0, 7.8),
+    (5.0, 9.0),
+    (2.0, 10.8),
+    (1.0, 12.0),
+];
+/// A named star is labelled when it is at least this many magnitudes brighter than the (automatic) limit.
+pub const LABEL_MARGIN_MAG: f64 = 1.2;
+/// The widest and narrowest shift a host's `star_offset` can make, in magnitudes.
+pub const STAR_OFFSET_RANGE: f64 = 3.0;
+
+/// The automatic limiting magnitude for a field of `fov_deg` degrees, shifted by `offset` magnitudes (the host's star density:
+/// about -1 for fewer stars, +1 for more).
+pub fn auto_mag_limit(fov_deg: f64, offset: f64) -> f64 {
+    let a = &STAR_LIMIT_ANCHORS;
+    let f = if fov_deg.is_finite() { fov_deg } else { a[0].0 };
+    let off = if offset.is_finite() {
+        offset.clamp(-STAR_OFFSET_RANGE, STAR_OFFSET_RANGE)
+    } else {
+        0.0
+    };
+    let base = if f >= a[0].0 {
+        a[0].1
+    } else if f <= a[a.len() - 1].0 {
+        a[a.len() - 1].1
+    } else {
+        let i = (0..a.len() - 1)
+            .find(|&i| f <= a[i].0 && f > a[i + 1].0)
+            .unwrap_or(0);
+        let ((f0, m0), (f1, m1)) = (a[i], a[i + 1]);
+        let t = ((f0.ln() - f.ln()) / (f0.ln() - f1.ln())).clamp(0.0, 1.0);
+        m0 + (m1 - m0) * (t * t * (3.0 - 2.0 * t))
+    };
+    (base + off).clamp(1.0, 14.0)
+}
+
 /// Text measurement: (text, font px) -> width px. The browser passes `measureText`, the CPU raster passes the font's metrics.
 pub type TextWidth<'a> = &'a dyn Fn(&str, f64) -> f64;
 
@@ -894,11 +951,10 @@ pub fn build_draw_list(
     let font_px = theme.font_px * dens;
     let mut pos: Vec<Option<(f64, f64)>> = vec![None; scene.len()];
     if view.layers.stars {
-        for i in (0..scene.len()).rev() {
-            if scene.mag[i] > lim {
-                dl.culled += 1;
-                continue;
-            }
+        // the scene is sorted brightest first: the stars fainter than the limit are one cut off the end, not a test per star
+        let n = scene.mag.partition_point(|&m| m <= lim);
+        dl.culled += scene.len() - n;
+        for i in (0..n).rev() {
             match view.project_vec(&rot, &scene.unit[i]) {
                 Some((x, y))
                     if x >= -margin
@@ -1353,7 +1409,11 @@ pub fn build_draw_list(
             ));
         }
         cands.append(&mut moving_cands);
+        let label_lim = view.label_mag_limit();
         for &i in scene.label_stars.iter().filter(|_| view.layers.star_labels) {
+            if scene.mag[i] > label_lim {
+                continue;
+            }
             if let (Some((x, y)), Some(n)) = (pos[i], &scene.names[i]) {
                 cands.push((
                     scene.ids[i],
