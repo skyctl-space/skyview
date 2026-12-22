@@ -58,6 +58,10 @@ export class SkyViewElement extends HTMLElement {
   /** the apparent local sidereal time in degrees; after `coordsReady()` */
   static siderealDeg(time: SkyTimeInput, lonEastDeg: number): number;
   readonly ready: Promise<SkyViewElement>;
+  /** Slow-device knobs, all optional attributes (docs/integration.md, "Slow devices"); without them every animation frame ticks and draws, as before:
+   *  `max-fps` caps the draws a second while the view moves; `gesture-fps` caps them while a finger, the mouse button or the wheel is on the map (default: `max-fps`);
+   *  `idle-fps` caps how often an idle map looks for a change (a change made by the host then shows within one beat); `pixel-ratio` caps the render resolution
+   *  (the device pixel ratio, itself capped at 3, is never raised by it). A value that is not a number above 0 means no cap. They have no property: set the attribute. */
   /** a built-in name, a theme object, or set the attribute theme="css" to read --sky-* custom properties */
   theme: string | SkyTheme;
   refreshCssTheme(): void;

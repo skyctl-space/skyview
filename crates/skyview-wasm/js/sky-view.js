@@ -31,7 +31,7 @@ export class SkyViewElement extends HTMLElement {
   static fontUrl = new URL('./DejaVuSansMono.ttf', import.meta.url);
   /** the pictures of the Moon and the planets; without the file they are plain discs */
   static bodiesUrl = new URL('./bodies.webp', import.meta.url);
-  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'pack-deep', 'mount-draggable', 'frame', 'frame-draggable', 'cardinals', 'time', 'live', 'place'];
+  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'pack-deep', 'mount-draggable', 'frame', 'frame-draggable', 'cardinals', 'time', 'live', 'place', 'max-fps', 'idle-fps', 'gesture-fps', 'pixel-ratio'];
 
   /** the data-source interface: (path) => Promise<ArrayBuffer | Uint8Array>; the default fetches next to `pack-base`. The component never talks to the internet by itself. */
   dataSource = null;
@@ -77,6 +77,7 @@ export class SkyViewElement extends HTMLElement {
     const o = (e) => { const r = this.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     // the fingers (or the mouse button) on the map: while there are some, pointer events do the pinch
     const held = new Set();
+    let wheelAt = -1e9;   // the last wheel (ms)
     this.addEventListener('pointerdown', (e) => {
       if (e.target !== this) return;
       held.add(e.pointerId);
@@ -112,7 +113,7 @@ export class SkyViewElement extends HTMLElement {
       if (held.size === 0 && by > 0 && Number.isFinite(by)) this.#sv.wheel(-Math.log(by) / 0.0015, ...o(e));
     });
     this.addEventListener('gestureend', (e) => e.preventDefault());
-    this.addEventListener('wheel', (e) => { e.preventDefault(); this.#sv.wheel(e.deltaY, ...o(e)); }, { passive: false });
+    this.addEventListener('wheel', (e) => { e.preventDefault(); wheelAt = performance.now(); this.#sv.wheel(e.deltaY, ...o(e)); }, { passive: false });
     for (const a of SkyViewElement.observedAttributes) if (this.hasAttribute(a)) this.attributeChangedCallback(a, null, this.getAttribute(a));
     if (this.#hostBodies) { try { this.#sv.set_bodies(JSON.stringify(this.#bodies)); } catch (e) { this.#bodies = []; this.#hostBodies = false; console.warn('<sky-view> bodies dropped:', e?.message ?? e); } }
     for (const a of this.#looks.values()) this.#sv.set_survey_look(...a);
@@ -134,11 +135,21 @@ export class SkyViewElement extends HTMLElement {
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
     // The frame loop never stops because of one bad frame: an exception is caught, reported once per kind as a `sky-error` event
     // (detail.message) and the next frame is scheduled all the same (security review F3: one object name used to freeze the map).
+    // The host's knobs for a slow device (all optional; without them every beat ticks and draws, as before): `max-fps` caps the beats
+    // that draw while the view moves, `gesture-fps` caps them while a finger, the mouse or the wheel is on the map (it falls back to
+    // `max-fps`), `idle-fps` caps the beats that only look whether anything changed once nothing has been drawn for a beat.
+    let last = -1e9, lastDrew = true;
     const loop = (t) => {
       if (!this.isConnected) return;
       try {
-        this.#sv.tick(t);
-        if (this.#sv.needs_render()) { this.#sv.render(); this.#syncList(); }
+        const gesturing = held.size > 0 || t - wheelAt < 200;
+        const fps = gesturing ? (this.#fps.gesture || this.#fps.max) : lastDrew ? this.#fps.max : this.#fps.idle;
+        if (!fps || t - last >= 1000 / fps - 4) {
+          last = t;
+          this.#sv.tick(t);
+          lastDrew = this.#sv.needs_render();
+          if (lastDrew) { this.#sv.render(); this.#syncList(); }
+        }
         this.#serveTiles();
       } catch (err) {
         const message = String(err?.message ?? err);
@@ -182,7 +193,9 @@ export class SkyViewElement extends HTMLElement {
   }
   disconnectedCallback() { cancelAnimationFrame(this.#raf); clearInterval(this.#liveTimer); this.#liveTimer = 0; }
 
-  #resize() { const r = this.getBoundingClientRect(); if (this.#sv && r.width > 0) this.#sv.resize(Math.round(r.width), Math.round(r.height), Math.min(window.devicePixelRatio || 1, 3)); }
+  /** the host's knobs: frames a second (0: no cap) and the pixel ratio cap (0: none beyond 3) */
+  #fps = { max: 0, idle: 0, gesture: 0 }; #pixelRatio = 0;
+  #resize() { const r = this.getBoundingClientRect(); if (this.#sv && r.width > 0) this.#sv.resize(Math.round(r.width), Math.round(r.height), Math.min(window.devicePixelRatio || 1, 3, this.#pixelRatio || 3)); }
   #onEvent(d) {
     const type = d.type; delete d.type;
     // dispatched after the wasm call has returned: a listener may call back into the element (info, search, setView) and the
@@ -293,6 +306,8 @@ export class SkyViewElement extends HTMLElement {
     else if (name === 'time') { if (v === null || v === '') this.clearTime(); else { try { this.setTime(v); } catch (e) { this.dispatchEvent(new CustomEvent('sky-error', { detail: { message: String(e.message) } })); } } }
     else if (name === 'live') { if (v !== null) this.now(); else this.#setLive(false); }
     else if (name === 'place') { if (v) { const [la, lo] = n(v); this.setPlace(la, lo); } else this.setPlace(null); }
+    if (name === 'max-fps' || name === 'idle-fps' || name === 'gesture-fps') { const x = Number(v); this.#fps[name.slice(0, -4)] = v !== null && Number.isFinite(x) && x > 0 ? x : 0; }
+    else if (name === 'pixel-ratio') { const x = Number(v); this.#pixelRatio = v !== null && Number.isFinite(x) && x > 0 ? x : 0; this.#resize(); }
     if (!sv) return;
     // a number attribute that is not a number (mount="1,") is an error from the component and changes nothing: warn, never throw
     const warn = (f) => { try { f(); } catch (e) { console.warn(`<sky-view> ${name}="${v}":`, e?.message ?? e); } };
