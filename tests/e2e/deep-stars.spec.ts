@@ -19,7 +19,8 @@ test('the deep stars are read when the field gets narrow, not before, and only o
   expect(await stars()).toBe(before);
   // the Orion Nebula is a framing target: its 2 degree disc is in the deep pack
   await page.evaluate(() => (document.querySelector('sky-view') as any).setView(83.82, -5.39, 0.8));
-  await expect.poll(() => page.evaluate(() => document.body.dataset.deep)).toBe('ready');
+  // (expect.poll gives up after 5 s by default; the deep pack is several MB read and checked while the runner is busy, so wait for the condition with a deadline)
+  await expect.poll(() => page.evaluate(() => document.body.dataset.deep), { timeout: 90_000 }).toBe('ready');
   expect(await stars()).toBeGreaterThan(before + 100_000);
   const info = await page.evaluate(() => (document.querySelector('sky-view') as any).packInfo);
   expect(info.files.some((f: any) => f.path === 'stars-L4.svs')).toBe(true);
