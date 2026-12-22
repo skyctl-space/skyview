@@ -497,10 +497,15 @@ export class SkyViewElement extends HTMLElement {
   }
   #startLive() { clearInterval(this.#liveTimer); this.#liveTimer = setInterval(() => this.#setTimeMs(Date.now()), 1000); }
   /** the sidereal time, the horizon, the of-date epoch and (unless the host gave its own) the bodies, for the time and the place */
+  #rkey = '';
   #recompute() {
     const sv = this.#sv, ms = this.#timeMs;
     if (!sv) return;
     this.#syncMoving();
+    // the same time, place and bodies source as the last time: the epoch, the site and the bodies are the same, so nothing is sent (and nothing is drawn again)
+    const key = `${ms}|${this.#place}|${this.#hostBodies}`;
+    if (key === this.#rkey) return;
+    this.#rkey = key;
     if (ms === null) { if (!this.#hostBodies && this.#computed.length) { this.#computed = []; sv.set_bodies('[]'); } return; }
     sv.set_epoch_jd(ms / 86400000 + 2440587.5);
     const p = this.#place;
@@ -523,7 +528,7 @@ export class SkyViewElement extends HTMLElement {
   refreshCssTheme() { this.#cssTheme = true; this.#applyTheme(); }
   /** The Sun, Moon and planets drawn. Assigning a list is the host's own (it replaces the computed ones, even an empty list); assigning null gives them back to the component, which computes them once a time is set. */
   get bodies() { return this.#hostBodies ? this.#bodies : this.#computed; }
-  set bodies(b) { if (b === null || b === undefined) { this.#hostBodies = false; this.#bodies = []; this.#computed = []; this.#sv?.set_bodies('[]'); this.#recompute(); return; } this.#sv?.set_bodies(JSON.stringify(b)); this.#hostBodies = true; this.#bodies = b; }
+  set bodies(b) { this.#rkey = ''; if (b === null || b === undefined) { this.#hostBodies = false; this.#bodies = []; this.#computed = []; this.#sv?.set_bodies('[]'); this.#recompute(); return; } this.#sv?.set_bodies(JSON.stringify(b)); this.#hostBodies = true; this.#bodies = b; }
   setView(ra, dec, fov) { this.#sv.set_view(ra, dec, fov); this.#maybeLoadDeep(); }
   get fovDeg() { return this.#sv.fov_deg(); }
   /** what is drawn, parsed (the state export) */

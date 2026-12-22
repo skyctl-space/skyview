@@ -28,6 +28,8 @@ pub struct SkyView {
     pick_mode: bool,
     /// the Julian date for the of-date coordinates; 0 = the page clock
     jd: f64,
+    /// The site (lat, lst in radians) of the last set_site that asked for a frame: a host that sends its clock every second only redraws when the horizon moved.
+    site_drawn: Option<(f64, f64)>,
     /// tiles that are fading in: the page time (ms) each became ready at (-1: not stamped yet)
     tile_born: HashMap<TileKey, f64>,
 }
@@ -102,6 +104,7 @@ impl SkyView {
             pack_index: None,
             pick_mode: false,
             jd: 0.0,
+            site_drawn: None,
             tile_born: HashMap::new(),
         })
     }
@@ -253,11 +256,26 @@ impl SkyView {
                 "set_moving_clock: numbers must be finite",
             ));
         }
-        self.scene.moving.time_ms = ms.is_finite().then_some(ms);
-        self.scene.moving.place =
-            (lat_deg.is_finite() && lon_deg.is_finite() && lat_deg.abs() <= 90.0)
-                .then_some(skyview_core::ephemeris::Place { lat_deg, lon_deg });
-        self.refresh_moving();
+        let time_ms = ms.is_finite().then_some(ms);
+        let place = (lat_deg.is_finite() && lon_deg.is_finite() && lat_deg.abs() <= 90.0)
+            .then_some(skyview_core::ephemeris::Place { lat_deg, lon_deg });
+        // the same clock again (a host that sends it every second while the time is paused, or the place alone) changes nothing
+        let same = self.scene.moving.time_ms == time_ms
+            && self.scene.moving.place.map(|p| (p.lat_deg, p.lon_deg))
+                == place.map(|p| (p.lat_deg, p.lon_deg));
+        self.scene.moving.time_ms = time_ms;
+        self.scene.moving.place = place;
+        if same {
+            return Ok(());
+        }
+        let l = &self.view.layers;
+        let drawn = l.satellites || l.comets || l.planet_moons;
+        self.scene.update_moving(l.satellites, l.comets);
+        self.scene.update_moons(l.planet_moons);
+        // a new time or place moves only what is drawn from it: a map with none of those layers on has nothing to draw again
+        if drawn {
+            self.dirty = true;
+        }
         Ok(())
     }
     /// The names the host shows for the planets' moons: a JSON object `{"io": "Io", "titan": "Titan"...}` by key (the keys are
@@ -524,7 +542,20 @@ impl SkyView {
         self.scene.lat = lat_deg.clamp(-90.0, 90.0).to_radians();
         self.scene.lst = lst_deg.to_radians().rem_euclid(std::f64::consts::TAU);
         self.view.set_site(self.scene.lat, self.scene.lst);
-        self.dirty = true;
+        // sidereal time moves 0.004 degree a second: below 0.01 degree (a fraction of a pixel) nothing is drawn again
+        const EPS: f64 = 0.01 * std::f64::consts::PI / 180.0;
+        let (lat, lst) = (self.scene.lat, self.scene.lst);
+        let moved = match self.site_drawn {
+            None => true,
+            Some((la, ls)) => {
+                let d = (lst - ls).abs();
+                (lat - la).abs() > EPS || d.min(std::f64::consts::TAU - d) > EPS
+            }
+        };
+        if moved {
+            self.site_drawn = Some((lat, lst));
+            self.dirty = true;
+        }
         Ok(())
     }
     /// Search by name or identifier: JSON `[{id, kind, matched, label, ra_deg, dec_deg}]`.
