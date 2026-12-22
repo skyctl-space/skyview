@@ -14,6 +14,7 @@
 | [Contributing](guide/contributing.md) | the clean-room rule, the ADR process, releases and pinning |
 | [Glossary](guide/glossary.md) | terms used in the code and the docs |
 | [Releasing](releasing.md) | what a release contains, how it is built and verified, how to cut v0.1.0 |
+| [Security](security.md) | what the component trusts, the findings of the 2026-12-16 review and what became of each |
 | [Decisions (ADRs)](adr/README.md) | why things are as they are |
 
 Existing reference pages: [api.md](api.md), [testing.md](testing.md), [themes.md](themes.md), [integration.md](integration.md).
