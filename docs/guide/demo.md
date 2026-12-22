@@ -1,6 +1,6 @@
 # Demo guide
 
-The demo is a small plain TypeScript page (`demo/`) over the `<sky-view>` element: the real sky data pack, search, tap to select, the field-of-view rectangle, themes, site and time, and a draggable mount crosshair. It is the main test vehicle of the component and is hosted on GitHub Pages (https://skyctl.space/skyview/ (the address GitHub Pages reports; the github.io address redirects there), after the first deploy).
+The demo is a small plain TypeScript page (`demo/`) over the `<sky-view>` element: the real sky data pack, search, tap to select, the field-of-view rectangle, themes, site and time, and a draggable mount crosshair. It is the main test vehicle of the component and is hosted on GitHub Pages (https://skyctl.app/skyview/ (the organisation site's domain; the old addresses redirect there), after the first deploy).
 
 ## Controls
 
