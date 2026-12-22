@@ -11,7 +11,7 @@ build() { # $1 out dir, $2 cargo features, $3 name
   wasm-bindgen --target web --no-typescript --out-dir "$1" "$CARGO_TARGET_DIR/wasm32-unknown-unknown/release/skyview_wasm.wasm"
   echo "$3 wasm-bindgen output (raw): $(wc -c < "$1/skyview_wasm_bg.wasm")"
   if [ -x "$OPT" ]; then
-    "$OPT" -Oz --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue "$1/skyview_wasm_bg.wasm" -o "$1/skyview_wasm_bg.wasm"
+    "$OPT" -Oz --converge --strip-producers --strip-target-features --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals --enable-reference-types --enable-multivalue "$1/skyview_wasm_bg.wasm" -o "$1/skyview_wasm_bg.wasm"
   fi
   for f in skyview_wasm_bg.wasm skyview_wasm.js; do echo "$3 $f raw $(wc -c < "$1/$f") gzip $(gzip -9 -c "$1/$f" | wc -c)"; done
 }
