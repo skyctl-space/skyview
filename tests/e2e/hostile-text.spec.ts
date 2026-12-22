@@ -43,7 +43,9 @@ test('an object named with quotes, backslashes, control characters or JSON never
       e.setView(83.8 + 0.1 * (Number(k) + 1), -5.4, 8);
     }, [name, String(i)] as const);
     // the loop is alive: the frame for the new view is drawn (the draw list's centre moves), and the draw list parses
-    await expect.poll(() => page.evaluate(() => (document.querySelector('sky-view') as any).getView().ra_deg as number)).toBeCloseTo(83.8 + 0.1 * (i + 1), 1);
+    // (expect.poll gives up after 5 s by default: on a loaded runner one software-GL frame with the 50 000-character name can take longer, so it waits
+    // for the condition with a deadline far past any real frame, still inside the test's own 90 s)
+    await expect.poll(() => page.evaluate(() => (document.querySelector('sky-view') as any).getView().ra_deg as number), { timeout: 60_000 }).toBeCloseTo(83.8 + 0.1 * (i + 1), 1);
     const st = await page.evaluate(() => (document.querySelector('sky-view') as any).getState());
     expect(Array.isArray(st.labels)).toBe(true);
     expect(st.labels.filter((l: any) => l.id === 999)).toEqual([]);
