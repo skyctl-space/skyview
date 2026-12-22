@@ -69,7 +69,8 @@ test('measure: idle draws with a host that sends its clock every second', async 
   const run = (step: number, calls: boolean) => page.evaluate(async ([step, calls]) => {
     const e = document.querySelector('sky-view') as any, w = window as any;
     if (calls) e.setSite(40, 100);
-    await new Promise((r) => setTimeout(r, 1500));
+    // the first call draws (a frame that, on a loaded runner, may land late): wait until nothing has been drawn for 1.5 s in a row, then count
+    for (let seen = w.draws, still = 0; still < 15;) { await new Promise((r) => setTimeout(r, 100)); if (w.draws === seen) still++; else { seen = w.draws; still = 0; } }
     const d0 = w.draws;
     for (let i = 1; i <= 10; i++) { if (calls) e.setSite(40, 100 + (step as number) * i); await new Promise((r) => setTimeout(r, 1000)); }
     return w.draws - d0;
