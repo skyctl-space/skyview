@@ -39,4 +39,5 @@ node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2020 --module 
 node_modules/.bin/tsc --noEmit --strict --skipLibCheck --target es2020 --module esnext --moduleResolution bundler --lib es2020,dom tests/types/*.ts   # the declared types themselves
 node_modules/.bin/esbuild demo/src/main.ts --bundle --minify --format=esm --target=es2020 --external:../../examples/pkg/sky-view.js --outfile="$OUT/demo.js"
 sed -i.bak 's#\.\./\.\./examples/pkg/sky-view\.js#./pkg/sky-view.js#g' "$OUT/demo.js" && rm "$OUT/demo.js.bak"
-echo "demo folder $OUT: $(du -sk "$OUT" | cut -f1) KB total; demo.js raw $(wc -c < "$OUT/demo.js") gzip $(gzip -9 -c "$OUT/demo.js" | wc -c); wasm gzip $(gzip -9 -c "$OUT/pkg/skyview_wasm_bg.wasm" | wc -c); pack $(du -sk "$OUT/pack" | cut -f1) KB$([ "${SKYVIEW_COLOUR:-}" = 1 ] && echo "; colour $(du -sk "$OUT/colour" | cut -f1) KB")"
+node scripts/hash-demo-files.mjs "$OUT"   # hash-named code files and an integrity on the entry script (security review F17)
+echo "demo folder $OUT: $(du -sk "$OUT" | cut -f1) KB total; demo.js raw $(wc -c < "$OUT"/demo.*.js) gzip $(gzip -9 -c "$OUT"/demo.*.js | wc -c); wasm gzip $(gzip -9 -c "$OUT"/pkg/skyview_wasm_bg.*.wasm | wc -c); pack $(du -sk "$OUT/pack" | cut -f1) KB$([ "${SKYVIEW_COLOUR:-}" = 1 ] && echo "; colour $(du -sk "$OUT/colour" | cut -f1) KB")"
