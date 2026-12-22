@@ -93,6 +93,52 @@ impl PackReader {
         Ok(req)
     }
 
+    /// Accept a second manifest (an optional add-on pack, for example the deep star pack) next to the one already fed, and return its
+    /// files. Nothing already loaded is dropped. Its files are added to the manifest, so `feed_file` and `missing` treat them like
+    /// any other; a path that the first manifest already has is refused unless it is the same file (size and sha256), which is then kept once; a source id it already has keeps the base's entry.
+    pub fn feed_manifest_add(&mut self, bytes: &[u8]) -> Result<Vec<FileRequest>> {
+        let add = Manifest::parse(bytes)?;
+        let base = self
+            .manifest
+            .as_mut()
+            .ok_or_else(|| PackError::Invalid("no base manifest yet".into()))?;
+        // a path the base already has must be the very same file (the licence text both packs carry): it is kept once; a different
+        // file under a known path is refused, an add-on never replaces a file
+        for f in &add.files {
+            if let Some(b) = base.files.iter().find(|b| b.path == f.path) {
+                if b.sha256 != f.sha256 || b.bytes != f.bytes {
+                    return Err(PackError::Invalid(format!(
+                        "{} is already in the pack",
+                        f.path
+                    )));
+                }
+            }
+        }
+        let add_files: Vec<_> = add
+            .files
+            .into_iter()
+            .filter(|f| !base.files.iter().any(|b| b.path == f.path))
+            .collect();
+        let req = add_files
+            .iter()
+            .filter(|f| ROLES.contains(&f.role.as_str()))
+            .map(|f| FileRequest {
+                path: f.path.clone(),
+                role: f.role.clone(),
+                bytes: f.bytes,
+                optional: f.optional,
+            })
+            .collect();
+        // a source the base already lists (the deep pack shares the ESA ones) is kept as the base has it
+        for s in add.sources {
+            if !base.sources.iter().any(|b| b.id == s.id) {
+                base.sources.push(s);
+            }
+        }
+        base.files.extend(add_files);
+        Ok(req)
+    }
+
     /// Accept one file's bytes. Checks the size and sha256 in the manifest first.
     pub fn feed_file(&mut self, path: &str, bytes: &[u8]) -> Result<()> {
         let m = self

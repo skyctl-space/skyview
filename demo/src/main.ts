@@ -554,6 +554,7 @@ async function loadSky() {
   if (colour?.format === 'skyview-colour-tiles') { addColour(colour); }
   skyLook();
   sky.setAttribute('pack-base', colour?.pack_base ?? 'pack/');
+  sky.setAttribute('pack-deep', 'pack-deep/');
 }
 // what earlier versions of this page kept for the online pictures
 try { localStorage.removeItem('skyview-demo-cds'); void window.caches?.delete('skyview-cds-tiles-v1'); } catch { /* nothing kept */ }
@@ -626,6 +627,9 @@ function renderCredits(p: SkyPackInfo) {
 $('credits-open').onclick = () => showTab('credits');
 $('d-credits').onclick = () => showTab('credits');
 $('cr-close').onclick = () => showTab(null);
+// the deep stars arrive when the field gets narrow (docs/deep-stars.md): the credits then list their sources too
+sky.addEventListener('sky-deep', (e) => { S.pack = e.detail; renderCredits(e.detail); document.body.dataset.deep = 'ready'; });
+sky.addEventListener('sky-deep-error', () => { document.body.dataset.deep = 'error'; });
 sky.addEventListener('sky-pack-error', (e) => { $('notice').hidden = false; $('notice').textContent = `The sky data could not be loaded: ${e.detail.message}`; document.body.dataset.pack = 'error'; });
 
 // ---- online state (the AstroBin link is the only thing that needs a connection) ----

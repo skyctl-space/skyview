@@ -51,6 +51,13 @@ jobs:
           target/release/skyview-packer build --cache .cache/skyview-pack --cutouts .cache/skyview-dss --out pack-b --allow-non-commercial --no-images --tiles > /dev/null
           diff -r pack-a pack-b
           node scripts/check-licences.mjs --pack pack-a
+      # the deep star pack (docs/deep-stars.md): a separate archive of its own, built twice, same bytes
+      - name: the deep star pack
+        run: |
+          target/release/skyview-packer build-deep --cache .cache/skyview-pack --out pack-deep-a --allow-non-commercial
+          target/release/skyview-packer build-deep --cache .cache/skyview-pack --out pack-deep-b --allow-non-commercial > /dev/null
+          diff -r pack-deep-a pack-deep-b
+          node scripts/check-licences.mjs --pack pack-deep-a
       # the DSS2 colour pack (from this repository's tile archive), a separate non-commercial archive, only while the repository variable PUBLISH_DSS_COLOUR is 1
       - if: vars.PUBLISH_DSS_COLOUR == '1'
         name: the DSS2 colour pack
@@ -61,12 +68,14 @@ jobs:
       - name: the archives and the artifact manifest
         run: |
           v="${{ steps.v.outputs.v }}"
-          mkdir -p out "skyview-$v" "skyview-pack-$v"
+          mkdir -p out "skyview-$v" "skyview-pack-$v" "skyview-pack-deep-$v"
           cp examples/pkg/* "skyview-$v/"
           cp -r pack-a/. "skyview-pack-$v/"
-          node scripts/release-manifest.mjs "$v" "$GITHUB_SHA" examples/pkg pack-a out/skyview-artifact.json
+          cp -r pack-deep-a/. "skyview-pack-deep-$v/"
+          node scripts/release-manifest.mjs "$v" "$GITHUB_SHA" examples/pkg pack-a out/skyview-artifact.json pack-deep-a
           tar czf "out/skyview-$v.tgz" "skyview-$v"
           tar czf "out/skyview-pack-$v.tgz" "skyview-pack-$v"
+          tar czf "out/skyview-pack-deep-$v.tgz" "skyview-pack-deep-$v"
           node scripts/check-licences.mjs --tarball "out/skyview-$v.tgz"
           (cd out && sha256sum skyview-*.tgz skyview-artifact.json > SHA256SUMS && cat SHA256SUMS)
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

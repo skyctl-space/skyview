@@ -104,6 +104,10 @@ Sizes (measured 2026-12-17; 3,563 tiles, 83.1 MB of WebP at quality 85):
 Order 3 over the whole sky at quality 60 / 75 / 85 is 2.7 / 3.6 / 6.7 MB (the CDS JPEGs: 33.4 MB). Order 4 over the whole sky, estimated from a random sample of 100 of its 3,072 tiles, would be 19 / 25 / 45 MB (JPEG 177 MB); it is not included. A visitor downloads only the tiles the screen shows.
 
 
+## The deep star pack (a separate archive)
+
+The same two ESA catalogues, read down to V = 12 for the ecliptic band and the discs around the framing targets, are the optional `skyview-pack-deep` archive (`skyview-packer build-deep`): sizes, sky and the opt-in are in [deep stars](deep-stars.md). No new source, no new download.
+
 ## Using another star catalogue
 
 Add an entry to `tools/pack/sources.json` (`kind: "stars"`, an SPDX id on the allow-list, licence name, URL and attribution) and run

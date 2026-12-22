@@ -29,6 +29,7 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 | `sky-view` | `ra_deg`, `dec_deg`, `fov_deg`, `mode`, `az_deg`, `alt_deg` (at most once a frame) | done |
 | `sky-mount` | `ra_deg`, `dec_deg` (the crosshair was dragged) | done |
 | `sky-pack`, `sky-pack-error` | what was loaded / why not | done |
+| `sky-deep`, `sky-deep-error` | the optional deep star pack (attribute `pack-deep`, [deep stars](deep-stars.md)) was read / why not | done |
 | `sky-survey-state` | `{survey, state: 'unavailable' \| 'ok', message?}`: a host survey's source failed (offline, an error) or works again; once per change, quiet (see below) | done |
 | `sky-landscape` | a landscape changed | done |
 | `sky-pick` | `ra_deg`, `dec_deg` (J2000), `ra_date_deg`, `dec_date_deg` (of the date), `x`, `y`: pick mode is on and the sky was tapped | done |
