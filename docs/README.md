@@ -13,6 +13,7 @@
 | [Demo guide](guide/demo.md) | the demo app (planned; see the status there) |
 | [Contributing](guide/contributing.md) | the clean-room rule, the ADR process, releases and pinning |
 | [Glossary](guide/glossary.md) | terms used in the code and the docs |
+| [Pack index](pack-index.md) | how a host trusts a downloadable pack: the index it ships, the checks, no downgrade |
 | [Releasing](releasing.md) | what a release contains, how it is built and verified, how to cut v0.1.0 |
 | [Security](security.md) | what the component trusts, the findings of the 2026-12-16 review and what became of each |
 | [Decisions (ADRs)](adr/README.md) | why things are as they are |

@@ -125,6 +125,11 @@ export class SkyViewElement extends HTMLElement {
   setLandscapeImage(img: ImageBitmap | HTMLCanvasElement | OffscreenCanvas, opts?: { vspanDeg?: number }): Promise<void>;
   /** back to the procedural landscape */
   clearLandscapeImage(): void;
+  /** the pack index the host trusts (docs/pack-index.md), an object or its text: when set before `pack-base` loads, only a manifest the index lists is accepted (failure: `sky-pack-error`) */
+  packIndex: object | string | null;
+  /** the pack version already installed (`YYYY.M.N`); an older pack is refused unless `packAllowOlder` */
+  packInstalledVersion: string;
+  packAllowOlder: boolean;
   readonly packInfo: SkyPackInfo | null;
   /** the centre and size of the view now */
   getView(): SkyViewChange;
