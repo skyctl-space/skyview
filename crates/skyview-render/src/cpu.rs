@@ -549,6 +549,11 @@ impl CpuRenderer {
                 MarkKind::Pick => (t.pick, 1.6),
                 MarkKind::Satellite => (t.satellite, 1.6),
                 MarkKind::Comet => (t.comet, 1.4),
+                MarkKind::TargetPlanned => (t.marker_planned, 1.8),
+                MarkKind::TargetRunning => (t.marker_running, 2.4),
+                MarkKind::TargetDone => (t.marker_done, 2.0),
+                MarkKind::TargetSkipped => (t.marker_skipped, 1.8),
+                MarkKind::TargetSelected => (t.selection, 2.2),
             };
             Self::polyline(&mut pm, &m.pts, m.closed, c, 1.0, w * d);
         }

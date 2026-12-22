@@ -50,6 +50,11 @@ pub struct Theme {
     /// the satellites' squares and the comets' rings and tails
     pub satellite: Rgb,
     pub comet: Rgb,
+    /// the host's target markers by state (the selected one uses `selection`); a shape tells them apart too, so colour is never alone
+    pub marker_planned: Rgb,
+    pub marker_running: Rgb,
+    pub marker_done: Rgb,
+    pub marker_skipped: Rgb,
     /// the label font (the host loads it; the CPU raster uses the pinned font file)
     pub font_family: String,
     /// label size in CSS px before `density`
@@ -108,6 +113,10 @@ impl Default for Theme {
             pick: h("#ff5a9a"),
             satellite: h("#7fd8ff"),
             comet: h("#9dffb4"),
+            marker_planned: h("#6cc4ff"),
+            marker_running: h("#ffd23a"),
+            marker_done: h("#6ee08a"),
+            marker_skipped: h("#9a9fb0"),
             font_family: "SkyviewMono".into(),
             font_px: 9.0,
             density: 1.0,
@@ -151,6 +160,10 @@ impl Theme {
             pick: [255, 0, 0],
             satellite: [220, 0, 0],
             comet: [255, 0, 0],
+            marker_planned: r(150),
+            marker_running: r(255),
+            marker_done: r(110),
+            marker_skipped: r(70),
             ..Theme::default()
         }
     }
@@ -178,6 +191,10 @@ impl Theme {
             cardinal: [255, 255, 255],
             satellite: [0, 255, 255],
             comet: [0, 255, 0],
+            marker_planned: [0, 255, 255],
+            marker_running: [255, 255, 0],
+            marker_done: [0, 255, 0],
+            marker_skipped: [200, 200, 200],
             font_px: 11.0,
             ..Theme::default()
         }
@@ -207,6 +224,10 @@ impl Theme {
             cardinal: h("#6a4a20"),
             satellite: h("#0b6a8f"),
             comet: h("#1b7a3a"),
+            marker_planned: h("#1b6ab0"),
+            marker_running: h("#b07a10"),
+            marker_done: h("#1b7a3a"),
+            marker_skipped: h("#6b6f80"),
             ..Theme::default()
         }
     }
@@ -277,6 +298,10 @@ impl Theme {
             self.pick,
             self.satellite,
             self.comet,
+            self.marker_planned,
+            self.marker_running,
+            self.marker_done,
+            self.marker_skipped,
         ];
         v.extend(self.star_spectral);
         v
