@@ -35,6 +35,19 @@ For the people building a host (SkyCtl's web app, or any page). It says what the
 | `sky-pick` | `ra_deg`, `dec_deg` (J2000), `ra_date_deg`, `dec_date_deg` (of the date), `x`, `y`: pick mode is on and the sky was tapped | done |
 | a user object dragged to a new place | the host edits coordinates, or picks a point | not planned |
 
+## Slow devices
+
+Four optional attributes ask the component to do less work per second. None is set by default, and without them every animation frame ticks and draws exactly as before (the goldens do not change). A value that is not a number above 0 is ignored (no cap); they can be set, changed and removed at any time.
+
+| Attribute | Effect |
+|---|---|
+| `max-fps="15"` | at most 15 draws a second while the view moves (a draw that is skipped is simply the next beat's: the view itself is always exact) |
+| `gesture-fps="10"` | the same cap while a finger, the mouse button or the wheel is on the map; without it `max-fps` applies. A lower rate while dragging or pinching |
+| `idle-fps="4"` | once a beat drew nothing, look for a change only this often: a change the host makes while idle shows within one beat (0.25 s here); a finger, the mouse or the wheel on the map is never delayed by it |
+| `pixel-ratio="1"` | cap the render resolution at this device pixel ratio (the device's own ratio, capped at 3 as before, is never raised) |
+
+Measured in Playwright's WebKit (iPhone 13 profile, a 60 degree pan, a 4 s run): without a knob the median animation frame is 17 ms with p95 34 ms; `pixel-ratio="1"` p95 20 ms (the canvas 390 x 584 instead of 1170 x 1752); `max-fps="15"` p95 20 ms. Chromium in software GL (the slowest case): median 400 ms without, 150 ms with `pixel-ratio="2"`, 50 ms with `pixel-ratio="1"`. A real Safari with its JIT off is a separate manual check ([#67](https://github.com/skyctl-space/skyview/issues/67)).
+
 ## State for tests and accessibility
 
 `getState()` and `getView()` (`mode`, `az_deg`, `alt_deg`, `roll_deg`), `layerDefs`: what was drawn, never pixels. A browser test of the host waits for these.
