@@ -333,6 +333,9 @@ pub struct View {
     /// the host's star density as a shift of the automatic limiting magnitude, in magnitudes (0 = standard, negative = fewer stars,
     /// positive = more); ignored while `mag_limit` is a number
     pub star_offset: f64,
+    /// the host's fade of the all-sky imagery by field: `(from_deg, to_deg)`, full at `to_deg` and narrower, gone at `from_deg` and wider
+    /// (eased between); None (the default): no fade
+    pub imagery_fade: Option<(f64, f64)>,
     pub layers: Layers,
     /// the landscape controls and the panorama the host has loaded
     pub landscape: landscape::LandscapeParams,
@@ -364,6 +367,7 @@ impl View {
             fov_rot_deg: 0.0,
             mag_limit: None,
             star_offset: 0.0,
+            imagery_fade: None,
             layers: Layers::default(),
             landscape: landscape::LandscapeParams::default(),
             mount: Some((1.0, 0.3)),
@@ -381,6 +385,16 @@ impl View {
     }
     pub fn fov_deg(&self) -> f64 {
         4.0 * (self.w / 2.0 / self.scale / 2.0).atan().to_degrees()
+    }
+    /// The share (0 to 1) of the all-sky imagery shown at this field: 1 without a fade, else eased from 1 at the narrow end to 0 at the wide end.
+    pub fn imagery_factor(&self) -> f64 {
+        match self.imagery_fade {
+            Some((from, to)) if from > to => {
+                let x = ((from - self.fov_deg()) / (from - to)).clamp(0.0, 1.0);
+                x * x * (3.0 - 2.0 * x)
+            }
+            _ => 1.0,
+        }
     }
     pub fn effective_mag_limit(&self) -> f64 {
         self.mag_limit

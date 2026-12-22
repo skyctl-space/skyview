@@ -366,10 +366,16 @@ fn push_tile(
 }
 
 fn tone_of(scene: &Scene, view: &View, survey: u8) -> Tone {
-    scene
+    let mut t = scene
         .looks
         .get(&survey)
-        .map_or_else(Tone::default, |l| l.at(view.fov_deg()))
+        .map_or_else(Tone::default, |l| l.at(view.fov_deg()));
+    // the host's fade by field (layers `imagery_fade`): 1 unless it asked for one
+    let f = view.imagery_factor();
+    if f < 1.0 {
+        t.opacity *= f;
+    }
+    t
 }
 
 /// What to draw this frame, bottom first (a coarse ancestor, then the finer tiles over it, then the overlays).

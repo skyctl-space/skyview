@@ -42,6 +42,14 @@ fn finite(what: &str, v: &[f64]) -> Result<(), JsValue> {
     limits::check_finite(what, v).map_err(|e| JsValue::from_str(&e))
 }
 /// The byte cap of the small JSON inputs, checked before anything is parsed.
+/// The `imagery_fade` of a layers object: `{from_deg, to_deg}` with both finite, 0 < to < from <= 360 (anything else, including null: no fade).
+fn imagery_fade_of(json: &str) -> Option<(f64, f64)> {
+    let v = serde_json::from_str::<serde_json::Value>(json).ok()?;
+    let o = v.get("imagery_fade")?;
+    let (from, to) = (o.get("from_deg")?.as_f64()?, o.get("to_deg")?.as_f64()?);
+    (from.is_finite() && to.is_finite() && to > 0.0 && from > to && from <= 360.0)
+        .then_some((from, to))
+}
 /// The `star_offset` of a layers object: a finite number, clamped to the range the core allows (null, absent or anything else: none).
 fn star_offset_of(json: &str) -> Option<f64> {
     let o = serde_json::from_str::<serde_json::Value>(json)
@@ -138,6 +146,7 @@ impl SkyView {
             .ok()
             .and_then(|v| v.get("mag_limit").and_then(|m| m.as_f64()));
         self.view.star_offset = star_offset_of(json).unwrap_or(0.0);
+        self.view.imagery_fade = imagery_fade_of(json);
         self.refresh_moving();
         Ok(())
     }
@@ -157,6 +166,12 @@ impl SkyView {
         if let Some(o) = star_offset_of(json) {
             self.view.star_offset = o;
         }
+        if serde_json::from_str::<serde_json::Value>(json)
+            .ok()
+            .is_some_and(|v| v.get("imagery_fade").is_some())
+        {
+            self.view.imagery_fade = imagery_fade_of(json);
+        }
         self.refresh_moving();
         Ok(())
     }
@@ -168,8 +183,14 @@ impl SkyView {
             .view
             .mag_limit
             .map_or("null".to_string(), |m| m.to_string());
+        let fade = self
+            .view
+            .imagery_fade
+            .map_or("null".to_string(), |(from, to)| {
+                format!("{{\"from_deg\":{from},\"to_deg\":{to}}}")
+            });
         format!(
-            "{},\"mag_limit\":{m},\"star_offset\":{}}}",
+            "{},\"mag_limit\":{m},\"star_offset\":{},\"imagery_fade\":{fade}}}",
             &l[..l.len() - 1],
             self.view.star_offset
         )
