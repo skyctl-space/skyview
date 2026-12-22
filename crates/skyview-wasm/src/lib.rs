@@ -256,11 +256,26 @@ impl SkyView {
                 "set_moving_clock: numbers must be finite",
             ));
         }
-        self.scene.moving.time_ms = ms.is_finite().then_some(ms);
-        self.scene.moving.place =
-            (lat_deg.is_finite() && lon_deg.is_finite() && lat_deg.abs() <= 90.0)
-                .then_some(skyview_core::ephemeris::Place { lat_deg, lon_deg });
-        self.refresh_moving();
+        let time_ms = ms.is_finite().then_some(ms);
+        let place = (lat_deg.is_finite() && lon_deg.is_finite() && lat_deg.abs() <= 90.0)
+            .then_some(skyview_core::ephemeris::Place { lat_deg, lon_deg });
+        // the same clock again (a host that sends it every second while the time is paused, or the place alone) changes nothing
+        let same = self.scene.moving.time_ms == time_ms
+            && self.scene.moving.place.map(|p| (p.lat_deg, p.lon_deg))
+                == place.map(|p| (p.lat_deg, p.lon_deg));
+        self.scene.moving.time_ms = time_ms;
+        self.scene.moving.place = place;
+        if same {
+            return Ok(());
+        }
+        let l = &self.view.layers;
+        let drawn = l.satellites || l.comets || l.planet_moons;
+        self.scene.update_moving(l.satellites, l.comets);
+        self.scene.update_moons(l.planet_moons);
+        // a new time or place moves only what is drawn from it: a map with none of those layers on has nothing to draw again
+        if drawn {
+            self.dirty = true;
+        }
         Ok(())
     }
     /// The names the host shows for the planets' moons: a JSON object `{"io": "Io", "titan": "Titan"...}` by key (the keys are
