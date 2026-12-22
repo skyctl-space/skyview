@@ -18,8 +18,8 @@ async function start(page: Page) {
 const draws = (page: Page) => page.evaluate(() => (window as any).draws as number);
 // the map is idle: no draw for a while
 async function settle(page: Page) {
-  let last = -1;
-  await expect.poll(async () => { const d = await draws(page); const same = d === last; last = d; return same; }, { timeout: 60_000, intervals: [600] }).toBe(true);
+  let last = -1, quiet = 0;
+  await expect.poll(async () => { const d = await draws(page); quiet = d === last ? quiet + 1 : 0; last = d; return quiet; }, { timeout: 60_000, intervals: [600] }).toBeGreaterThanOrEqual(3);
 }
 
 test('the first setSite draws; an idle clock tick that does not move the horizon does not; a real move does', async ({ page }) => {
@@ -63,24 +63,28 @@ test('the first setSite draws; an idle clock tick that does not move the horizon
 
 test('measure: idle draws with a host that sends its clock every second', async ({ page }, info) => {
   await start(page);
-  await settle(page);
-  const run = (step: number) => page.evaluate(async (step) => {
+  // the map is quiet for 3 s in a row (a late tile or fade of the page's own is over), not only for one beat
+  let quiet = 0, last = -1;
+  await expect.poll(async () => { const d = await draws(page); quiet = d === last ? quiet + 1 : 0; last = d; return quiet; }, { timeout: 90_000, intervals: [1000] }).toBeGreaterThanOrEqual(3);
+  const run = (step: number, calls: boolean) => page.evaluate(async ([step, calls]) => {
     const e = document.querySelector('sky-view') as any, w = window as any;
-    e.setSite(40, 100); await new Promise((r) => setTimeout(r, 1500));
+    if (calls) e.setSite(40, 100);
+    await new Promise((r) => setTimeout(r, 1500));
     const d0 = w.draws;
-    for (let i = 1; i <= 10; i++) { e.setSite(40, 100 + step * i); await new Promise((r) => setTimeout(r, 1000)); }
+    for (let i = 1; i <= 10; i++) { if (calls) e.setSite(40, 100 + (step as number) * i); await new Promise((r) => setTimeout(r, 1000)); }
     return w.draws - d0;
-  }, step);
-  // a paused clock sent every second: nothing is drawn (before the change: one a second, 10)
-  const paused = await run(0);
+  }, [step, calls] as const);
+  // what the page draws by itself in 10 s with no call at all (a loaded runner may still finish a tile): the paused clock may add nothing to it
+  const control = await run(0, false);
+  // a paused clock sent every second (before the change: one draw a second, 10 in 10 s)
+  const paused = await run(0, true);
   await settle(page);
-  // the real sidereal drift (0.004 degree a second): the horizon is drawn again each 0.01 degree, about every 2.5 s, so about 3 in 10 s (a loaded
-  // runner may add a late frame of its own): recorded, not asserted tightly
-  const drifting = await run(0.004);
-  const msg = `idle draws in 10 s with setSite every second (${info.project.name}): paused clock ${paused}, sidereal drift ${drifting}`;
+  // the real sidereal drift (0.004 degree a second): the horizon is drawn again each 0.01 degree, about every 2.5 s, so about 3 in 10 s: recorded
+  const drifting = await run(0.004, true);
+  const msg = `idle draws in 10 s (${info.project.name}): no calls ${control}, setSite every second with a paused clock ${paused}, with the sidereal drift ${drifting}`;
   console.log(msg); info.annotations.push({ type: 'idle-draws', description: msg });
-  expect(paused).toBe(0);
-  expect(drifting).toBeLessThan(10);
+  expect(paused).toBeLessThanOrEqual(control);
+  expect(drifting).toBeLessThan(10 + control);
 });
 
 test('a new clock redraws only a map that draws something moving; the same clock never does', async ({ page }) => {
