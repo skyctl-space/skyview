@@ -17,6 +17,7 @@ pub mod landscape;
 pub mod layers;
 pub mod limits;
 pub mod lunar;
+pub mod markers;
 pub mod moons;
 mod moons_data;
 pub mod moving;
@@ -347,6 +348,8 @@ pub struct View {
     pub selected: Option<u32>,
     /// the observation list the host is working through (ADR 0014)
     pub list: ListState,
+    /// the host's target markers (rings with a state); empty: nothing is built or drawn
+    pub markers: Vec<markers::Marker>,
     /// pick mode: the point the person tapped last (J2000 radians), drawn as a preview crosshair; None when not picking
     pub pick: Option<(f64, f64)>,
     /// the four cardinal letters (N, E, S, W) and the compass letters come from the host: the component holds no literal text of its own
@@ -374,6 +377,7 @@ impl View {
             frame_at: None,
             selected: None,
             list: ListState::default(),
+            markers: Vec::new(),
             pick: None,
             cardinals: ["N".into(), "E".into(), "S".into(), "W".into()],
         };
@@ -815,6 +819,17 @@ pub struct DrawList {
     pub marks: Vec<MarkDraw>,
     /// the all-sky tiles, bottom first, drawn before everything else
     pub tiles: Vec<TileDraw>,
+    /// the host's target markers that were drawn, for taps (their outlines are in `marks`)
+    pub targets: Vec<TargetDraw>,
+}
+
+/// One target marker as drawn: `idx` is its place in the host's list, `r` the outer radius of what was drawn.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TargetDraw {
+    pub idx: u32,
+    pub x: f64,
+    pub y: f64,
+    pub r: f64,
 }
 
 /// One moon of a planet as a dot. `eclipsed` (in the planet's shadow) is drawn as a ring, not a filled dot.
@@ -845,6 +860,12 @@ pub enum MarkKind {
     Pick,
     Satellite,
     Comet,
+    /// a target marker's outline by state (the second cue besides colour is its shape), and the corner brackets of the selected one
+    TargetPlanned,
+    TargetRunning,
+    TargetDone,
+    TargetSkipped,
+    TargetSelected,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub struct MarkDraw {
@@ -1386,6 +1407,87 @@ pub fn build_draw_list(
             });
         }
     }
+    // the host's target markers: a ring by state (planned a circle, running a double circle, done a square, skipped a circle with a
+    // slash: the shape is the second cue besides colour), corner brackets when selected; the label goes through the declutter below
+    let mut marker_cands: Vec<(u32, String, f64, f64, f64)> = Vec::new();
+    for (i, m) in view.markers.iter().enumerate() {
+        let Some((ra, dec)) = markers::position(scene, m) else {
+            continue;
+        };
+        let Some((x, y)) = project(ra, dec) else {
+            continue;
+        };
+        if !on_screen(x, y) {
+            continue;
+        }
+        let r = 14.0 * dens;
+        let mut outer = r;
+        let mut mark = |kind: MarkKind, closed: bool, pts: Vec<[f64; 2]>| {
+            dl.marks.push(MarkDraw { kind, closed, pts });
+        };
+        match m.state {
+            markers::MarkerState::Planned => {
+                mark(MarkKind::TargetPlanned, true, ring(x, y, r, 28));
+            }
+            markers::MarkerState::Running => {
+                outer = r + 4.0 * dens;
+                mark(MarkKind::TargetRunning, true, ring(x, y, r, 28));
+                mark(MarkKind::TargetRunning, true, ring(x, y, outer, 32));
+            }
+            markers::MarkerState::Done => {
+                let h = r * 0.85;
+                mark(
+                    MarkKind::TargetDone,
+                    true,
+                    vec![
+                        [q(x - h), q(y - h)],
+                        [q(x + h), q(y - h)],
+                        [q(x + h), q(y + h)],
+                        [q(x - h), q(y + h)],
+                    ],
+                );
+            }
+            markers::MarkerState::Skipped => {
+                let k = r * 0.72;
+                mark(MarkKind::TargetSkipped, true, ring(x, y, r, 28));
+                mark(
+                    MarkKind::TargetSkipped,
+                    false,
+                    vec![[q(x - k), q(y + k)], [q(x + k), q(y - k)]],
+                );
+            }
+        }
+        if m.selected {
+            let (c, a) = (outer + 5.0 * dens, 6.0 * dens);
+            outer = c;
+            for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] {
+                mark(
+                    MarkKind::TargetSelected,
+                    false,
+                    vec![
+                        [q(x + sx * c), q(y + sy * (c - a))],
+                        [q(x + sx * c), q(y + sy * c)],
+                        [q(x + sx * (c - a)), q(y + sy * c)],
+                    ],
+                );
+            }
+        }
+        dl.targets.push(TargetDraw {
+            idx: i as u32,
+            x: q(x),
+            y: q(y),
+            r: q(outer),
+        });
+        if !m.label.is_empty() {
+            marker_cands.push((
+                markers::MARKER_LABEL_BASE + i as u32,
+                m.label.clone(),
+                x,
+                y,
+                outer,
+            ));
+        }
+    }
     if let Some((ra, dec)) = view.pick {
         if let Some((x, y)) = project(ra, dec) {
             let (g, l) = (4.0 * dens, 14.0 * dens);
@@ -1423,6 +1525,8 @@ pub fn build_draw_list(
             ));
         }
         cands.append(&mut moving_cands);
+        // the markers' labels are the point of them: they are placed first, so a star's name gives way to them
+        cands.splice(0..0, marker_cands.iter().cloned());
         let label_lim = view.label_mag_limit();
         for &i in scene.label_stars.iter().filter(|_| view.layers.star_labels) {
             if scene.mag[i] > label_lim {
@@ -1495,6 +1599,20 @@ pub fn build_draw_list(
                 });
                 break;
             }
+        }
+    }
+    // a marker's label that found no free place is still shown, beside its ring (like the list's numbers)
+    for (id, text, x, y, r) in marker_cands {
+        if !dl.labels.iter().any(|l| l.id == id) {
+            let w = text_width(&text, font_px);
+            dl.labels.push(LabelDraw {
+                id,
+                text,
+                x: (x + r + 3.0).round(),
+                y: (y - font_px - 1.0).round(),
+                w,
+                h: font_px,
+            });
         }
     }
     // the order numbers of the list, always shown (they are the point of it), beside the rings
@@ -1717,6 +1835,19 @@ pub fn build_draw_list(
     }
     dl.landscape = landscape::build(scene, view, theme, &view.landscape);
     dl
+}
+
+/// The target marker under a tap (its place in the host's list), nearest first: the tap area is 22 px around the middle (a 44 px
+/// finger target), or the whole ring when that is larger. Markers answer before anything under them: the host put them there.
+pub fn hit_marker(dl: &DrawList, x: f64, y: f64) -> Option<usize> {
+    let mut best: Option<(f64, u32)> = None;
+    for t in &dl.targets {
+        let d = (t.x - x).hypot(t.y - y);
+        if d <= 22.0f64.max(t.r) && best.is_none_or(|b| d < b.0) {
+            best = Some((d, t.idx));
+        }
+    }
+    best.map(|b| b.1 as usize)
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1951,6 +2082,11 @@ impl DrawList {
                     MarkKind::Pick => "pick",
                     MarkKind::Satellite => "satellite",
                     MarkKind::Comet => "comet",
+                    MarkKind::TargetPlanned => "target_planned",
+                    MarkKind::TargetRunning => "target_running",
+                    MarkKind::TargetDone => "target_done",
+                    MarkKind::TargetSkipped => "target_skipped",
+                    MarkKind::TargetSelected => "target_selected",
                 };
                 let _ = write!(s, "{{\"kind\":\"{k}\",\"points\":{}}}", m.pts.len());
             }
@@ -2008,6 +2144,16 @@ impl DrawList {
                     m.r,
                     u8::from(m.eclipsed)
                 );
+            }
+            s.push(']');
+        }
+        if !self.targets.is_empty() {
+            s.push_str(",\"markers\":[");
+            for (i, t) in self.targets.iter().enumerate() {
+                if i > 0 {
+                    s.push(',');
+                }
+                let _ = write!(s, "[{},{:.2},{:.2},{:.2}]", t.idx, t.x, t.y, t.r);
             }
             s.push(']');
         }

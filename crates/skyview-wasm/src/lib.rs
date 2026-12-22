@@ -577,6 +577,14 @@ impl SkyView {
         self.dirty = true;
         Ok(())
     }
+    /// The target markers: JSON `[{id, ra_deg, dec_deg | object, label?, state?, selected?}]`; replaces them all, `[]` removes them. An
+    /// error leaves the previous ones. A tap on one fires `marker` (not `tap`).
+    pub fn set_markers(&mut self, json: &str) -> Result<(), JsValue> {
+        self.view.markers =
+            skyview_core::markers::parse(json).map_err(|e| JsValue::from_str(&e))?;
+        self.dirty = true;
+        Ok(())
+    }
     /// Pick-a-point mode: while on, a tap on the sky fires `pick` (J2000 and of the date) and shows a preview crosshair.
     pub fn set_pick_mode(&mut self, on: bool) {
         self.pick_mode = on;
@@ -864,12 +872,23 @@ impl SkyView {
                     let (dra, ddec) = userobjects::precess(ra, dec, self.epoch_jd(), true);
                     emit(&self.on_event, format!("{{\"type\":\"pick\",\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"ra_date_deg\":{:.5},\"dec_date_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1}}}", ra.to_degrees(), dec.to_degrees(), dra.to_degrees(), ddec.to_degrees()));
                 }
-                GEvent::Tap { x, y } => emit(&self.on_event, self.hit_json("tap", x, y)),
+                GEvent::Tap { x, y } => match skyview_core::hit_marker(&self.last, x, y) {
+                    Some(i) => self.emit_marker(i, x, y),
+                    None => emit(&self.on_event, self.hit_json("tap", x, y)),
+                },
                 GEvent::LongPress { x, y } => {
                     emit(&self.on_event, self.hit_json("longpress", x, y))
                 }
             }
         }
+    }
+    /// A tap on the host's marker number `i`: its id (the host's string), its J2000 place and the state it was drawn in.
+    fn emit_marker(&self, i: usize, x: f64, y: f64) {
+        let Some(m) = self.view.markers.get(i) else {
+            return;
+        };
+        let (ra, dec) = skyview_core::markers::position(&self.scene, m).unwrap_or((0.0, 0.0));
+        emit(&self.on_event, format!("{{\"type\":\"marker\",\"id\":{},\"state\":\"{}\",\"selected\":{},\"ra_deg\":{:.5},\"dec_deg\":{:.5},\"x\":{x:.1},\"y\":{y:.1}}}", skyview_core::json_str(&m.id), m.state.name(), m.selected, ra.to_degrees(), dec.to_degrees()));
     }
     fn hit_json(&self, kind: &str, x: f64, y: f64) -> String {
         match hit_test(&self.scene, &self.last, x, y, 24.0) {
@@ -958,6 +977,19 @@ impl SkyView {
     }
     /// Emit the tap event for a known object id (what the accessible list uses): its own coordinates, not a pixel hit.
     pub fn pick_id(&mut self, id: u32) {
+        // the accessible list's button for a marker's label is a tap on the marker
+        if let Some(i) = id.checked_sub(skyview_core::markers::MARKER_LABEL_BASE) {
+            if (i as usize) < self.view.markers.len() {
+                let (x, y) = self
+                    .last
+                    .targets
+                    .iter()
+                    .find(|t| t.idx == i)
+                    .map_or((0.0, 0.0), |t| (t.x, t.y));
+                self.emit_marker(i as usize, x, y);
+            }
+            return;
+        }
         let hit = if id >= skyview_core::SAT_ID_BASE {
             self.scene
                 .moving_position(id)

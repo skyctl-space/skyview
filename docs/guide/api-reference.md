@@ -35,9 +35,13 @@ export interface SkyTone { opacity?: number; gamma?: number; gain?: number }
 export interface SkySurveyLook extends SkyTone { far?: SkyTone; from?: number; to?: number }
 /** `sky-survey-state`: a host survey's source failed (`unavailable`, with the reason) or works again (`ok`). Fired once per change, not per tile. */
 export interface SkySurveyState { survey: number; state: 'unavailable' | 'ok'; message?: string }
-export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-deep': CustomEvent<SkyPackInfo>; 'sky-deep-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-frame': CustomEvent<SkyFrameChange>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
+export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-deep': CustomEvent<SkyPackInfo>; 'sky-deep-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-frame': CustomEvent<SkyFrameChange>; 'sky-marker': CustomEvent<SkyMarkerTap>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 /** `sky-time`: the time the sky is drawn for (`time_ms`, `iso`, `jd` are null after `clearTime`), whether it follows the clock, and the local sidereal time when a place is set */
 export interface SkyTimeChange { time_ms: number | null; iso: string | null; jd: number | null; live: boolean; lst_deg: number | null }
+/** A target marker of `setMarkers`: a place (`ra_deg` 0 to 360 and `dec_deg` -90 to 90, J2000) or a host id (`object`: `dso:M 31`, `user:..`, `star:..`, `body:..`), not both. `label` is a number or short text (at most 24 characters, drawn as text only), `state` the colour and shape (default `planned`), `selected` adds corner brackets. */
+export interface SkyMarker { id: string; ra_deg?: number; dec_deg?: number; object?: string; label?: string; state?: 'planned' | 'running' | 'done' | 'skipped'; selected?: boolean }
+/** `sky-marker`: a tap on a marker (instead of `sky-tap`); the host decides what it means, the component moves nothing */
+export interface SkyMarkerTap { id: string; state: 'planned' | 'running' | 'done' | 'skipped'; selected: boolean; ra_deg: number; dec_deg: number; x: number; y: number }
 /** `sky-frame`: the camera's frame was shown, hidden, placed or dragged; `ra_deg` and `dec_deg` are where it sits (J2000), null with no mount and no place; `source` is 'api' (a call or attribute) or 'drag' (the person) */
 export interface SkyFrameChange { visible: boolean; ra_deg: number | null; dec_deg: number | null; source: 'api' | 'drag' }
 export type SkyTimeInput = Date | number | string;
@@ -116,6 +120,10 @@ export class SkyViewElement extends HTMLElement {
   setSurveyLook(id: number, look: SkySurveyLook): void;
   readonly tileStats: { ready: number; fading: number; memory_bytes: number; drawn: number; finest_drawn: number } | null;
   /** The observation list: host ids in order, an optional path between them, the index of the next target. */
+  /** The host's target markers, replacing the previous ones (`[]` clears). Rings by state with a shape as the second cue; a tap fires `sky-marker`. Throws on a bad list and keeps the old. */
+  setMarkers(list: SkyMarker[]): void;
+  /** The markers last handed in, or null. */
+  readonly markers: SkyMarker[] | null;
   setList(list: { ids: string[]; path?: boolean; next?: number | null }): void;
   /** Pick-a-point mode: a tap fires `sky-pick` and shows a preview crosshair. */
   setPickMode(on: boolean): void;

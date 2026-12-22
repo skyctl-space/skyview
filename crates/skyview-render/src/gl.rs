@@ -713,6 +713,11 @@ impl GlRenderer {
                 MarkKind::Pick => (t.pick, 1.6),
                 MarkKind::Satellite => (t.satellite, 1.6),
                 MarkKind::Comet => (t.comet, 1.4),
+                MarkKind::TargetPlanned => (t.marker_planned, 1.8),
+                MarkKind::TargetRunning => (t.marker_running, 2.4),
+                MarkKind::TargetDone => (t.marker_done, 2.0),
+                MarkKind::TargetSkipped => (t.marker_skipped, 1.8),
+                MarkKind::TargetSelected => (t.selection, 2.2),
             };
             c.set_stroke_style_str(&rgb(col));
             c.set_line_width(w * d);

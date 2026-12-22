@@ -2,7 +2,7 @@
 // events out as DOM CustomEvents, an accessible list of labelled objects in the shadow DOM, theme from JSON or CSS custom properties.
 import init, { SkyView, coord_parse, coord_format, eph_bodies, eph_lst, scrub_offset, scrub_position } from './skyview_wasm.js';
 
-const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint', user_object: '--sky-user-object', list_marker: '--sky-list-marker', list_next: '--sky-list-next', list_path: '--sky-list-path', pick: '--sky-pick', satellite: '--sky-satellite', comet: '--sky-comet' };
+const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint', user_object: '--sky-user-object', list_marker: '--sky-list-marker', list_next: '--sky-list-next', list_path: '--sky-list-path', pick: '--sky-pick', satellite: '--sky-satellite', comet: '--sky-comet', marker_planned: '--sky-marker-planned', marker_running: '--sky-marker-running', marker_done: '--sky-marker-done', marker_skipped: '--sky-marker-skipped' };
 /** The field (degrees) under which the deep star pack (attribute pack-deep) is read. */
 const DEEP_FOV_DEG = 3;
 const TEMPLATE = document.createElement('template');
@@ -44,7 +44,7 @@ export class SkyViewElement extends HTMLElement {
   packAllowOlder = false;
   #bodyPictures = null; #bodyTint = '';
   #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null;
-  #pendingLayers = null; #moonNames = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #dragFrame = null; #fovRect = [1.0, 0.6]; #frame = null; #mount = null; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
+  #pendingLayers = null; #markers = null; #moonNames = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #dragFrame = null; #fovRect = [1.0, 0.6]; #frame = null; #mount = null; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
   constructor() { super(); this.attachShadow({ mode: 'open' }).append(TEMPLATE.content.cloneNode(true)); this.#box = this.shadowRoot.querySelector('.box'); this.#list = this.shadowRoot.querySelector('ul'); }
 
   /** Typed coordinates, the same maths as the component's: `await SkyViewElement.coordsReady()` once, then `parseCoord('ra' | 'ra_deg' | 'ra_hours' | 'dec' | 'deg', text)` gives (a bare number up to 24 for `'ra'` is `{ok: false, error: 'ambiguous_unit'}`: say `'ra_hours'` or `'ra_deg'`) `{ok, deg}` or `{ok: false, error, message}` and `formatCoord(kind, deg, decimals)` a string. */
@@ -131,6 +131,7 @@ export class SkyViewElement extends HTMLElement {
     // stops the rest (and `ready` still resolves)
     if (this.#userObjects) { try { this.#sv.set_user_objects(JSON.stringify(this.#userObjects)); } catch (e) { this.#userObjects = null; console.warn('<sky-view> setUserObjects dropped:', e?.message ?? e); } }
     if (this.#obsList) { try { this.#sv.set_list(JSON.stringify(this.#obsList)); } catch (e) { this.#obsList = null; console.warn('<sky-view> setList dropped:', e?.message ?? e); } }
+    if (this.#markers) { try { this.#sv.set_markers(JSON.stringify(this.#markers)); } catch (e) { this.#markers = null; console.warn('<sky-view> setMarkers dropped:', e?.message ?? e); } }
     if (this.#pendingLandscape) { this.#sv.set_landscape(JSON.stringify(this.#pendingLandscape)); this.#pendingLandscape = null; }
     if (this.#pendingLayers) { this.#sv.merge_layers(JSON.stringify(this.#pendingLayers)); this.#pendingLayers = null; }
     // The frame loop never stops because of one bad frame: an exception is caught, reported once per kind as a `sky-error` event
@@ -202,6 +203,7 @@ export class SkyViewElement extends HTMLElement {
     // wasm object is still borrowed while it is delivering the event
     queueMicrotask(() => {
       if (type === 'view') { this.dispatchEvent(new CustomEvent('sky-view', { detail: d })); this.#maybeLoadDeep(); }
+      else if (type === 'marker') this.dispatchEvent(new CustomEvent('sky-marker', { detail: d, bubbles: true, composed: true }));
       else if (type === 'pick') this.dispatchEvent(new CustomEvent('sky-pick', { detail: d, bubbles: true, composed: true }));
       else this.dispatchEvent(new CustomEvent(type === 'tap' ? 'sky-tap' : 'sky-longpress', { detail: d, bubbles: true, composed: true }));
     });
@@ -427,6 +429,10 @@ export class SkyViewElement extends HTMLElement {
   set showAllSatellites(on) { this.#showAllSats = !!on; this.#sv?.set_satellite_show_all(!!on); }
   /** The observation list: {ids: ['user:..', 'dso:M 31', ...], path?: boolean, next?: index}. */
   setList(list) { this.#sv?.set_list(JSON.stringify(list)); this.#obsList = list; }
+  /** The host's target markers (a night's plan), replacing the previous ones: `[{id, ra_deg, dec_deg | object, label?, state?, selected?}]`, `state` one of planned (default), running, done, skipped. Drawn as rings whose shape tells the state (colour is never the only cue); the label is drawn as text. A tap on one fires `sky-marker` (`{id, state, selected, ra_deg, dec_deg, x, y}`) and not `sky-tap`; the component moves nothing. `[]` clears them. Throws on a bad list and keeps the old. */
+  setMarkers(list) { this.#sv?.set_markers(JSON.stringify(list)); this.#markers = list; }
+  /** The markers last handed in (null when none). */
+  get markers() { return this.#markers; }
   /** Pick-a-point mode: a tap fires 'sky-pick' ({ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y}) and shows a preview crosshair. */
   setPickMode(on) { this.#sv?.set_pick_mode(!!on); this.toggleAttribute('picking', !!on); }
   /** Epoch of the of-date coordinates as a Julian date (default: now). */

@@ -7,7 +7,7 @@ Layers, bottom to top: `skyview-core` (pure Rust) -> `skyview-render` (CPU raste
 Attributes (declarative state): `time` (ISO string), `live` (boolean), `place="lat,lon"` (east longitude positive; see Time below), `theme` (built-in name, JSON object, or `css`), `ra`, `dec`, `fov` (degrees; fov is the width of the element), `layers` (JSON, [layers reference](layers.md)), `cardinals` (`N,E,S,W` in the host's language), `mount-draggable`, `frame` (`ra,dec`) and `frame-draggable` (the camera's frame, see below), `pack-base`, `pack-deep` (URL of the optional deep star pack, read the first time the field is under 3 degrees, [deep stars](deep-stars.md)), `fov-rect="w,h,rotation"` (degrees), `mount="ra,dec"` (absent: no crosshair, no rectangle), `selected` (object id), `pack` (URL of an SVP1 pack), `density`, `list-label` (the accessible list's name: the component contains no literal text).
 
 Properties and methods: `time`, `live`, `place`, `setTime`, `stepTime`, `now`, `clearTime`, `setPlace`, `theme`, `refreshCssTheme()`, `bodies` (Moon, planets, Sun), `setSatellites`, `setComets`, `moonNames`, `showAllSatellites` (see [Satellites and comets](#satellites-and-comets-the-host-feeds-the-elements)), `setView(ra, dec, fov)`, `setViewAltAz(alt, az, fov)`, `viewMode` (deprecated, ignored: the ground is always level, see [layers](layers.md)), `fovDeg`, `getState()` (what is drawn, parsed JSON), `ready` (promise). Static helpers `SkyViewElement.coordsReady()`, `parseCoord(kind, text)` and `formatCoord(kind, deg, decimals)`: typed coordinates, see [coordinates](coordinates.md).
-Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-view` (`detail: SkyViewChange`, at most once per frame), `sky-time` (`detail: SkyTimeChange`, see Time).
+Events (DOM CustomEvents): `sky-tap`, `sky-longpress` (`detail: SkyPick`), `sky-view` (`detail: SkyViewChange`, at most once per frame), `sky-time` (`detail: SkyTimeChange`, see Time), `sky-marker` (a tap on a target marker, see below).
 
 ### Time, sidereal time and the bodies ([ADR 0018](adr/0018-time-and-bodies-the-host-sets-a-time-the-component-computes-the-sun-moon-and-planets.md), [accuracy and sources](ephemeris.md))
 
@@ -33,6 +33,16 @@ The rectangle is `fov-rect="w,h,rotation"` (degrees) drawn by the `fov` layer. I
 - Attribute `frame-draggable`: a drag that starts inside the rectangle moves it by what the finger moved (the crosshair, when `mount-draggable`, takes the drag first; a frame that covers most of the map does not take drags, so the map can still be panned). The crosshair stays on the mount.
 - Event `sky-frame`, `detail: {visible, ra_deg, dec_deg, source}` (`ra_deg` and `dec_deg` are `null` with no mount and no place; `source` is `'api'` for a call or attribute and `'drag'` for the person), fired by `showFrame`, `setFrame`, `clearFrame` and by every step of a drag.
 
+### Target markers (a night's plan on the sky)
+
+A host that plans a night hands in a short list of markers and the map shows them: number or short text, a state, a place. The component stores nothing and never moves a mount; a tap is reported and the host decides.
+
+- `setMarkers(list)` replaces the list (`[]` clears it and costs nothing: no marker is built, drawn or listed in `getState()`); `markers` reads what was last handed in. Each marker is `{id, ra_deg, dec_deg | object, label?, state?, selected?}`: `id` is the host's own string (1 to 64 characters, unique); the place is a J2000 point (`ra_deg` 0 to under 360, `dec_deg` -90 to 90) **or** `object`, a host id (`dso:M 31`, `user:..`, `star:..`, `body:Moon`) that is looked up every frame, so a body moves with the time (an id that is unknown now is skipped, not an error); `label` is at most 24 characters; `state` is `planned` (the default), `running`, `done` or `skipped`; `selected` adds corner brackets. At most 500 markers and 256 KiB of JSON; a bad list throws with the marker's place named and the old list stays.
+- **Two cues, never colour alone.** Planned is a circle, running a double circle, done a square, skipped a circle with a slash, selected corner brackets around any of them. The colours are the theme's `marker_planned`, `marker_running`, `marker_done` and `marker_skipped` (the selected brackets use `selection`; CSS `--sky-marker-planned` and so on, see [themes](themes.md)); in `night` they are four reds of different brightness, so the shape is what tells them apart in the dark.
+- **Size.** The ring is 28 px across times the theme's `density` (36 px at the phone's 1.3), the running ring 36 px times it. The tap area is 44 px across whatever the density (the whole ring when that is larger), and the nearest marker wins.
+- **Labels** are the host's text and are only ever drawn as text (control characters are dropped, nothing is interpreted). They are placed first by the label declutter (four places around the ring), so a star's name gives way to them, and one that finds no free place is still shown beside its ring. They are in the accessible list like the other labels; activating one fires `sky-marker`.
+- Event `sky-marker`, `detail: {id, state, selected, ra_deg, dec_deg, x, y}`: a tap or click on a marker, **instead of** `sky-tap` (a marker answers before anything under it). A long press is still `sky-longpress` of what is under the finger. `getState().markers` is `[index, x, y, r]` per marker drawn, and `marks` has the outlines (`target_planned`, `target_running`, `target_done`, `target_skipped`, `target_selected`).
+
 ### The view is always level (a deliberate pre-1.0 change, [ADR 0020](adr/0020-the-ground-is-always-level-and-bodies-are-searchable.md))
 
 The element used to start as a chart (north up) and offered `viewMode = 'horizon'`. It is now always a horizon view: the zenith is up and the horizon horizontal whatever the pan and tilt (also looking below the horizon, down to -89.99 degrees), and **time moves the sky, not the ground**. A host that relied on the chart as the default sees the change; one that assigned `viewMode = 'horizon'` sees none. `viewMode` stays (ADR 0010): it reads `'horizon'`, assigning `'horizon'` or `'sky'` is accepted and ignored, anything else throws. `getView().mode` is always `'horizon'`.
@@ -57,7 +67,7 @@ The attributes and the events are additive (ADR 0010's rule extends to them): no
 
 `SkyPick = { host_id: string | null, id: number | null, is_body, ra_deg, dec_deg, x, y, dist_px }`. `id` is a star id from the pack, `1_000_000 + id` for a body, `null` for empty sky (then `ra_deg`/`dec_deg` are the sky point under the finger). This is the Go to payload. In pick mode (`setPickMode`) the event is `sky-pick` and its detail is a different shape, `SkyPickPoint = { ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y }` (a point, not an object); the two were once declared under one name in `sky-view.d.ts` and merged into one wrong type.
 
-User objects and lists: `setUserObjects(list)`, `setList({ids, path, next})`, `setPickMode(on)` with the event `sky-pick` (`{ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y}`), `setEpochJd(jd)`, `selectHostId(hid)`, `hostPosition(hid)`, `precess(ra, dec, toDate)`. Host ids are `user:<id>`, `dso:<name>`, `star:<number>`, `body:<name>`. See [layers](layers.md#user-objects-and-the-observation-list) and ADR 0014.
+User objects and lists: `setUserObjects(list)`, `setMarkers(list)` ([target markers](#target-markers-a-nights-plan-on-the-sky)), `setList({ids, path, next})`, `setPickMode(on)` with the event `sky-pick` (`{ra_deg, dec_deg, ra_date_deg, dec_date_deg, x, y}`), `setEpochJd(jd)`, `selectHostId(hid)`, `hostPosition(hid)`, `precess(ra, dec, toDate)`. Host ids are `user:<id>`, `dso:<name>`, `star:<number>`, `body:<name>`. See [layers](layers.md#user-objects-and-the-observation-list) and ADR 0014.
 
 Types: `crates/skyview-wasm/js/sky-view.d.ts`.
 
@@ -74,6 +84,7 @@ Everything the host hands in is bounded, and the byte length is checked BEFORE t
 | `setList({ids, path, next})` (JSON text) | 512 KiB; at most 5,000 ids of at most 80 bytes |
 | `theme`, `layers`, `setLandscape(...)`, `cardinals` (JSON text) | 64 KiB each (cardinals: four letters of at most 8 characters) |
 | `bodies` | 64 KiB; at most 100 bodies |
+| `setMarkers(list)` (JSON text) | 256 KiB; at most 500 markers; id 1 to 64 characters, unique; label at most 24 characters; `object` at most 80 bytes; `state` one of four names; `ra_deg` 0 to under 360, `dec_deg` -90 to 90, finite |
 | `setSatellites(list)` (OMM JSON text) | 2 MiB; at most 2,000 satellites (and, before any is built, at most 4,000 `{` in the text); the fields above, all finite and in range; NORAD numbers unique |
 | `setComets(list)` (JSON text) | 1 MiB; at most 2,000 comets (and at most 4,000 `{`); the fields above, all finite and in range; designations unique |
 | `addSurvey` / surveys | 64 KiB; at most 16 surveys; tile width at most 4096 |
@@ -88,7 +99,7 @@ The host should keep its own caps lower where it stores the data: SkyCtl stores 
 
 ## The wasm class `SkyView` (what the element calls)
 
-State in: `set_user_objects`, `set_list`, `set_pick_mode`, `set_epoch_jd`, `select_host_id`, `resize`, `set_theme`, `set_view`, `set_layers`, `set_bodies`, `set_fov_rect`, `set_mount`/`clear_mount`, `set_selected`, `set_mag_limit`, `load_pack`.
+State in: `set_user_objects`, `set_list`, `set_markers`, `set_pick_mode`, `set_epoch_jd`, `select_host_id`, `resize`, `set_theme`, `set_view`, `set_layers`, `set_bodies`, `set_fov_rect`, `set_mount`/`clear_mount`, `set_selected`, `set_mag_limit`, `load_pack`.
 Input: `pointer_down(id, x, y, t)`, `pointer_move`, `pointer_up(id, t)`, `wheel`, `tick(t)`. Time is always an argument.
 Out: `set_on_event(fn)` (one callback, JSON strings), `draw_list_json()`, `labels_json()`, `pick_id(id)`.
 
