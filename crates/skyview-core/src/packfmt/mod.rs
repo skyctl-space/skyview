@@ -7,6 +7,7 @@ use std::fmt;
 
 pub mod healpix;
 pub mod images;
+pub mod index;
 pub mod lines;
 pub mod manifest;
 pub mod names;
@@ -15,6 +16,7 @@ pub mod reader;
 pub mod stars;
 pub mod tiles;
 
+pub use index::{IndexEntry, PackIndex, PackVersion};
 pub use manifest::{FileEntry, Manifest, Source};
 pub use reader::{FileRequest, PackReader, SkyData};
 

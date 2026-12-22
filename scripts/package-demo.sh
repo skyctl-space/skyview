@@ -23,6 +23,8 @@ rm -rf "$OUT"; mkdir -p "$OUT/pkg"
 node -e 'const fs=require("fs"),h=require("crypto").createHash("sha256").update(fs.readFileSync(process.argv[1])).digest("hex"),w=fs.readFileSync("tools/pack/published-pack.sha256","utf8").trim();if(h!==w){console.error("pack/manifest.json is "+h+", the published pack is "+w);process.exit(1)}' "$OUT/pack/manifest.json"
 # the optional deep star pack (docs/deep-stars.md), served at pack-deep/ and read by the page when the field gets narrow
 "$CARGO_TARGET_DIR/release/skyview-packer" build-deep --cache "$CACHE" --out "$OUT/pack-deep" --allow-non-commercial > /dev/null
+# the index a host ships (tools/pack/pack-index.json, docs/pack-index.md) must list exactly this manifest
+"$CARGO_TARGET_DIR/release/skyview-packer" index-check --pack "$OUT/pack"
 cp examples/pkg/skyview_wasm_bg.wasm examples/pkg/skyview_wasm.js examples/pkg/sky-view.js examples/pkg/DejaVuSansMono.ttf examples/pkg/DejaVu-LICENSE.txt examples/pkg/bodies.webp "$OUT/pkg/"
 cp LICENSE THIRD_PARTY_LICENSES.md "$OUT/"
 cp demo/index.html demo/demo.css "$OUT/"

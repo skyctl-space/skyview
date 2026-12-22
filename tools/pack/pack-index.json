@@ -1,0 +1,13 @@
+{
+  "format": "skyview-pack-index",
+  "format_version": 1,
+  "packs": [
+    {
+      "pack_version": "2026.12.2",
+      "pack_format_version": 1,
+      "manifest_sha256": "a33785cca0e9df32c760a95c0688d69f592cfae8a760cd6a63075f99db09f044",
+      "total_bytes": 14513283,
+      "max_file_bytes": 7339168
+    }
+  ]
+}

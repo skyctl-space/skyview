@@ -73,6 +73,8 @@ jobs:
           (cd pack-a && find . -type f | sort | xargs sha256sum) | tee pack-sha256.txt
           du -sb pack-a
       - run: node scripts/check-licences.mjs --pack pack-a
+      - name: the pack index a host ships lists exactly this pack (docs/pack-index.md)
+        run: target/release/skyview-packer index-check --pack pack-a
       - name: the real-data golden (the CPU raster on the pack just built)
         run: SKYVIEW_PACK="$PWD/pack-a" cargo test -p skyview-render --test realdata
       - run: git diff --exit-code -- '**/tests/golden/'

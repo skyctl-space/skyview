@@ -88,6 +88,29 @@ fn run() -> Res<()> {
         serde_json::from_slice(&std::fs::read(&sources_path).map_err(|e| e.to_string())?)
             .map_err(|e| e.to_string())?;
     match a.first().map(String::as_str) {
+        // the pack index (ADR 0017, docs/pack-index.md): index-add --pack DIR [--index FILE] writes the entry of DIR/manifest.json;
+        // index-check --pack DIR [--index FILE] fails unless the index lists exactly that manifest (CI and package-demo.sh run it)
+        Some(cmd @ ("index-add" | "index-check")) => {
+            use skyview_core::packfmt::{IndexEntry, PackIndex};
+            let dir = PathBuf::from(arg(&a, "--pack").ok_or("--pack DIR is required")?);
+            let ixp = PathBuf::from(arg(&a, "--index").unwrap_or("tools/pack/pack-index.json".into()));
+            let m = std::fs::read(dir.join("manifest.json")).map_err(|e| format!("{}: {e}", dir.display()))?;
+            let mut ix = match std::fs::read(&ixp) {
+                Ok(b) => PackIndex::parse(&b).map_err(|e| format!("{}: {e}", ixp.display()))?,
+                Err(_) if cmd == "index-add" => PackIndex::new(vec![]),
+                Err(e) => return Err(format!("{}: {e}", ixp.display())),
+            };
+            if cmd == "index-check" {
+                let e = ix.verify_manifest(&m, None, false).map_err(|e| e.to_string())?;
+                println!("ok {} {}", e.pack_version, e.manifest_sha256);
+            } else {
+                let e = IndexEntry::for_manifest(&m).map_err(|e| e.to_string())?;
+                println!("{} {} {} bytes", e.pack_version, e.manifest_sha256, e.total_bytes);
+                ix.add(e);
+                std::fs::write(&ixp, ix.to_json()).map_err(|e| e.to_string())?;
+            }
+            Ok(())
+        }
         Some("fetch") => {
             std::fs::create_dir_all(&cache).map_err(|e| e.to_string())?;
             let record = a.iter().any(|x| x == "--record");
@@ -489,7 +512,7 @@ fn run() -> Res<()> {
             }
             Ok(())
         }
-        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-hips [--record] [--order 3] [--pause-ms 1000] (the CDS DSS2 colour tiles; slow, polite) | fetch-colour --out DIR [--record] [--jpeg-cache DIR] [--dry-run] (the DSS2 colour pack, WebP) | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--tiles [--no-detail]] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build-deep --out DIR --allow-non-commercial (the optional deep star pack, V 9 to 12, a separate archive) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
+        _ => Err("usage: skyview-packer index-add|index-check --pack DIR [--index tools/pack/pack-index.json] (the pack index, docs/pack-index.md) | fetch [--record] [--upstream-only] [--mirror URL] | fetch-hips [--record] [--order 3] [--pause-ms 1000] (the CDS DSS2 colour tiles; slow, polite) | fetch-colour --out DIR [--record] [--jpeg-cache DIR] [--dry-run] (the DSS2 colour pack, WebP) | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--tiles [--no-detail]] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build-deep --out DIR --allow-non-commercial (the optional deep star pack, V 9 to 12, a separate archive) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
     }
 }
 

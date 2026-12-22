@@ -22,6 +22,8 @@ pub struct SkyView {
     dirty: bool,
     view_changed: bool,
     reader: PackReader,
+    /// the pack index the host trusts (ADR 0017): when set, `pack_manifest` accepts only a manifest it lists
+    pack_index: Option<(skyview_core::packfmt::PackIndex, Option<String>, bool)>,
     /// pick-a-point mode: a tap reports the point (`sky-pick`) instead of selecting
     pick_mode: bool,
     /// the Julian date for the of-date coordinates; 0 = the page clock
@@ -89,6 +91,7 @@ impl SkyView {
             dirty: true,
             view_changed: false,
             reader: PackReader::new(),
+            pack_index: None,
             pick_mode: false,
             jd: 0.0,
             tile_born: HashMap::new(),
@@ -354,13 +357,46 @@ impl SkyView {
         self.dirty = true;
         Ok(())
     }
+    /// The pack index the host trusts (ADR 0017, docs/pack-index.md): once set, `pack_manifest` accepts only a manifest whose sha256
+    /// the index lists, refuses a version older than `installed` (`""` = none installed) unless `allow_older`, and a manifest larger
+    /// than its entry. A bad index is an error and the previous state stays. `""` as the JSON removes the check.
+    pub fn set_pack_index(
+        &mut self,
+        json: &str,
+        installed: &str,
+        allow_older: bool,
+    ) -> Result<(), JsValue> {
+        if json.is_empty() {
+            self.pack_index = None;
+            return Ok(());
+        }
+        limits::check_len(
+            "pack index",
+            json,
+            skyview_core::packfmt::index::MAX_INDEX_BYTES,
+        )
+        .map_err(|e| JsValue::from_str(&e))?;
+        let ix = skyview_core::packfmt::PackIndex::parse(json.as_bytes())
+            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        if !installed.is_empty() {
+            skyview_core::packfmt::PackVersion::parse(installed)
+                .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        }
+        let inst = (!installed.is_empty()).then(|| installed.to_string());
+        self.pack_index = Some((ix, inst, allow_older));
+        Ok(())
+    }
     /// The pack interface the host feeds (the data-source interface lives in JS: it fetches and calls these).
     /// Returns the files to fetch as JSON `[{"path","role","bytes","optional"}]`, base files first.
     pub fn pack_manifest(&mut self, bytes: &[u8]) -> Result<String, JsValue> {
-        let req = self
-            .reader
-            .feed_manifest(bytes)
-            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let req = match &self.pack_index {
+            Some((ix, installed, older)) => {
+                self.reader
+                    .feed_manifest_checked(bytes, ix, installed.as_deref(), *older)
+            }
+            None => self.reader.feed_manifest(bytes),
+        }
+        .map_err(|e| JsValue::from_str(&e.to_string()))?;
         let v: Vec<serde_json::Value> = req.iter().map(|r| serde_json::json!({"path": r.path, "role": r.role, "bytes": r.bytes, "optional": r.optional})).collect();
         Ok(serde_json::Value::Array(v).to_string())
     }

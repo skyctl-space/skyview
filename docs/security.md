@@ -5,7 +5,7 @@ What skyview trusts, what it refuses, and the findings of the security review of
 ## What the component trusts
 
 - The **host** (the page or SkyCtl) is trusted to call the API; everything it passes in is still checked: JSON has a byte cap before it is parsed (4 MiB user objects, 512 KiB a list, 64 KiB the rest, `limits.rs`, documented in [api.md](api.md)), counts are capped again inside, numbers must be finite, text is cleaned and drawn as text, never as markup.
-- **Packs and tiles are data**, never code. The readers are bounded (checked arithmetic, size caps, a hash per file against the manifest). A pack reaches a box only through a hash the host already holds (see [releasing.md](releasing.md)).
+- **Packs and tiles are data**, never code. The readers are bounded (checked arithmetic, size caps, a hash per file against the manifest). A pack reaches a box only through a hash the host already holds (see [pack-index.md](pack-index.md) and [releasing.md](releasing.md)).
 - **Living data** (comets, satellite elements, a list somebody sent) can never be pinned: it is untrusted text for ever, parsed strictly, capped, displayed only.
 
 ## Findings of the review of 2026-12-16 and their disposition
@@ -23,5 +23,5 @@ What skyview trusts, what it refuses, and the findings of the security review of
 | F17 hash-named files and `integrity` | fixed: `scripts/hash-demo-files.mjs` names the code files by content and pins the entry script with a sha384 `integrity` (a stale cache cannot mix an old script with a new wasm) | this change |
 | F17 own host name for the demo | **open, needs the owner (DNS)**: the demo is a path (`/skyview/`) on the organisation's domain and shares its origin. Nothing is stored in the demo but the user's own list, layers and (only by their choice) site; a root service worker of that domain could still control it. Until a subdomain exists: keep nothing else on `skyctl.space` that writes `localStorage` under keys of the demo or registers a root service worker | tracked in #36 |
 | Geolocation in the demo | the demo does have "Use my location" (#31): only on a press, HTTPS only, rounded (0.01 degree, the owner's choice, finer than the 0.1 proposed), kept in memory and stored only behind "remember", never in the URL or hash; test `the_site_is_never_in_the_url_or_in_storage` | accepted |
-| F14 authenticated pack index | design in `docs/pack-index.md` (next change) | #35 |
+| F14 authenticated pack index | [pack-index.md](pack-index.md) | #35 |
 | manifest `url` as a link | fixed: only `https:` links are links; `a_manifest_with_a_javascript_url_shows_no_link` | #39 |

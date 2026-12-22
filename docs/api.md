@@ -99,3 +99,7 @@ Out: `set_on_event(fn)` (one callback, JSON strings), `draw_list_json()`, `label
 ## Data packs
 
 The core never reads a file: a host supplies a `Pack` (`stars()`, `segments()`). `SyntheticPack` (seeded) is for tests; `BinPack` reads/writes the little-endian `SVP1` format (17 bytes per star). The real catalogue packs (and their licences) are a separate decision.
+
+## Trusting a downloaded pack: the pack index
+
+A host that downloads a pack sets `el.packIndex` (an object or its text, the host's own `pack-index.json`, see [pack-index.md](pack-index.md)) **before** `pack-base` loads, and `packInstalledVersion` (`YYYY.M.N`) and `packAllowOlder` if it has one installed. The component then accepts only a manifest the index lists (a changed manifest, one not listed, one larger than its entry, or an older version is refused: `sky-pack-error`, nothing is loaded). Without `packIndex` the check is off (a pack inside the host's own package is pinned by the host). In wasm: `set_pack_index(json, installed, allow_older)`; an empty `json` removes the check; the index is capped at 256 KiB.

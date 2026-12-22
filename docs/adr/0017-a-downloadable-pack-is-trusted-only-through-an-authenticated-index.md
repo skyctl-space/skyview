@@ -1,6 +1,6 @@
 # 0017. A downloadable pack is trusted only through an authenticated index
 
-- Status: Accepted, Option A (the owner, 2026-12-17). Option B (a signed, downloaded index) stays a later step, built on A; nothing of either is built yet.
+- Status: Accepted, Option A (the owner, 2026-12-17). Option B (a signed, downloaded index) stays a later step, built on A; Option A is built (docs/pack-index.md).
 - Date: 2026-12-16
 
 ## Context

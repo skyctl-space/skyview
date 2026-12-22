@@ -37,6 +37,11 @@ export class SkyViewElement extends HTMLElement {
   dataSource = null;
   /** summary of the loaded pack (notice, synthetic, counts, sources) */
   packInfo = null;
+  /** The pack index the host trusts (docs/pack-index.md): an object or its text. When set BEFORE `pack-base` loads, only a manifest the index lists is accepted. */
+  packIndex = null;
+  /** The pack version already installed, `YYYY.M.N`, and whether an older one may replace it (the person asked for it by name). */
+  packInstalledVersion = '';
+  packAllowOlder = false;
   #bodyPictures = null; #bodyTint = '';
   #glCanvas = null; #viewMode = null; #userObjects = null; #obsList = null; #pendingLandscape = null; #panoTex = null;
   #pendingLayers = null; #moonNames = null; #satellites = null; #comets = null; #showAllSats = false; #site = null; #dragMount = -1; #dragFrame = null; #fovRect = [1.0, 0.6]; #frame = null; #mount = null; #sv = null; #box; #list; #raf = 0; #theme = 'default'; #cssTheme = false; #bodies = []; #labelsKey = '';
@@ -326,6 +331,7 @@ export class SkyViewElement extends HTMLElement {
     const sv = this.#sv, root = new URL(base.endsWith('/') ? base : base + '/', document.baseURI);
     const get = async (p) => { const b = this.dataSource ? await this.dataSource(p) : await fetch(new URL(p, root)).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.arrayBuffer(); }); return new Uint8Array(b); };
     try {
+      sv.set_pack_index(this.packIndex ? (typeof this.packIndex === 'string' ? this.packIndex : JSON.stringify(this.packIndex)) : '', this.packInstalledVersion || '', !!this.packAllowOlder);
       const req = JSON.parse(sv.pack_manifest(await get('manifest.json')));
       // the picture file is optional in the manifest but loaded by default (attribute no-images: leave it out)
       await Promise.all(req.filter((r) => !r.optional || false).map(async (r) => sv.pack_file(r.path, await get(r.path))));
