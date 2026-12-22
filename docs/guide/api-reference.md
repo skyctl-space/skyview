@@ -35,7 +35,7 @@ export interface SkyTone { opacity?: number; gamma?: number; gain?: number }
 export interface SkySurveyLook extends SkyTone { far?: SkyTone; from?: number; to?: number }
 /** `sky-survey-state`: a host survey's source failed (`unavailable`, with the reason) or works again (`ok`). Fired once per change, not per tile. */
 export interface SkySurveyState { survey: number; state: 'unavailable' | 'ok'; message?: string }
-export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-frame': CustomEvent<SkyFrameChange>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
+export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-deep': CustomEvent<SkyPackInfo>; 'sky-deep-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-frame': CustomEvent<SkyFrameChange>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 /** `sky-time`: the time the sky is drawn for (`time_ms`, `iso`, `jd` are null after `clearTime`), whether it follows the clock, and the local sidereal time when a place is set */
 export interface SkyTimeChange { time_ms: number | null; iso: string | null; jd: number | null; live: boolean; lst_deg: number | null }
 /** `sky-frame`: the camera's frame was shown, hidden, placed or dragged; `ra_deg` and `dec_deg` are where it sits (J2000), null with no mount and no place; `source` is 'api' (a call or attribute) or 'drag' (the person) */
@@ -120,7 +120,7 @@ export class SkyViewElement extends HTMLElement {
   hostPosition(hid: string): [number, number] | null;
   precess(raDeg: number, decDeg: number, toDate?: boolean): [number, number];
   /** the data-source interface: how the pack's files are fetched (default: fetch next to the `pack-base` attribute) */
-  dataSource: ((path: string) => Promise<ArrayBuffer | Uint8Array>) | null;
+  dataSource: ((path: string, pack?: 'deep') => Promise<ArrayBuffer | Uint8Array>) | null;
   /** the layer state; assigning merges (partial update); the component never changes it itself */
   layers: SkyLayers;
   readonly layerDefs: SkyLayerDef[];

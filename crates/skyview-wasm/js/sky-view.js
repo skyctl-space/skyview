@@ -3,6 +3,8 @@
 import init, { SkyView, coord_parse, coord_format, eph_bodies, eph_lst, scrub_offset, scrub_position } from './skyview_wasm.js';
 
 const CSS_TOKENS = { background: '--sky-background', star_mono: '--sky-star', constellation_line: '--sky-line', label: '--sky-label', horizon: '--sky-horizon', grid: '--sky-grid', fov: '--sky-fov', crosshair: '--sky-crosshair', selection: '--sky-selection', body: '--sky-body', object: '--sky-object', boundary: '--sky-boundary', meridian: '--sky-meridian', equator: '--sky-equator', ecliptic: '--sky-ecliptic', altaz_grid: '--sky-altaz-grid', ground: '--sky-ground', cardinal: '--sky-cardinal', landscape_tint: '--sky-landscape-tint', image_tint: '--sky-image-tint', user_object: '--sky-user-object', list_marker: '--sky-list-marker', list_next: '--sky-list-next', list_path: '--sky-list-path', pick: '--sky-pick', satellite: '--sky-satellite', comet: '--sky-comet' };
+/** The field (degrees) under which the deep star pack (attribute pack-deep) is read. */
+const DEEP_FOV_DEG = 3;
 const TEMPLATE = document.createElement('template');
 TEMPLATE.innerHTML = `<style>
 :host { display: block; position: relative; min-height: 160px; touch-action: none; user-select: none; -webkit-user-select: none; }
@@ -29,7 +31,7 @@ export class SkyViewElement extends HTMLElement {
   static fontUrl = new URL('./DejaVuSansMono.ttf', import.meta.url);
   /** the pictures of the Moon and the planets; without the file they are plain discs */
   static bodiesUrl = new URL('./bodies.webp', import.meta.url);
-  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'mount-draggable', 'frame', 'frame-draggable', 'cardinals', 'time', 'live', 'place'];
+  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'pack-deep', 'mount-draggable', 'frame', 'frame-draggable', 'cardinals', 'time', 'live', 'place'];
 
   /** the data-source interface: (path) => Promise<ArrayBuffer | Uint8Array>; the default fetches next to `pack-base`. The component never talks to the internet by itself. */
   dataSource = null;
@@ -181,7 +183,7 @@ export class SkyViewElement extends HTMLElement {
     // dispatched after the wasm call has returned: a listener may call back into the element (info, search, setView) and the
     // wasm object is still borrowed while it is delivering the event
     queueMicrotask(() => {
-      if (type === 'view') this.dispatchEvent(new CustomEvent('sky-view', { detail: d }));
+      if (type === 'view') { this.dispatchEvent(new CustomEvent('sky-view', { detail: d })); this.#maybeLoadDeep(); }
       else if (type === 'pick') this.dispatchEvent(new CustomEvent('sky-pick', { detail: d, bubbles: true, composed: true }));
       else this.dispatchEvent(new CustomEvent(type === 'tap' ? 'sky-tap' : 'sky-longpress', { detail: d, bubbles: true, composed: true }));
     });
@@ -297,7 +299,28 @@ export class SkyViewElement extends HTMLElement {
     else if (name === 'frame') { if (v) warn(() => { const [a, d] = n(v); this.setFrame(a, d); }); else this.clearFrame(); }
     else if (name === 'selected') sv.set_selected(v === null ? -1 : +v);
     else if (name === 'pack-base' && v) this.#loadPack(v);
+    else if (name === 'pack-deep') { this.#deepBase = v; this.#deepState = 0; this.#maybeLoadDeep(); }
     else if (name === 'pack' && v) fetch(v).then((r) => r.arrayBuffer()).then((b) => sv.load_pack(new Uint8Array(b)));
+  }
+  // ---- the deep star pack (docs/deep-stars.md): an optional second pack (attribute pack-deep) with the stars of 9 to 12 magnitude near
+  // the ecliptic and the framing targets. It is read once, the first time the field is under DEEP_FOV_DEG, after the base pack. ----
+  #deepBase = null; #deepState = 0; // 0 not asked, 1 loading, 2 done or failed (a failure is reported once and not retried)
+  #maybeLoadDeep() {
+    if (!this.#deepBase || this.#deepState !== 0 || !this.#sv || !this.packInfo) return;
+    if (this.#sv.fov_deg() > DEEP_FOV_DEG) return;
+    this.#deepState = 1;
+    this.#loadDeep(this.#deepBase).finally(() => { this.#deepState = 2; });
+  }
+  async #loadDeep(base) {
+    const sv = this.#sv, root = new URL(base.endsWith('/') ? base : base + '/', document.baseURI);
+    const get = async (p) => { const b = this.dataSource ? await this.dataSource(p, 'deep') : await fetch(new URL(p, root)).then((r) => { if (!r.ok) throw new Error(`${p}: ${r.status}`); return r.arrayBuffer(); }); return new Uint8Array(b); };
+    try {
+      const req = JSON.parse(sv.pack_manifest_add(await get('manifest.json')));
+      for (const r of req) sv.pack_file(r.path, await get(r.path));
+      this.packInfo = JSON.parse(sv.pack_finish());
+      this.#syncSurveys();
+      this.dispatchEvent(new CustomEvent('sky-deep', { detail: this.packInfo }));
+    } catch (err) { this.dispatchEvent(new CustomEvent('sky-deep-error', { detail: { message: String(err) } })); }
   }
   async #loadPack(base) {
     const sv = this.#sv, root = new URL(base.endsWith('/') ? base : base + '/', document.baseURI);
@@ -480,7 +503,7 @@ export class SkyViewElement extends HTMLElement {
   /** The Sun, Moon and planets drawn. Assigning a list is the host's own (it replaces the computed ones, even an empty list); assigning null gives them back to the component, which computes them once a time is set. */
   get bodies() { return this.#hostBodies ? this.#bodies : this.#computed; }
   set bodies(b) { if (b === null || b === undefined) { this.#hostBodies = false; this.#bodies = []; this.#computed = []; this.#sv?.set_bodies('[]'); this.#recompute(); return; } this.#sv?.set_bodies(JSON.stringify(b)); this.#hostBodies = true; this.#bodies = b; }
-  setView(ra, dec, fov) { this.#sv.set_view(ra, dec, fov); }
+  setView(ra, dec, fov) { this.#sv.set_view(ra, dec, fov); this.#maybeLoadDeep(); }
   get fovDeg() { return this.#sv.fov_deg(); }
   /** what is drawn, parsed (the state export) */
   getState() { return JSON.parse(this.#sv.draw_list_json()); }

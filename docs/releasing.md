@@ -10,6 +10,7 @@ Three files and a checksum list, attached to the GitHub release and nowhere else
 |---|---|---|
 | `skyview-X.Y.Z.tgz` | the code: `skyview_wasm_bg.wasm`, `skyview_wasm.js`, `sky-view.js`, `sky-view.d.ts`, the font, the licence texts, `SHA256SUMS` | MIT (the font: Bitstream Vera / DejaVu) |
 | `skyview-pack-X.Y.Z.tgz` | the data pack ([format](pack-format.md)): `manifest.json`, the star, name, line, object and tile files, `licenses/` | per file (`spdx` in the manifest); the star data is ESA CC BY-NC 3.0 IGO, non-commercial |
+| `skyview-pack-deep-X.Y.Z.tgz` | the optional deep star pack ([deep stars](deep-stars.md)): stars of magnitude 9 to 12 near the ecliptic and the framing targets, its own `manifest.json` | the star data is ESA CC BY-NC 3.0 IGO, non-commercial |
 | `skyview-artifact.json` | the one list a host pins (below) | MIT |
 | `SHA256SUMS` | sha256 of the two archives and of `skyview-artifact.json` | |
 

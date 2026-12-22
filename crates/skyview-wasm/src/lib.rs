@@ -364,6 +364,16 @@ impl SkyView {
         let v: Vec<serde_json::Value> = req.iter().map(|r| serde_json::json!({"path": r.path, "role": r.role, "bytes": r.bytes, "optional": r.optional})).collect();
         Ok(serde_json::Value::Array(v).to_string())
     }
+    /// An add-on pack's manifest (the deep star pack), fed after the base pack. Same answer as `pack_manifest`, for the add-on's files only;
+    /// nothing loaded is dropped. Feed its files with `pack_file`, then call `pack_finish` again to rebuild the scene.
+    pub fn pack_manifest_add(&mut self, bytes: &[u8]) -> Result<String, JsValue> {
+        let req = self
+            .reader
+            .feed_manifest_add(bytes)
+            .map_err(|e| JsValue::from_str(&e.to_string()))?;
+        let v: Vec<serde_json::Value> = req.iter().map(|r| serde_json::json!({"path": r.path, "role": r.role, "bytes": r.bytes, "optional": r.optional})).collect();
+        Ok(serde_json::Value::Array(v).to_string())
+    }
     /// One file's bytes (size and sha256 are checked against the manifest first).
     pub fn pack_file(&mut self, path: &str, bytes: &[u8]) -> Result<(), JsValue> {
         self.reader

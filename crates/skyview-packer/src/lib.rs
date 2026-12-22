@@ -1,6 +1,7 @@
 //! The pack builder. Everything that decides the bytes is here and pure (inputs are byte slices), so the tests can build a pack
 //! from small fixtures and compare two runs. `main.rs` only fetches downloads into a cache folder and calls `build`.
 pub mod colour;
+pub mod deep;
 pub mod gaia;
 pub mod hips;
 pub mod images;
@@ -44,7 +45,7 @@ fn share_alike(spdx: &str) -> bool {
     spdx.starts_with("CC-BY-SA-") || spdx.contains("-SA-") || spdx.starts_with("ODbL")
 }
 
-fn s<'a>(v: &'a Value, k: &str) -> &'a str {
+pub(crate) fn s<'a>(v: &'a Value, k: &str) -> &'a str {
     v.get(k).and_then(Value::as_str).unwrap_or("")
 }
 
@@ -793,7 +794,7 @@ pub const TYCHO2_PARTS: usize = 20;
 pub const TYCHO_ID_BASE: u32 = 600_000;
 pub const BASE_MAG: f64 = 9.0;
 
-fn gunzip(b: &[u8]) -> Res<String> {
+pub(crate) fn gunzip(b: &[u8]) -> Res<String> {
     use std::io::Read;
     let mut t = String::new();
     flate2::read::GzDecoder::new(b)
@@ -810,11 +811,11 @@ const BANDS: [(f64, f64, u8, u8); 5] = [
     (11.0, 12.0, 5, 4),
 ];
 
-fn text(b: Vec<u8>) -> Res<String> {
+pub(crate) fn text(b: Vec<u8>) -> Res<String> {
     String::from_utf8(b).map_err(|e| e.to_string())
 }
 
-fn src_entry(v: &Value) -> Source {
+pub(crate) fn src_entry(v: &Value) -> Source {
     Source {
         id: s(v, "id").into(),
         name: s(v, "name").into(),

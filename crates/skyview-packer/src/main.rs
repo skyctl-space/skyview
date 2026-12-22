@@ -466,7 +466,30 @@ fn run() -> Res<()> {
             }
             Ok(())
         }
-        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-hips [--record] [--order 3] [--pause-ms 1000] (the CDS DSS2 colour tiles; slow, polite) | fetch-colour --out DIR [--record] [--jpeg-cache DIR] [--dry-run] (the DSS2 colour pack, WebP) | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--tiles [--no-detail]] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
+        Some("build-deep") => {
+            // the deep star pack (docs/deep-stars.md): its own folder, its own manifest; the base pack is not touched
+            let out = PathBuf::from(arg(&a, "--out").ok_or("--out <folder> is required")?);
+            for (file, _, sha) in downloads(&doc).iter().filter(|d| d.0 == "hip_main.dat" || d.0.starts_with("tyc2.dat.")) {
+                let got = sha256_hex(&std::fs::read(cache.join(file)).map_err(|e| format!("{file}: {e} (run fetch)"))?);
+                if sha.is_empty() || &got != sha {
+                    return Err(format!("{file}: sha256 mismatch with sources.json"));
+                }
+            }
+            let file = |name: &str| std::fs::read(cache.join(name)).map_err(|e| format!("{name}: {e}"));
+            let targets: Vec<(f64, f64)> = framing_targets(&cache)?.iter().map(|t| (t.ra_deg, t.dec_deg)).collect();
+            let files = deep::build_deep(&doc, &file, &targets, a.iter().any(|x| x == "--allow-non-commercial"))?;
+            if out.exists() {
+                std::fs::remove_dir_all(&out).map_err(|e| e.to_string())?;
+            }
+            for (p, b) in &files {
+                let path: &Path = &out.join(p);
+                std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+                std::fs::write(path, b).map_err(|e| e.to_string())?;
+                println!("{:>9} {}", b.len(), p);
+            }
+            Ok(())
+        }
+        _ => Err("usage: skyview-packer fetch [--record] [--upstream-only] [--mirror URL] | fetch-hips [--record] [--order 3] [--pause-ms 1000] (the CDS DSS2 colour tiles; slow, polite) | fetch-colour --out DIR [--record] [--jpeg-cache DIR] [--dry-run] (the DSS2 colour pack, WebP) | fetch-images [--record] [--skip-missing] [--upstream-only] [--cutouts DIR] (the DSS2 red cutouts; slow, polite) | build --out DIR --allow-non-commercial [--no-images] [--tiles [--no-detail]] [--webp-quality Q]   (real ESA stars and DSS pictures; refuses without the flag) | build-deep --out DIR --allow-non-commercial (the optional deep star pack, V 9 to 12, a separate archive) | build --out DIR --synthetic-stars N   (placeholder field, tests) | build --out DIR --star-catalogue CSV --star-source ID  (--sources, --cache)".into()),
     }
 }
 
