@@ -454,3 +454,31 @@ fn a_survey_that_starts_one_order_finer_than_the_field_wants_still_asks_for_its_
     );
     assert!(!ask(4), "two orders coarser asks nothing");
 }
+
+#[test]
+fn the_hosts_imagery_fade_thins_the_imagery_by_field_and_is_off_by_default() {
+    let s = scene(5, 5);
+    let opacity_at = |fade: Option<(f64, f64)>, fov: f64| -> Option<f64> {
+        let mut v = view(fov);
+        v.imagery_fade = fade;
+        hips::build(&s, &v).first().map(|t| t.tone.opacity)
+    };
+    // by default nothing changes at any field
+    for fov in [120.0, 90.0, 60.0, 40.0, 10.0] {
+        assert_eq!(opacity_at(None, fov), Some(1.0), "no fade at {fov}");
+    }
+    // full at the narrow end and narrower, gone (and not drawn at all) at the wide end and wider, eased between
+    let f = Some((90.0, 40.0));
+    assert_eq!(opacity_at(f, 40.0), Some(1.0));
+    assert_eq!(opacity_at(f, 20.0), Some(1.0));
+    assert_eq!(opacity_at(f, 90.0), None);
+    assert_eq!(opacity_at(f, 150.0), None);
+    let mut last = 1.0;
+    for fov in [45.0, 55.0, 60.0, 70.0, 80.0, 89.0] {
+        let o = opacity_at(f, fov).expect("still drawn inside the range");
+        assert!(o < last && o > 0.0, "{fov}: {o} after {last}");
+        last = o;
+    }
+    // 60 degrees: smoothstep of 0.6 = 0.648
+    assert!((opacity_at(f, 60.0).unwrap() - 0.648).abs() < 1e-9);
+}

@@ -220,3 +220,18 @@ test('star density: star_offset shifts the automatic limit, 0 by default', async
   await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { star_offset: 99 }; });
   await expect.poll(async () => (await layers(page)).star_offset).toBe(3);
 });
+
+test('imagery_fade: off by default, set as a field range, a bad range means none, removable with null', async ({ page }) => {
+  await start(page);
+  expect((await layers(page)).imagery_fade).toBeNull();
+  const set = (v: unknown) => page.evaluate((v) => { (document.querySelector('sky-view') as any).layers = { imagery_fade: v }; }, v);
+  await set({ from_deg: 90, to_deg: 40 });
+  expect((await layers(page)).imagery_fade).toEqual({ from_deg: 90, to_deg: 40 });
+  await set({ from_deg: 40, to_deg: 90 });   // backwards: no fade
+  expect((await layers(page)).imagery_fade).toBeNull();
+  await set({ from_deg: 90, to_deg: 40 });
+  await page.evaluate(() => { (document.querySelector('sky-view') as any).layers = { stars: true }; });   // another layer change leaves it
+  expect((await layers(page)).imagery_fade).toEqual({ from_deg: 90, to_deg: 40 });
+  await set(null);
+  expect((await layers(page)).imagery_fade).toBeNull();
+});
