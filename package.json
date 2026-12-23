@@ -3,15 +3,15 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "binaryen": "^132.0.0",
     "esbuild": "^0.28.2",
     "license-checker": "25.0.1",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   },
   "dependencies": {
     "@types/pngjs": "^6.0.5",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "pngjs": "^7.0.0",
     "react": "^19.3.1",
