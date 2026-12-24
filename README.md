@@ -1,3 +1,5 @@
+<img src="demo/brand/favicon.svg" width="96" alt="The SkyView icon: Orion on a violet disc">
+
 # skyview
 
 A testable sky map component for [SkyCtl](https://github.com/skyctl-space/skyctl): Rust compiled to WebAssembly, drawn with our own WebGL2 renderer through `web-sys`, behind a pure Rust core. It ships as a `<sky-view>` custom element, with its own tests, examples and theme support. Licence: MIT.
