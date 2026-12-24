@@ -1,4 +1,4 @@
-<img src="demo/brand/favicon.svg" width="96" alt="The SkyView icon: Orion on a violet disc">
+<img src="demo/brand/favicon.svg" width="96" alt="The SkyView icon: Orion in the sky at dusk">
 
 # skyview
 
