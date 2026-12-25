@@ -48,9 +48,9 @@ Not part of the code or of the release package. Each source, its licence as read
 
 Not in the repository, the component package or the data pack. `skyview-packer fetch-colour` copies them from the CDS master (survey P/DSS2/color, doi:10.26093/cds/aladin/ht9n-7r) into a folder of their own. Credit: "Digitized Sky Survey - STScI/NASA, Colored & Healpixed by CDS". STScI images: CC BY-NC-SA 4.0, non-commercial; the CDS HiPS states ODbL-1.0. The licence text with the full acknowledgement is `tools/pack/licenses/LICENSE-DATA-sky-DSS2-colour.txt` and travels with the tiles.
 
-## The SkyCtl mark (`demo/brand/`)
+## The SkyCtl mark and the SkyView icon (`demo/brand/`)
 
-`demo/brand/skyctl-mark.svg` and `demo/brand/favicon.svg` are the SkyCtl project's own mark (the small-size variant of its telescope badge). They identify the project: the MIT licence of the code does not give a right to use the SkyCtl name or mark for another product.
+`demo/brand/skyctl-mark.svg` is the SkyCtl project's own mark (the small-size variant of its telescope badge), and `demo/brand/favicon.svg` is the project's own icon for SkyView. They identify the project: the MIT licence of the code does not give a right to use the names, the mark or the icon for another product.
 
 ## Pictures of the Moon and the planets
 
