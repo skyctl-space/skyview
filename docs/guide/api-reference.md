@@ -35,7 +35,9 @@ export interface SkyTone { opacity?: number; gamma?: number; gain?: number }
 export interface SkySurveyLook extends SkyTone { far?: SkyTone; from?: number; to?: number }
 /** `sky-survey-state`: a host survey's source failed (`unavailable`, with the reason) or works again (`ok`). Fired once per change, not per tile. */
 export interface SkySurveyState { survey: number; state: 'unavailable' | 'ok'; message?: string }
-export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-deep': CustomEvent<SkyPackInfo>; 'sky-deep-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-frame': CustomEvent<SkyFrameChange>; 'sky-marker': CustomEvent<SkyMarkerTap>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
+/** `sky-detail`: the map lowered or raised how finely it draws (docs/integration.md, "Lowering the detail by itself") */
+export interface SkyDetailState { level: number; pixel_ratio: number; lowered: boolean; effects_off: boolean; mode: 'auto' | 'off' | 'low'; reason: 'slow' | 'recovered' | 'attribute' | 'state' }
+export interface SkyViewEventMap { 'sky-survey-state': CustomEvent<SkySurveyState>; 'sky-tap': CustomEvent<SkyPick>; 'sky-longpress': CustomEvent<SkyPick>; 'sky-view': CustomEvent<SkyViewChange>; 'sky-pack': CustomEvent<SkyPackInfo>; 'sky-pack-error': CustomEvent<{ message: string }>; 'sky-deep': CustomEvent<SkyPackInfo>; 'sky-deep-error': CustomEvent<{ message: string }>; 'sky-error': CustomEvent<{ message: string }>; 'sky-detail': CustomEvent<SkyDetailState>; 'sky-mount': CustomEvent<{ ra_deg: number; dec_deg: number }>; 'sky-frame': CustomEvent<SkyFrameChange>; 'sky-marker': CustomEvent<SkyMarkerTap>; 'sky-pick': CustomEvent<SkyPickPoint>; 'sky-landscape': CustomEvent<{ w: number; h: number; vspan_deg: number } | null> }
 /** `sky-time`: the time the sky is drawn for (`time_ms`, `iso`, `jd` are null after `clearTime`), whether it follows the clock, and the local sidereal time when a place is set */
 export interface SkyTimeChange { time_ms: number | null; iso: string | null; jd: number | null; live: boolean; lst_deg: number | null }
 /** A target marker of `setMarkers`: a place (`ra_deg` 0 to 360 and `dec_deg` -90 to 90, J2000) or a host id (`object`: `dso:M 31`, `user:..`, `star:..`, `body:..`), not both. `label` is a number or short text (at most 24 characters, drawn as text only), `state` the colour and shape (default `planned`), `selected` adds corner brackets. */
@@ -66,6 +68,8 @@ export class SkyViewElement extends HTMLElement {
    *  `max-fps` caps the draws a second while the view moves; `gesture-fps` caps them while a finger, the mouse button or the wheel is on the map (default: `max-fps`);
    *  `idle-fps` caps how often an idle map looks for a change (a change made by the host then shows within one beat); `pixel-ratio` caps the render resolution
    *  (the device pixel ratio, itself capped at 3, is never raised by it). A value that is not a number above 0 means no cap. They have no property: set the attribute. */
+  /** The detail watchdog (attribute `detail`: `auto` (default), `off` or `low`): what the map is drawing at now. */
+  detailState(): SkyDetailState;
   /** a built-in name, a theme object, or set the attribute theme="css" to read --sky-* custom properties */
   theme: string | SkyTheme;
   refreshCssTheme(): void;

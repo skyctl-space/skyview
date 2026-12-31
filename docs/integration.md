@@ -47,6 +47,18 @@ Four optional attributes ask the component to do less work per second. None is s
 | `idle-fps="4"` | once a beat drew nothing, look for a change only this often: a change the host makes while idle shows within one beat (0.25 s here); a finger, the mouse or the wheel on the map is never delayed by it |
 | `pixel-ratio="1"` | cap the render resolution at this device pixel ratio (the device's own ratio, capped at 3 as before, is never raised) |
 
+### Lowering the detail by itself
+
+By default the component watches its own frames. When 40 beats in a row that drew each took more than 45 ms (an animation frame after one that drew; a `max-fps` cap that skips beats is not read as slowness), it lowers the render resolution one step at a time (the device's ratio, then 2, then 1.5, then 1: a step that would not lower it is skipped) and, from the first step on, leaves the finest pack tiles (order 7 and up) unrequested. It never changes what is drawn (objects, labels, layers). After 5 seconds without a slow beat, and not while a finger is on the map, it steps back up one level; if it falls again within 10 seconds the wait doubles (up to 80 seconds). Each change fires `sky-detail` with `{level, pixel_ratio, lowered, effects_off, mode, reason}` (`reason` is `slow`, `recovered` or `attribute`); `detailState()` says the same at any time. A host shows its own hint from the event.
+
+| Attribute | Effect |
+|---|---|
+| `detail="off"` | never adapts (the same as before this was added) |
+| `detail="low"` | starts at the lowest detail (ratio 1, no finest tiles) and stays there |
+| `detail="auto"` or none | the watchdog above |
+
+The thresholds (45 ms, 40 beats, 5 s) come from the design of issue #87; the test (`tests/e2e/detail.spec.ts`) makes every draw slow on purpose. They have NOT yet been measured on a throttled Chromium (CPU 6x) or on Safari over plain HTTP: that pass is open on the issue, and a number that proves wrong changes one constant (`SLOW_FRAME_MS`, `SLOW_FRAMES`, `UP_AFTER_MS` in `sky-view.js`).
+
 Measured in Playwright's WebKit (iPhone 13 profile, a 60 degree pan, a 4 s run): without a knob the median animation frame is 17 ms with p95 34 ms; `pixel-ratio="1"` p95 20 ms (the canvas 390 x 584 instead of 1170 x 1752); `max-fps="15"` p95 20 ms. Chromium in software GL (the slowest case): median 400 ms without, 150 ms with `pixel-ratio="2"`, 50 ms with `pixel-ratio="1"`. A real Safari with its JIT off is a separate manual check ([#67](https://github.com/skyctl-space/skyview/issues/67)).
 
 ## State for tests and accessibility
