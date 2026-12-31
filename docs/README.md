@@ -17,6 +17,7 @@
 | [Releasing](releasing.md) | what a release contains, how it is built and verified, how to cut v0.1.0 |
 | [Security](security.md) | what the component trusts, the findings of the 2026-12-16 review and what became of each |
 | [Decisions (ADRs)](adr/README.md) | why things are as they are |
+| [Sky service for AI assistants](design/sky-mcp-service.md) | proposal (not built): a read-only MCP sky service, local first, hosted later |
 
 Existing reference pages: [api.md](api.md), [testing.md](testing.md), [themes.md](themes.md), [integration.md](integration.md).
 
