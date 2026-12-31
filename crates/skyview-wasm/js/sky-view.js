@@ -26,12 +26,15 @@ function toMs(t) {
   return ms;
 }
 
-export class SkyViewElement extends HTMLElement {
+export // the detail watchdog's numbers (issue #87's design; still to be measured on a throttled Chromium and on Safari over plain HTTP)
+const SLOW_FRAME_MS = 45, SLOW_FRAMES = 40, UP_AFTER_MS = 5000, FINEST_TILE_ORDER_LOWERED = 6;
+const DETAIL_CAPS = [0, 2, 1.5, 1];   // 0: no cap of its own
+class SkyViewElement extends HTMLElement {
   static wasmUrl = new URL('./skyview_wasm_bg.wasm', import.meta.url);
   static fontUrl = new URL('./DejaVuSansMono.ttf', import.meta.url);
   /** the pictures of the Moon and the planets; without the file they are plain discs */
   static bodiesUrl = new URL('./bodies.webp', import.meta.url);
-  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'pack-deep', 'mount-draggable', 'frame', 'frame-draggable', 'cardinals', 'time', 'live', 'place', 'max-fps', 'idle-fps', 'gesture-fps', 'pixel-ratio'];
+  static observedAttributes = ['theme', 'ra', 'dec', 'fov', 'layers', 'fov-rect', 'mount', 'selected', 'pack', 'density', 'list-label', 'pack-base', 'pack-deep', 'mount-draggable', 'frame', 'frame-draggable', 'cardinals', 'time', 'live', 'place', 'max-fps', 'idle-fps', 'gesture-fps', 'pixel-ratio', 'detail'];
 
   /** the data-source interface: (path) => Promise<ArrayBuffer | Uint8Array>; the default fetches next to `pack-base`. The component never talks to the internet by itself. */
   dataSource = null;
@@ -139,18 +142,21 @@ export class SkyViewElement extends HTMLElement {
     // The host's knobs for a slow device (all optional; without them every beat ticks and draws, as before): `max-fps` caps the beats
     // that draw while the view moves, `gesture-fps` caps them while a finger, the mouse or the wheel is on the map (it falls back to
     // `max-fps`), `idle-fps` caps the beats that only look whether anything changed once nothing has been drawn for a beat.
-    let last = -1e9, lastDrew = true;
+    let last = -1e9, lastDrew = true, prevBeat = -1, prevDrewBeat = false;
     const loop = (t) => {
       if (!this.isConnected) return;
       try {
         const gesturing = held.size > 0 || t - wheelAt < 200;
+        this.#watchFrames(t, prevBeat, prevDrewBeat, gesturing);
         const fps = gesturing ? (this.#fps.gesture || this.#fps.max) : lastDrew ? this.#fps.max : this.#fps.idle;
         if (!fps || t - last >= 1000 / fps - 4) {
           last = t;
           this.#sv.tick(t);
           lastDrew = this.#sv.needs_render();
           if (lastDrew) { this.#sv.render(); this.#syncList(); }
-        }
+          prevDrewBeat = lastDrew;
+        } else prevDrewBeat = false;
+        prevBeat = t;
         this.#serveTiles();
       } catch (err) {
         const message = String(err?.message ?? err);
@@ -196,7 +202,51 @@ export class SkyViewElement extends HTMLElement {
 
   /** the host's knobs: frames a second (0: no cap) and the pixel ratio cap (0: none beyond 3) */
   #fps = { max: 0, idle: 0, gesture: 0 }; #pixelRatio = 0;
-  #resize() { const r = this.getBoundingClientRect(); if (this.#sv && r.width > 0) this.#sv.resize(Math.round(r.width), Math.round(r.height), Math.min(window.devicePixelRatio || 1, 3, this.#pixelRatio || 3)); }
+  #resize() { const r = this.getBoundingClientRect(); if (this.#sv && r.width > 0) this.#sv.resize(Math.round(r.width), Math.round(r.height), this.#ratio(DETAIL_CAPS[this.#detail.level])); }
+  /** the pixel ratio in use: the device's (at most 3), the host's `pixel-ratio` cap and the detail watchdog's cap, whichever is lowest */
+  #ratio(cap) { return Math.min(window.devicePixelRatio || 1, 3, this.#pixelRatio || 3, cap || 3); }
+
+  // ---- the detail watchdog (issue #87): when the map is slow for a while it draws less finely, and says so ----
+  // 40 beats in a row that drew and took more than 45 ms each (an animation frame after one that drew, so a host's `max-fps` cap, which skips beats,
+  // is not read as a slow device) lower the render resolution one step (the device's ratio, then 2, 1.5, 1: a step that would not lower it is skipped) and,
+  // from the first step on, leave the finest pack tiles (order 7 and up) unrequested: never what is drawn (objects, labels, layers), only how finely.
+  // After 5 s with no slow beat the map steps back up one level; if it falls again within 10 s the wait doubles (up to 80 s). `detail="off"` never
+  // adapts, `detail="low"` starts at the lowest level and stays. `sky-detail` tells the host each change.
+  #detail = { level: 0, slow: 0, lastSlowAt: 0, upAfter: UP_AFTER_MS, steppedUpAt: -1e9 };
+  #detailMode = 'auto';
+  #watchFrames(t, prevBeat, prevDrewBeat, gesturing) {
+    const d = this.#detail;
+    if (this.#detailMode !== 'auto' || !this.#sv) return;
+    if (prevBeat >= 0 && prevDrewBeat && t - prevBeat > SLOW_FRAME_MS && t - prevBeat < 2000) {
+      d.lastSlowAt = t;
+      if (++d.slow >= SLOW_FRAMES) { d.slow = 0; this.#stepDetail(+1, t); }
+    } else if (prevBeat >= 0 && prevDrewBeat) d.slow = 0;
+    else if (!prevDrewBeat) d.slow = 0;
+    if (d.level > 0 && !gesturing && t - d.lastSlowAt >= d.upAfter) { d.lastSlowAt = t; this.#stepDetail(-1, t); }
+  }
+  #stepDetail(dir, t) {
+    const d = this.#detail, from = d.level;
+    let to = from;
+    if (dir > 0) {
+      const now = this.#ratio(DETAIL_CAPS[from]);
+      for (let i = from + 1; i < DETAIL_CAPS.length; i++) if (this.#ratio(DETAIL_CAPS[i]) < now) { to = i; break; }
+      // a step that changes nothing about the resolution is still a step for the effects: the first one turns them off
+      if (to === from && from === 0) to = 1;
+      if (t - d.steppedUpAt < 10000) d.upAfter = Math.min(d.upAfter * 2, UP_AFTER_MS * 16);
+    } else {
+      to = from - 1;
+      d.steppedUpAt = t;
+    }
+    if (to === from) return;
+    this.#setDetailLevel(to, dir > 0 ? 'slow' : 'recovered');
+  }
+  #setDetailLevel(level, reason) {
+    this.#detail.level = level;
+    this.#resize();
+    this.dispatchEvent(new CustomEvent('sky-detail', { detail: this.detailState(reason) }));
+  }
+  /** What the map is drawing at: `level` (0 full), the `pixel_ratio` in use, whether the finest tiles are left out and whether it is lowered at all. */
+  detailState(reason = 'state') { const l = this.#detail.level; return { level: l, pixel_ratio: this.#ratio(DETAIL_CAPS[l]), lowered: l > 0, effects_off: l > 0, mode: this.#detailMode, reason }; }
   #onEvent(d) {
     const type = d.type; delete d.type;
     // dispatched after the wasm call has returned: a listener may call back into the element (info, search, setView) and the
@@ -238,6 +288,7 @@ export class SkyViewElement extends HTMLElement {
     this.#tileLast = now;
     if (this.#tilePending.size >= 6) return;
     for (const [sid, o, n] of JSON.parse(this.#sv.tiles_wanted(24))) {
+      if (this.#detail.level > 0 && o > FINEST_TILE_ORDER_LOWERED && (sid === 0 || sid === 2)) continue;   // lowered detail: the finest pack tiles wait
       const key = `${sid}/${o}/${n}`;
       if (this.#tilePending.has(key) || (this.#tileFailed.get(key) ?? 0) > now) continue;
       if (this.#tilePending.size >= 6) break;
@@ -309,6 +360,7 @@ export class SkyViewElement extends HTMLElement {
     else if (name === 'live') { if (v !== null) this.now(); else this.#setLive(false); }
     else if (name === 'place') { if (v) { const [la, lo] = n(v); this.setPlace(la, lo); } else this.setPlace(null); }
     if (name === 'max-fps' || name === 'idle-fps' || name === 'gesture-fps') { const x = Number(v); this.#fps[name.slice(0, -4)] = v !== null && Number.isFinite(x) && x > 0 ? x : 0; }
+    else if (name === 'detail') { const m = v === 'off' || v === 'low' ? v : 'auto'; this.#detailMode = m; this.#detail = { ...this.#detail, level: m === 'low' ? DETAIL_CAPS.length - 1 : 0, slow: 0 }; this.#resize(); this.dispatchEvent(new CustomEvent('sky-detail', { detail: this.detailState('attribute') })); }
     else if (name === 'pixel-ratio') { const x = Number(v); this.#pixelRatio = v !== null && Number.isFinite(x) && x > 0 ? x : 0; this.#resize(); }
     if (!sv) return;
     // a number attribute that is not a number (mount="1,") is an error from the component and changes nothing: warn, never throw
