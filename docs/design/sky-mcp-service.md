@@ -2,6 +2,7 @@
 
 - Status: **Proposed** (design note only; nothing is built, nothing is hosted)
 - Date: 2026-12-31
+- Timing: the owner decided to build it **later, after SkyCtl 1.0**. When built, the code goes in a new public repository `skyctl-space/skyview-sky-mcp`, and the product is named **SkyView Sky** (decided 2026-12-31; the repository is created only when the work starts).
 - Question from the owner: could skyview by itself be an online MCP service that gives Claude and other AI assistants good information about the sky?
 
 Short answer: yes, and it should start as a **local stdio MCP binary** built from the sky maths we already have, with a **hosted remote endpoint** added once the tools, the licences and the privacy rules have been tested. It is a sky facts service. It never touches a telescope, and it is a separate product from SkyCtl's box connector.
@@ -91,6 +92,35 @@ A stateless protocol suits us: no session store, any instance answers any reques
 
 **What blocks WebAssembly today.** `skyctl-sky` depends on `skyctl-core` for `clean_text`, and `skyctl-core` pulls in `serialport` and `libc`, which do not build for `wasm32-unknown-unknown`. A native build has no problem. A WebAssembly build needs `clean_text` and the sky maths in a crate without I/O dependencies (a small move in SkyCtl, done as a pure move; or a feature on `skyctl-core`). That move is the one piece of work outside the new service.
 
+### Free hosting on a home computer (preferred path)
+
+Decided order, cheapest first:
+
+1. **A local stdio program** (section (b)). No network, no cost, works in Claude Code and Claude Desktop.
+2. **The same arm64 binary on a home Raspberry Pi, published with Tailscale Funnel**, as a free public beta. Funnel gives a public https address on `*.ts.net` with a certificate, needs no port opened on the router and keeps the home IP address out of sight. Claude's remote connectors call from Anthropic's servers, not from the user's device, so a public address is required; a private tailnet address would not work for them.
+3. **Cloudflare Workers** only if the service becomes popular. The free plan works only with precomputed results (10 ms of CPU per request); the paid plan is USD 5 a month (section (a)).
+
+**Performance on a Pi 3 (1 GB).** The light tools (`sky_search`, `sky_object`, `sky_position`, `sky_rise_set`, `sky_night`) are a few milliseconds of maths and are fine. The heavy tools are made fast by precomputing, not by a faster machine:
+
+- `sky_events` is computed **once a day for the whole world** (it is mostly geocentric), and the per-place visibility is added to the cached result cheaply per request.
+- `sky_tonight` is cached **per night and per 0.1 degree grid cell**, which is the same rounding the privacy rules already apply (section 4), so the cache key carries no more detail than the service keeps.
+- Leaving Hipparcos and Tycho-2 out (section 5: non-commercial licence) keeps the data set and the memory small: named stars, OpenNGC and the planets need well under 1 MB of data.
+
+**Availability and limits.** The service is down when the home power or internet is, and a restart or an update of the Pi takes it down for a moment. That is acceptable for a beta and must be said on the terms page. Funnel has bandwidth and connection limits set by Tailscale; they are not quoted here, so check Tailscale's current Funnel documentation before relying on it. The answers are small, which helps.
+
+**Security.** A public service on a home network must not become a way in.
+
+- **Best:** a separate device (an old Pi used for nothing else) or an isolated container with **no route into the home network**.
+- **If it must share a Pi that is also the Tailscale gateway:**
+  - run it as its own unprivileged user, and sandbox it with systemd: `DynamicUser=yes` (or `User=` with a dedicated account), `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `RestrictAddressFamilies=AF_INET AF_INET6` (or `AF_UNIX` only if Funnel hands it a socket), `IPAddressDeny=any` with `IPAddressAllow=` for its own port on loopback only, `CapabilityBoundingSet=` (empty), and `MemoryMax=` (for example 200M) so a bug cannot starve the gateway;
+  - no access to the Tailscale state directory or socket (it is owned by root and the service's user cannot read it; Funnel forwards to the service's local port, the service never talks to `tailscaled`);
+  - a **tailnet ACL** so that the Funnel node cannot open connections to any other device on the tailnet (it accepts nothing from the tailnet except what the Funnel rule needs, and initiates nothing).
+- The service itself is **read-only**: it takes no URLs, tokens or file paths, writes nothing, and **keeps no logs** beyond the counters of section 4.
+
+**Privacy of the address.** A Funnel address shows the tailnet's name (`<machine>.<tailnet-name>.ts.net`). Use a **neutral tailnet name** that says nothing about a person or a place, or later put a custom domain in front of it (a reverse proxy or a Worker that forwards), which also lets the service move without breaking the addresses people have added.
+
+**Build detail.** The Pi path builds natively, so the `skyctl-core` dependency is no problem there. `skyctl-sky` depends on `skyctl-core` only for `clean_text`, but `skyctl-core` also carries the engine's serial helper (`serialport`, `libc`), which blocks a WebAssembly build. A pure move of `clean_text` and the sky maths into a crate without I/O dependencies would fix it. It is needed only for option 3, not for the Pi.
+
 ### (a) Hosted remote server
 
 | Where | How | Rough monthly cost | Fit |
@@ -179,7 +209,7 @@ The box connector ([skyctl ADR 0097](https://github.com/skyctl-space/skyctl/pull
 3. **Name.** *Recommended:* "SkyView Sky" (`skyview-sky-mcp`). Anything without "SkyCtl" will do.
 4. **Hipparcos and Tycho-2 in the hosted service.** *Recommended:* no in v1; named stars only. Alternative: include them as a non-commercial service, with the ESA credit in each answer.
 5. **Lynds and RCW in the hosted service.** *Recommended:* no until the terms are confirmed (the CDS question draft could ask).
-6. **Host.** *Recommended:* Cloudflare Workers on the USD 5 plan (the free plan's 10 ms CPU limit is too tight for two of the tools). Alternative: a small VPS with the native binary, if the WebAssembly split is not wanted.
+6. **Host.** *Decided order:* local stdio, then the same binary on a home Raspberry Pi behind Tailscale Funnel as a free public beta (section 3, "Free hosting on a home computer"), then Cloudflare Workers only if it gets popular, on the USD 5 plan (the free plan's 10 ms CPU limit is too tight for two of the tools). Alternative: a small VPS with the native binary, if the WebAssembly split is not wanted.
 7. **Domain.** *Recommended:* a subdomain of the project's site (for example `sky.skyctl.app/mcp`), on its own Worker with no other secrets. Alternative: a separate domain, which makes the separation from the box connector even clearer.
 8. **Location rounding.** *Recommended:* 0.1 degree. Alternatives: 0.01 degree (about 1 km; more exact, less private) or 1 degree (too coarse for rise and set times).
 9. **Directory listing.** *Recommended:* only after the hosted service has run for a month with the counters looking sane; it needs a privacy policy and a support contact (as ADR 0097 found).
